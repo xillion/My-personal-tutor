@@ -38,6 +38,7 @@
   путями; `katex-trust.ts` (только `\htmlData`, fallback без исключений); Windows-артефакт CI со
   спайками; `docs/BUILDING.md` (сборка на Windows/Linux/macOS); `docs/06_PROJECT_STRUCTURE.md`.
   Первые результаты на Fedora 44 — `docs/spikes/raw/`.
+- Хранилище `mpt-storage`: `Db::open`/`open_in_memory` (прагмы, встроенная миграция `001_init.sql`, отказ `SchemaTooNew` без изменения файла), репозитории профилей и настроек; `mpt-core::clock` (`Clock`, `FixedClock`) и модель профиля с проверкой имени. Реализацию и тесты написал DeepSeek (dsh) по контракту `architect`. (T-003)
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения

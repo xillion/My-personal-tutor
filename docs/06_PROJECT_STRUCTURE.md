@@ -37,7 +37,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | Путь | Статус | Назначение |
 |------|--------|------------|
 | `crates/mpt-core/` | есть (каркас) | Доменное ядро: детерминированная логика без IO и без Tauri |
-| `mpt-core/src/model/` | план T-101 | Типы курса, урока, словаря, упражнений (`serde` + `specta` + `schemars`) |
+| `mpt-core/src/clock.rs` | есть (T-003) | `Clock` (`now_ms`), `FixedClock` для тестов |
+| `mpt-core/src/model/` | `profile` есть (T-003), остальное — план T-101 | Типы курса, урока, словаря, упражнений (`serde` + `specta` + `schemars`) |
 | `mpt-core/src/markup/`, `tokenize/` | план T-102 | Парсер разметки урока → AST; токенизатор со стабильными ID токенов (ADR-04, ADR-05) |
 | `mpt-core/src/validate/` | план T-103 | Валидация курса: ссылки, ID, медиа, коды ошибок |
 | `mpt-core/src/quiz/` | план T-401, T-403 | Проверка ответов, сессии квизов и экзаменов (ADR-14) |
@@ -45,7 +46,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mpt-core/src/cards/` | план T-301 | Карточки слов и терминов для Popover |
 | `mpt-core/src/recognize/` | план T-502 | Распознавание рисунков `$Q` (ADR-19) |
 | `mpt-core/src/clock.rs` | план T-003 | Трейт `Clock` и фиктивные часы для тестов |
-| `crates/mpt-storage/` | есть (каркас) | SQLite (`rusqlite`): `Db::open`, прагмы, миграции, репозитории; `SystemClock` (план T-003) |
+| `crates/mpt-storage/` | есть (T-003) | SQLite (`rusqlite` bundled + `rusqlite_migration`): `Db::open`, прагмы, миграции `migrations/`, репозитории `profiles`, `settings`; `SystemClock`, `StorageError` |
 | `crates/mpt-importer/` | есть (каркас) | Безопасный импорт `.mpt`: лимиты, zip-slip, sha256, атомарная установка и обновление (план T-201, ADR-18) |
 | `crates/mpt-services/` | есть (каркас) | Внешние сервисы: TTS-каскад (T-305), LLM (T-602), SecretStore (T-601), кэши |
 | `crates/mptc/` | есть: `--version`, `--help` | CLI-компилятор курсов: `check` (T-103), `build` (T-106), `align` (T-105), `schema` (T-101) |

@@ -174,10 +174,11 @@ StorageError, SystemClock}`. Решения, зафиксированные `arc
   Значение — `serde_json::Value`, хранится компактной строкой в `value_json`, ≤ 64 КиБ;
   битый JSON при чтении → `Corrupt`. `set` — upsert; для профильного scope профиль должен
   существовать (архивный допустим), иначе `NotFound`. `delete` отсутствующей записи — `Ok(false)`.
-- **Открытие:** `Db::open` не создаёт каталог. Прагмы — в `Db::open` до миграций:
-  `busy_timeout` 5000 мс (`Connection::busy_timeout`), `journal_mode = WAL` (только файловая БД;
-  если ФС вернула другой режим — не ошибка), `synchronous = NORMAL`, `foreign_keys = ON`.
-  Затем: `user_version` > `SCHEMA_VERSION` → `SchemaTooNew`, файл не меняется; иначе
+- **Открытие:** `Db::open` не создаёт каталог. Сразу после `busy_timeout` 5000 мс
+  (`Connection::busy_timeout`) читается `user_version`: > `SCHEMA_VERSION` → `SchemaTooNew`,
+  файл не меняется побайтно (поэтому проверка — до WAL, который переписывает заголовок). Затем
+  прагмы до миграций: `journal_mode = WAL` (только файловая БД; если ФС вернула другой режим —
+  не ошибка), `synchronous = NORMAL`, `foreign_keys = ON`; затем
   `Migrations::to_latest`. Миграции — `const` из `include_str!`, тест `MIGRATIONS.validate()`.
 - **Коды IPC (T-006):** `Sqlite`/`Corrupt` → `db.failed`; `Migration`/`SchemaTooNew` →
   `db.migration_failed`; `NotFound` → `db.not_found`; `InvalidName` → `profile.invalid_name`;

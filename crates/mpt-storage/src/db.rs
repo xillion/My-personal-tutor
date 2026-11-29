@@ -31,8 +31,8 @@ pub struct Db {
 impl Db {
     /// Открывает (создаёт) файловую БД по `path` и мигрирует её до [`SCHEMA_VERSION`].
     ///
-    /// Порядок: `Connection::open` → `busy_timeout = 5000` → `journal_mode = WAL` →
-    /// `synchronous = NORMAL` → `foreign_keys = ON` → проверка `user_version` → миграции.
+    /// Порядок: `Connection::open` → `busy_timeout = 5000` → проверка `user_version` →
+    /// `journal_mode = WAL` → `synchronous = NORMAL` → `foreign_keys = ON` → миграции.
     /// Родительский каталог не создаётся (это делает вызывающий, T-006). Если `user_version`
     /// больше [`SCHEMA_VERSION`] — [`StorageError::SchemaTooNew`], файл не меняется.
     /// Если ФС не поддерживает WAL и SQLite вернул другой режим, это не ошибка.
@@ -65,9 +65,19 @@ impl Db {
         Settings::new(&self.conn)
     }
 
-    /// Общие шаги открытия: прагмы, проверка версии схемы, миграции.
+    /// Общие шаги открытия: проверка версии схемы, прагмы, миграции.
     fn from_connection(mut conn: Connection, use_wal: bool) -> Result<Self, StorageError> {
         conn.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS))?;
+
+        // Версию проверяем до прагм: `journal_mode = WAL` переписывает заголовок файла, а БД от
+        // более новой сборки должна остаться нетронутой.
+        let found: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if found > SCHEMA_VERSION {
+            return Err(StorageError::SchemaTooNew {
+                found,
+                supported: SCHEMA_VERSION,
+            });
+        }
 
         if use_wal {
             // Возвращённый режим может отличаться (ФС без WAL, in-memory) — это не ошибка.
@@ -77,13 +87,6 @@ impl Db {
 
         conn.execute_batch("PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")?;
 
-        let found: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if found > SCHEMA_VERSION {
-            return Err(StorageError::SchemaTooNew {
-                found,
-                supported: SCHEMA_VERSION,
-            });
-        }
         MIGRATIONS.to_latest(&mut conn)?;
 
         Ok(Self { conn })

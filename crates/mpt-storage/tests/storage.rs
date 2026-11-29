@@ -628,8 +628,6 @@ fn parses_global_and_canonical_uuid_scopes() {
 // --- Дополнительные проверки контракта (qa) ------------------------------------------------
 
 #[test]
-#[ignore = "defect: Db::open switches journal_mode to WAL before the user_version check, \
-            so SchemaTooNew rewrites header bytes 18-19 of the newer file"]
 fn newer_schema_file_is_byte_identical_after_rejected_open() {
     let dir = TempDir::new();
     let path = dir.db_path();
