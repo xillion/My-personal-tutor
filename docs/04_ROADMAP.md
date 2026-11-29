@@ -144,7 +144,7 @@ Vitest + `mockIPC`: `call()` возвращает `ok` для `app_ping` и `err
 добавление варианта в `AppErrorCode` без перевода ломает `pnpm check` (проверено вручную, описано
 в PR); под `just dev` кнопка на `/dev` показывает ответ `app_ping`.
 
-### [ ] T-003 Хранилище и миграции — `rust-core` · M
+### [~] T-003 Хранилище и миграции — `rust-core` · M
 Зависит от: T-001
 - `mpt-core::clock` (`Clock`, `FixedClock` для тестов) и `mpt-storage::SystemClock`
   (`01_ARCHITECTURE.md §4`).
