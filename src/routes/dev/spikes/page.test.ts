@@ -64,10 +64,11 @@ describe('/dev/spikes page', () => {
     });
   }
 
-  /** Стенд загружается через `import()`: ждём первый раздел. */
+  /** Стенд загружается через `import()`: ждём первый раздел (на холодном CI-раннере macOS
+   * импорт дольше стандартной 1 с у `findBy*`). */
   async function renderPage(): Promise<void> {
     render(Page);
-    await screen.findByTestId('spike-audio-result');
+    await screen.findByTestId('spike-audio-result', {}, { timeout: 10_000 });
   }
 
   it('renders all six sections with results', async () => {
