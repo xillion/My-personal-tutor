@@ -10,6 +10,7 @@ JSON со стенда `/dev/spikes` («Скопировать результа�
 | `2026-11-27-fedora44-spikes-build.json` | Fedora 44 | `just build-spikes` (CSP действует) | первый прогон |
 | `2026-11-27-fedora44-dev-2.json` | Fedora 44 | `just dev` | после исправлений джиттера (blob) и ползунка TTS |
 | `2026-11-27-win10-vm-ci-spikes.json` | Windows 10 (VM), WebView2 / Edge 152 | CI-артефакт `c6ce40c` (spikes, CSP действует) | T-004.3, мышь; Ugee M808 ещё не подключали |
+| `2026-11-29-fedora44-dev-ugee.json` | Fedora 44, WebKitGTK | `just dev` | T-004.3 (строка Linux): перо Ugee M808 |
 
 Предварительные выводы (решения — T-004.4):
 - `<audio src=asset://…>` (`convertFileSrc`) на WebKitGTK не играет ни AAC (`.m4a`), ни Opus (`.ogg`):
@@ -36,3 +37,9 @@ Windows 10 (VM, T-004.3, предварительно):
 - CSP: inline-скрипт и `eval` заблокированы. KaTeX: утечек нет, шрифты локальные.
 - Перо: только мышь (`pressure` 0…0.5). Нужен повтор с Ugee M808 (Windows Ink вкл./выкл.)
   и прогон на Windows 11.
+
+Fedora 44 + Ugee M808 (T-004.3, строка Linux):
+- Перо приходит в WebKitGTK как `pointerType: "mouse"`: `pressure` 0…0.5 (значение мыши по
+  умолчанию), наклона нет; coalesced-события есть (до 7 за кадр). В GIMP на той же системе
+  давление и наклон работают, т. е. система перо видит — теряет его WebView (KI-022).
+- Аудио как в прошлых прогонах: asset — MediaError 4, blob — оба формата полностью.
