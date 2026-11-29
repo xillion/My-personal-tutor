@@ -624,3 +624,96 @@ fn parses_global_and_canonical_uuid_scopes() {
         );
     }
 }
+
+// --- Дополнительные проверки контракта (qa) ------------------------------------------------
+
+#[test]
+#[ignore = "defect: Db::open switches journal_mode to WAL before the user_version check, \
+            so SchemaTooNew rewrites header bytes 18-19 of the newer file"]
+fn newer_schema_file_is_byte_identical_after_rejected_open() {
+    let dir = TempDir::new();
+    let path = dir.db_path();
+
+    let raw = Connection::open(&path).expect("open raw connection");
+    raw.execute_batch("CREATE TABLE future_table (x); PRAGMA user_version = 2")
+        .expect("prepare newer file");
+    drop(raw);
+    let before = std::fs::read(&path).expect("read file before");
+
+    let err = Db::open(&path).expect_err("newer schema must be rejected");
+    assert!(matches!(err, StorageError::SchemaTooNew { found: 2, .. }));
+
+    let after = std::fs::read(&path).expect("read file after");
+    assert!(
+        before == after,
+        "SchemaTooNew must leave the file untouched"
+    );
+}
+
+#[test]
+fn update_with_partly_invalid_patch_changes_nothing() {
+    let db = Db::open_in_memory().expect("open in-memory db");
+    let clock = FixedClock::new(1_000);
+    let id = create_profile(&db, &clock, "Аня");
+    let before = db.profiles().get(&id).expect("get before");
+
+    let patch = ProfilePatch {
+        display_name: Some("Боря".to_owned()),
+        avatar: Some("Not Valid".to_owned()),
+        ui_level: Some(UiLevel::Senior),
+    };
+    let err = db
+        .profiles()
+        .update(&id, &patch)
+        .expect_err("invalid avatar must be rejected");
+    assert!(matches!(err, StorageError::InvalidAvatar { .. }));
+
+    assert_eq!(db.profiles().get(&id).expect("get after"), before);
+}
+
+#[test]
+fn empty_patch_returns_active_profile_but_not_archived() {
+    let db = Db::open_in_memory().expect("open in-memory db");
+    let clock = FixedClock::new(1_000);
+    let active = create_profile(&db, &clock, "Аня");
+    let archived = create_profile(&db, &clock, "Боря");
+    db.profiles().archive(&archived, &clock).expect("archive");
+
+    let same = db
+        .profiles()
+        .update(&active, &ProfilePatch::default())
+        .expect("empty patch on active profile");
+    assert_eq!(same, db.profiles().get(&active).expect("get active"));
+
+    let err = db
+        .profiles()
+        .update(&archived, &ProfilePatch::default())
+        .expect_err("empty patch on archived profile");
+    assert!(matches!(
+        err,
+        StorageError::NotFound { entity: "profile", id } if id == archived
+    ));
+}
+
+#[test]
+fn settings_set_validates_key_and_size_before_profile_lookup() {
+    let db = Db::open_in_memory().expect("open in-memory db");
+    let missing = SettingsScope::Profile(Uuid::now_v7().to_string());
+    let too_large = json!("x".repeat(SETTINGS_VALUE_MAX_BYTES));
+
+    assert!(matches!(
+        db.settings().set(&missing, "Bad Key", &too_large),
+        Err(StorageError::InvalidSettingsKey { .. })
+    ));
+    assert!(matches!(
+        db.settings().set(&missing, "ui.theme", &too_large),
+        Err(StorageError::SettingsValueTooLarge { .. })
+    ));
+    assert!(matches!(
+        db.settings().set(&missing, "ui.theme", &json!("x")),
+        Err(StorageError::NotFound {
+            entity: "profile",
+            ..
+        })
+    ));
+}
