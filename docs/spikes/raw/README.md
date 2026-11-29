@@ -11,6 +11,7 @@ JSON со стенда `/dev/spikes` («Скопировать результа�
 | `2026-11-27-fedora44-dev-2.json` | Fedora 44 | `just dev` | после исправлений джиттера (blob) и ползунка TTS |
 | `2026-11-27-win10-vm-ci-spikes.json` | Windows 10 (VM), WebView2 / Edge 152 | CI-артефакт `c6ce40c` (spikes, CSP действует) | T-004.3, мышь; Ugee M808 ещё не подключали |
 | `2026-11-29-fedora44-dev-ugee.json` | Fedora 44, WebKitGTK | `just dev` | T-004.3 (строка Linux): перо Ugee M808 |
+| `2026-11-29-win10-vm-ugee.json` | Windows 10 (VM), WebView2 / Edge 158 | CI-артефакт (spikes, CSP действует) | T-004.3: Ugee M808, режим Windows Ink — уточнить |
 
 Предварительные выводы (решения — T-004.4):
 - `<audio src=asset://…>` (`convertFileSrc`) на WebKitGTK не играет ни AAC (`.m4a`), ни Opus (`.ogg`):
@@ -43,3 +44,11 @@ Fedora 44 + Ugee M808 (T-004.3, строка Linux):
   умолчанию), наклона нет; coalesced-события есть (до 7 за кадр). В GIMP на той же системе
   давление и наклон работают, т. е. система перо видит — теряет его WebView (KI-022).
 - Аудио как в прошлых прогонах: asset — MediaError 4, blob — оба формата полностью.
+
+Windows 10 (VM) + Ugee M808 (T-004.3):
+- Перо распознаётся: `pointerType: "pen"`, `pressure` 0…0.77, `tiltX` 0…31, `tiltY` −8…17,
+  `eraser` есть, coalesced до 6 за кадр (6083 на 2467 событий move). Pointer Events на
+  WebView2 подходят для StylusCanvas без нативного кода (в отличие от Linux, KI-022).
+- Аудио: asset и blob играют оба формата (у `speech.ogg` полный цикл, у m4a/asset проба
+  оборвалась после play — поля seek пустые, не повторялось). Джиттер p95 2–5 мс, max ≈ 16 мс.
+- TTS WinRT: только русские голоса (Irina, Pavel), английских нет. CSP и KaTeX — как в прошлом прогоне.
