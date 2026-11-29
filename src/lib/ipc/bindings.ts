@@ -22,6 +22,54 @@ export const commands = {
 	 *  `app.internal`, если ОС не сообщила каталог данных приложения.
 	 */
 	appInfo: (options?: InvokeOptions) => typedError<AppInfoDto, AppError>(__TAURI_INVOKE("app_info", undefined, options)),
+	/**
+	 *  Активные профили (архивные не отдаются), по времени создания, затем по `id`.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `db.*`.
+	 */
+	profileList: (options?: InvokeOptions) => typedError<ProfileDto[], AppError>(__TAURI_INVOKE("profile_list", undefined, options)),
+	/**
+	 *  Создаёт профиль.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `profile.invalid_name`, `app.invalid_argument` (`avatar`), `db.*`.
+	 */
+	profileCreate: (input: NewProfileDto, options?: InvokeOptions) => typedError<ProfileDto, AppError>(__TAURI_INVOKE("profile_create", { input }, options)),
+	/**
+	 *  Меняет поля активного профиля; отсутствующие поля патча не меняются.
+	 * 
+	 *  # Errors
+	 * 
+	 *  Как у `profile_create`, плюс `db.not_found` (нет профиля или он архивный).
+	 */
+	profileUpdate: (id: string, patch: ProfilePatchDto, options?: InvokeOptions) => typedError<ProfileDto, AppError>(__TAURI_INVOKE("profile_update", { id, patch }, options)),
+	/**
+	 *  Архивирует профиль; повторное архивирование — не ошибка.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `db.not_found`, `db.*`.
+	 */
+	profileArchive: (id: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("profile_archive", { id }, options)),
+	/**
+	 *  Значение настройки `key` в `scope` (`"global"` или id профиля); `null` — не задано.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `app.invalid_argument` (`scope`, `key`), `db.*`.
+	 */
+	settingsGet: (scope: string, key: string, options?: InvokeOptions) => typedError<JsonValue | null, AppError>(__TAURI_INVOKE("settings_get", { scope, key }, options)),
+	/**
+	 *  Записывает значение настройки (upsert).
+	 * 
+	 *  # Errors
+	 * 
+	 *  `app.invalid_argument` (`scope`, `key`, `value`), `db.not_found` (профиль `scope`), `db.*`.
+	 */
+	settingsSet: (scope: string, key: string, value: JsonValue, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("settings_set", { scope, key, value }, options)),
 };
 
 /* Types */
@@ -85,6 +133,59 @@ export type AppInfoDto = {
 	/**  Время сборки, unix ms. В TS — `number` (ADR-23: значения < 2^53). */
 	builtAtMs: number,
 };
+
+/**
+ *  Значение настройки: произвольный JSON, кроме `null` (`null` в ответе `settings_get`
+ *  означает «не задано», поэтому `settings_set` отвергает его как `app.invalid_argument`).
+ * 
+ *  В TS — `unknown`: `serde_json::Value` содержит `i64`/`u64`, которые specta-typescript не
+ *  экспортирует (ADR-23, как `AppError.details`); UI сужает значение сам. Сериализуется как
+ *  само значение (newtype).
+ */
+export type JsonValue = unknown;
+
+/**  Аргумент `profile_create`. Имя — как ввёл пользователь, нормализует хранилище. */
+export type NewProfileDto = {
+	/**  Имя до `trim`. */
+	displayName: string,
+	/**  Id аватара; UI передаёт всегда (по умолчанию `fox`). */
+	avatar: string,
+	/**  Уровень интерфейса. */
+	uiLevel: UiLevelDto,
+};
+
+/**  Активный профиль для UI. Архивные профили в IPC не отдаются, поэтому `archivedAtMs` нет. */
+export type ProfileDto = {
+	/**  UUID v7 (строка в нижнем регистре). */
+	id: string,
+	/**  Нормализованное имя. */
+	displayName: string,
+	/**  Id аватара (`fox`, …). */
+	avatar: string,
+	/**  Уровень интерфейса. */
+	uiLevel: UiLevelDto,
+	/**  Время создания, unix ms UTC. В TS — `number` (ADR-23). */
+	createdAtMs: number,
+};
+
+/**  Аргумент `profile_update`: отсутствующее поле (или `null`) не меняется; `{}` допустим. */
+export type ProfilePatchDto = {
+	/**  Новое имя. */
+	displayName?: string | null,
+	/**  Новый id аватара. */
+	avatar?: string | null,
+	/**  Новый уровень интерфейса. */
+	uiLevel?: UiLevelDto | null,
+};
+
+/**  Уровень интерфейса (ADR-15). В TS — `"junior" | "middle" | "senior"`. */
+export type UiLevelDto = 
+/**  Младший уровень. */
+"junior" | 
+/**  Средний уровень (по умолчанию). */
+"middle" | 
+/**  Старший уровень. */
+"senior";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

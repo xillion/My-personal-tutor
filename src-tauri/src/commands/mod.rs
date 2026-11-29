@@ -15,7 +15,16 @@ pub mod spike;
 /// Список всех команд для `tauri_specta::Builder::commands` (регистрируются в `invoke_handler`).
 #[cfg(not(feature = "spikes"))]
 pub fn collect() -> tauri_specta::Commands<tauri::Wry> {
-    tauri_specta::collect_commands![app::app_ping, app::app_info]
+    tauri_specta::collect_commands![
+        app::app_ping,
+        app::app_info,
+        profile::profile_list,
+        profile::profile_create,
+        profile::profile_update,
+        profile::profile_archive,
+        settings::settings_get,
+        settings::settings_set,
+    ]
 }
 
 /// Список всех команд для `tauri_specta::Builder::commands`, включая спайк-команды.
@@ -26,6 +35,12 @@ pub fn collect() -> tauri_specta::Commands<tauri::Wry> {
     tauri_specta::collect_commands![
         app::app_ping,
         app::app_info,
+        profile::profile_list,
+        profile::profile_create,
+        profile::profile_update,
+        profile::profile_archive,
+        settings::settings_get,
+        settings::settings_set,
         spike::spike_prepare_media,
         spike::spike_media_bytes,
         spike::spike_tts_voices,

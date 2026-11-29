@@ -18,8 +18,12 @@ pub mod commands;
 pub mod error;
 #[cfg(feature = "spikes")]
 pub mod spikes;
+pub mod state;
 
 pub use error::{AppError, AppErrorCode};
+pub use state::{AppPaths, AppState};
+
+use tauri::Manager;
 
 /// Путь к сгенерированным TS-привязкам относительно корня репозитория (ADR-23).
 pub const BINDINGS_PATH: &str = "src/lib/ipc/bindings.ts";
@@ -94,6 +98,22 @@ pub fn export_spike_bindings(path: &std::path::Path) -> Result<(), specta_typesc
     )
 }
 
+/// Подключает логирование `tracing` в stderr (`docs/01_ARCHITECTURE.md` §4.1).
+///
+/// Уровень — `INFO`, в debug-сборке `DEBUG`. Повторный вызов (или уже установленный глобальный
+/// subscriber) — не ошибка.
+pub fn init_tracing() {
+    let level = if cfg!(debug_assertions) {
+        tracing::Level::DEBUG
+    } else {
+        tracing::Level::INFO
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(std::io::stderr)
+        .try_init();
+}
+
 /// Контекст приложения: `tauri.conf.json`, встроенные ассеты фронтенда, capabilities.
 fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
@@ -114,6 +134,12 @@ pub fn run() -> tauri::Result<()> {
     app.invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            // Без каталога данных не работают ни БД, ни asset-scope: `setup` падает.
+            let paths = AppPaths::new(app.path().app_data_dir()?);
+            app.manage(AppState::open(
+                paths,
+                std::sync::Arc::new(mpt_storage::SystemClock),
+            ));
             Ok(())
         })
         .run(context())
@@ -214,6 +240,12 @@ mod tests {
             "export const commands",
             "appPing",
             "appInfo",
+            "profileList",
+            "profileCreate",
+            "profileUpdate",
+            "profileArchive",
+            "settingsGet",
+            "settingsSet",
             "export type AppError",
             "\"app.internal\"",
             "\"app.invalid_argument\"",
@@ -305,6 +337,12 @@ mod tests {
             text == read_repo_file(SPIKE_BINDINGS_PATH),
             "{SPIKE_BINDINGS_PATH} is stale: run `just gen`"
         );
+    }
+
+    #[test]
+    fn init_tracing_twice_does_not_panic() {
+        init_tracing();
+        init_tracing();
     }
 
     #[test]

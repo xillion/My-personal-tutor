@@ -59,14 +59,16 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 
 | Путь | Статус | Назначение |
 |------|--------|------------|
-| `src/lib.rs` | есть | `run()` — запуск приложения; `specta_builder()` — единый реестр команд для `run()` и генерации; `export_bindings()` |
-| `src/main.rs` | есть | Точка входа: вызывает `run()`, возвращает `ExitCode` |
-| `src/error.rs` | есть | `AppError { code, message, details? }`, `AppErrorCode` (`app.internal`, `app.invalid_argument`; новые коды добавляются вместе с командой) |
+| `src/lib.rs` | есть | `run()` — запуск приложения (в `setup` — `AppState::open`); `init_tracing()`; `specta_builder()` — единый реестр команд для `run()` и генерации; `export_bindings()` |
+| `src/main.rs` | есть | Точка входа: `init_tracing()`, затем `run()`, возвращает `ExitCode` |
+| `src/error.rs` | есть | `AppError { code, message, details? }`, `AppErrorCode` (`app.*`, `db.*`, `profile.invalid_name`; новые коды добавляются вместе с командой), `From<StorageError>` |
 | `src/commands/mod.rs` | есть | Сбор команд (`collect_commands!`); spike-команды — только с feature `spikes` |
 | `src/commands/app.rs` | есть | `app_ping` (эхо), `app_info` (версия, ОС, архитектура, пути данных, время сборки) |
 | `src/commands/spike.rs`, `src/spikes.rs` | есть, feature `spikes` | Спайки T-004: копирование тестового аудио, байты медиа, TTS (голоса, речь, скорость). В релиз не попадает |
-| `src/commands/{library,reader,vocab,quiz,review,profile,settings,tts,games}.rs` | план T-006, T-201…T-702 | Команды фич |
-| `src/state.rs` | план T-006 | `AppState { db, clock, paths }` |
+| `src/commands/profile.rs` | есть (T-006) | `profile_list/create/update/archive`, DTO профиля; сервисные функции `(&Db, &dyn Clock, …)` с тестами |
+| `src/commands/settings.rs` | есть (T-006) | `settings_get/set`, `JsonValue`; `null` в `settings_set` отвергается |
+| `src/commands/{library,reader,vocab,quiz,review,tts,games}.rs` | план T-201…T-702 | Команды фич |
+| `src/state.rs` | есть (T-006) | `AppState { db, clock, paths }`, `AppPaths` (`data_dir/mpt.sqlite3`), `with_db` (`spawn_blocking` под замком) |
 | `src/protocols/mptgame.rs` | план T-701 | Протокол `mptgame://` для песочницы мини-игр (ADR-17) |
 | `src/bin/gen_bindings.rs` | есть | `just gen`: пишет `src/lib/ipc/bindings.ts` (без feature) и `bindings.spikes.ts` (с feature `spikes`), без окна |
 | `build.rs` | есть | `tauri-build`; время сборки `MPT_BUILT_AT_MS`; манифест Windows для всех целей, включая тесты |
