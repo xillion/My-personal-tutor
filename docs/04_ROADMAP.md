@@ -284,7 +284,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 возвращается; неверный ответ не разблокирует; 3 ошибки → кнопки неактивны 30 с; E2E-тест
 размеров зелёный в `just e2e` на Linux.
 
-### [ ] T-006 Команды профилей и настроек — `rust-core` · S
+### [~] T-006 Команды профилей и настроек — `rust-core` · S
 Зависит от: T-002, T-003
 - `AppState { db: Mutex<Db>, clock, paths }`; БД `app_data_dir()/mpt.sqlite3` открывается в
   `setup`; ошибка миграции логируется (`tracing`) и даёт `db.migration_failed`.
