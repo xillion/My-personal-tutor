@@ -4,7 +4,10 @@
 //! `{ code, message, details? }`, а `AppErrorCode` — union строковых литералов: UI выбирает
 //! текст для пользователя из i18n по `code`, `message` — технический текст для логов и `/dev`.
 
+use mpt_core::model::profile::DisplayNameError;
+use mpt_storage::StorageError;
 use serde::Serialize;
+use serde_json::json;
 
 /// Машиночитаемый код ошибки с точечной иерархией `domain.reason`.
 ///
@@ -18,6 +21,18 @@ pub enum AppErrorCode {
     /// Аргумент команды не прошёл проверку.
     #[serde(rename = "app.invalid_argument")]
     InvalidArgument,
+    /// Сбой SQLite или нечитаемые данные в БД; также БД не открылась при запуске.
+    #[serde(rename = "db.failed")]
+    DbFailed,
+    /// Запись не найдена (или профиль архивный там, где нужен активный).
+    #[serde(rename = "db.not_found")]
+    DbNotFound,
+    /// БД не смигрировалась при запуске (в том числе файл от более новой версии приложения).
+    #[serde(rename = "db.migration_failed")]
+    DbMigrationFailed,
+    /// Имя профиля не прошло проверку (`normalize_display_name`).
+    #[serde(rename = "profile.invalid_name")]
+    ProfileInvalidName,
 }
 
 impl AppErrorCode {
@@ -27,6 +42,10 @@ impl AppErrorCode {
         match self {
             Self::Internal => "app.internal",
             Self::InvalidArgument => "app.invalid_argument",
+            Self::DbFailed => "db.failed",
+            Self::DbNotFound => "db.not_found",
+            Self::DbMigrationFailed => "db.migration_failed",
+            Self::ProfileInvalidName => "profile.invalid_name",
         }
     }
 }
@@ -94,10 +113,65 @@ impl From<tauri::Error> for AppError {
     }
 }
 
+/// Отображение ошибок хранилища в коды IPC (таблица — `docs/01_ARCHITECTURE.md` §4,
+/// «Профили и настройки»). Форма `details` — часть контракта: UI сужает её по `code`.
+impl From<StorageError> for AppError {
+    fn from(err: StorageError) -> Self {
+        let message = err.to_string();
+        let (code, details) = match &err {
+            StorageError::Sqlite(_) | StorageError::Corrupt { .. } => {
+                (AppErrorCode::DbFailed, None)
+            }
+            StorageError::Migration(_) => (
+                AppErrorCode::DbMigrationFailed,
+                Some(json!({ "reason": "migration" })),
+            ),
+            StorageError::SchemaTooNew { found, supported } => (
+                AppErrorCode::DbMigrationFailed,
+                Some(json!({ "reason": "schema_too_new", "found": found, "supported": supported })),
+            ),
+            StorageError::NotFound { entity, id } => (
+                AppErrorCode::DbNotFound,
+                Some(json!({ "entity": entity, "id": id })),
+            ),
+            StorageError::InvalidName(reason) => (
+                AppErrorCode::ProfileInvalidName,
+                Some(match reason {
+                    DisplayNameError::Empty => json!({ "reason": "empty" }),
+                    DisplayNameError::ForbiddenChar { .. } => json!({ "reason": "forbidden_char" }),
+                    DisplayNameError::TooLong { len, max } => {
+                        json!({ "reason": "too_long", "len": len, "max": max })
+                    }
+                }),
+            ),
+            StorageError::InvalidAvatar { .. } => (
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "avatar" })),
+            ),
+            StorageError::InvalidSettingsScope { .. } => (
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "scope" })),
+            ),
+            StorageError::InvalidSettingsKey { .. } => (
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "key" })),
+            ),
+            StorageError::SettingsValueTooLarge { len, max } => (
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "value", "len": len, "max": max })),
+            ),
+        };
+        Self {
+            code,
+            message,
+            details,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn serializes_without_details_when_absent() {
@@ -126,9 +200,104 @@ mod tests {
 
     #[test]
     fn code_serialization_matches_as_str() {
-        for code in [AppErrorCode::Internal, AppErrorCode::InvalidArgument] {
+        for code in [
+            AppErrorCode::Internal,
+            AppErrorCode::InvalidArgument,
+            AppErrorCode::DbFailed,
+            AppErrorCode::DbNotFound,
+            AppErrorCode::DbMigrationFailed,
+            AppErrorCode::ProfileInvalidName,
+        ] {
             assert_eq!(serde_json::to_value(code).unwrap(), json!(code.as_str()));
         }
+    }
+
+    fn mapped(err: StorageError) -> (AppErrorCode, Option<serde_json::Value>) {
+        let app = AppError::from(err);
+        assert!(!app.message.is_empty());
+        (app.code, app.details)
+    }
+
+    #[test]
+    fn maps_storage_errors_to_ipc_codes_and_details() {
+        let cases = [
+            (
+                StorageError::Sqlite(rusqlite_error()),
+                AppErrorCode::DbFailed,
+                None,
+            ),
+            (
+                StorageError::Corrupt {
+                    table: "settings",
+                    detail: "x".into(),
+                },
+                AppErrorCode::DbFailed,
+                None,
+            ),
+            (
+                StorageError::SchemaTooNew {
+                    found: 9,
+                    supported: 1,
+                },
+                AppErrorCode::DbMigrationFailed,
+                Some(json!({ "reason": "schema_too_new", "found": 9, "supported": 1 })),
+            ),
+            (
+                StorageError::NotFound {
+                    entity: "profile",
+                    id: "p1".into(),
+                },
+                AppErrorCode::DbNotFound,
+                Some(json!({ "entity": "profile", "id": "p1" })),
+            ),
+            (
+                StorageError::InvalidName(DisplayNameError::Empty),
+                AppErrorCode::ProfileInvalidName,
+                Some(json!({ "reason": "empty" })),
+            ),
+            (
+                StorageError::InvalidName(DisplayNameError::ForbiddenChar { ch: '\n' }),
+                AppErrorCode::ProfileInvalidName,
+                Some(json!({ "reason": "forbidden_char" })),
+            ),
+            (
+                StorageError::InvalidName(DisplayNameError::TooLong { len: 41, max: 40 }),
+                AppErrorCode::ProfileInvalidName,
+                Some(json!({ "reason": "too_long", "len": 41, "max": 40 })),
+            ),
+            (
+                StorageError::InvalidAvatar { avatar: "X".into() },
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "avatar" })),
+            ),
+            (
+                StorageError::InvalidSettingsScope { scope: "x".into() },
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "scope" })),
+            ),
+            (
+                StorageError::InvalidSettingsKey { key: "".into() },
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "key" })),
+            ),
+            (
+                StorageError::SettingsValueTooLarge {
+                    len: 70_000,
+                    max: 65_536,
+                },
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "value", "len": 70_000, "max": 65_536 })),
+            ),
+        ];
+        for (err, code, details) in cases {
+            assert_eq!(mapped(err), (code, details));
+        }
+    }
+
+    /// Настоящая ошибка SQLite: запрос к несуществующей таблице.
+    fn rusqlite_error() -> rusqlite::Error {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute("SELECT * FROM missing", []).unwrap_err()
     }
 
     #[test]

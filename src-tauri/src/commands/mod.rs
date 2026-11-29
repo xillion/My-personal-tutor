@@ -7,6 +7,8 @@
 //! ветки [`collect`] под `cfg`, их типы — в отдельном `bindings.spikes.ts` ([`collect_spikes`]).
 
 pub mod app;
+pub mod profile;
+pub mod settings;
 #[cfg(feature = "spikes")]
 pub mod spike;
 

@@ -102,10 +102,20 @@ describe('errorMessage()', () => {
     ru: {
       'app.internal': 'Ой, что-то пошло не так. Попробуй ещё раз чуть позже.',
       'app.invalid_argument': 'Кажется, тут чего-то не хватает. Проверь и попробуй ещё раз.',
+      'db.failed':
+        'Не получилось сохранить или прочитать данные. Попроси взрослого перезапустить приложение.',
+      'db.not_found': 'Не нашли то, что ты ищешь. Возможно, это уже удалили.',
+      'db.migration_failed':
+        'Не получилось подготовить данные приложения. Попроси взрослого обновить приложение.',
+      'profile.invalid_name': 'Такое имя не подходит. Напиши имя покороче, без лишних значков.',
     },
     en: {
       'app.internal': 'Oops, something went wrong. Please try again a little later.',
       'app.invalid_argument': 'Looks like something is missing here. Check it and try again.',
+      'db.failed': 'Could not save or read your data. Ask a grown-up to restart the app.',
+      'db.not_found': 'We could not find that. Maybe it was removed.',
+      'db.migration_failed': 'Could not prepare the app data. Ask a grown-up to update the app.',
+      'profile.invalid_name': 'This name does not fit. Try a shorter name without extra symbols.',
     },
   };
 

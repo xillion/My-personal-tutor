@@ -22,6 +22,10 @@ export type CommandResult<T> = { status: 'ok'; data: T } | { status: 'error'; er
 const KNOWN_CODES = {
   'app.internal': true,
   'app.invalid_argument': true,
+  'db.failed': true,
+  'db.not_found': true,
+  'db.migration_failed': true,
+  'profile.invalid_name': true,
 } as const satisfies Record<AppErrorCode, true>;
 
 function isAppErrorCode(value: unknown): value is AppErrorCode {
@@ -79,6 +83,14 @@ export function errorMessage(code: AppErrorCode): string {
       return m.error_app_internal();
     case 'app.invalid_argument':
       return m.error_app_invalid_argument();
+    case 'db.failed':
+      return m.error_db_failed();
+    case 'db.not_found':
+      return m.error_db_not_found();
+    case 'db.migration_failed':
+      return m.error_db_migration_failed();
+    case 'profile.invalid_name':
+      return m.error_profile_invalid_name();
     default: {
       // Новый вариант `AppErrorCode` без ветки здесь — ошибка типов в `pnpm check`.
       const exhaustive: never = code;

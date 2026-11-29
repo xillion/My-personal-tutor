@@ -26,6 +26,7 @@ path = "src/main.rs"
 tauri-build.workspace = true
 
 [dependencies]
+mpt-core.workspace = true
 mpt-importer.workspace = true
 mpt-services.workspace = true
 mpt-storage.workspace = true
@@ -38,9 +39,15 @@ specta-typescript.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
 # Системный TTS (ADR-13) для спайка T-004; только с feature `spikes` — в релизе не линкуется
 # (на Linux тянет libspeechd). Переход на постоянное использование — T-305.
 tts = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Настоящая `rusqlite::Error` в тестах отображения `StorageError` → `AppError`.
+rusqlite.workspace = true
 
 [lints]
 workspace = true

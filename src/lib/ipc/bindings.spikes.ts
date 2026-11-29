@@ -85,7 +85,15 @@ export type AppErrorCode =
 /**  Непредвиденная внутренняя ошибка (баг или сбой окружения). */
 "app.internal" | 
 /**  Аргумент команды не прошёл проверку. */
-"app.invalid_argument";
+"app.invalid_argument" | 
+/**  Сбой SQLite или нечитаемые данные в БД; также БД не открылась при запуске. */
+"db.failed" | 
+/**  Запись не найдена (или профиль архивный там, где нужен активный). */
+"db.not_found" | 
+/**  БД не смигрировалась при запуске (в том числе файл от более новой версии приложения). */
+"db.migration_failed" | 
+/**  Имя профиля не прошло проверку (`normalize_display_name`). */
+"profile.invalid_name";
 
 /**  Результат `spike_prepare_media`. */
 export type SpikeMediaDto = {

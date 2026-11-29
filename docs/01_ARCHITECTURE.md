@@ -160,6 +160,79 @@ cmd quiz_finish(session_id) → QuizSummary
 - `Clock`: трейт `mpt_core::clock::Clock { fn now_ms(&self) -> i64 }` и фиктивные часы для тестов —
   в `mpt-core`; `SystemClock` — в `mpt-storage` (первый потребитель с IO). Вводится в T-003.
 
+### 4.1 Профили и настройки (T-006)
+
+Команды — `async fn` в `src-tauri/src/commands/{profile,settings}.rs`, все через
+`AppState::with_db` (ниже). `profile_get` и `settings_delete` не вводятся, пока нет потребителя.
+
+| Команда | Аргументы (TS) | Результат `data` | Ошибки |
+|---------|----------------|------------------|--------|
+| `profile_list` | — | `ProfileDto[]` (активные, по `createdAtMs`, `id`) | `db.*` |
+| `profile_create` | `input: NewProfileDto` | `ProfileDto` | `profile.invalid_name`, `app.invalid_argument` (`avatar`), `db.*` |
+| `profile_update` | `id: string, patch: ProfilePatchDto` | `ProfileDto` | как у create + `db.not_found` (нет или архивный) |
+| `profile_archive` | `id: string` | `null` (повтор — не ошибка) | `db.not_found`, `db.*` |
+| `settings_get` | `scope: string, key: string` | `JsonValue \| null` (`null` — не задано) | `app.invalid_argument` (`scope`, `key`), `db.*` |
+| `settings_set` | `scope: string, key: string, value: JsonValue` | `null` | `app.invalid_argument` (`scope`, `key`, `value`), `db.not_found` (профиль scope), `db.*` |
+
+`scope` — `"global"` или id профиля (`SettingsScope::parse`); `value: null` в `settings_set`
+отвергается (`app.invalid_argument`, `{ field: "value" }`), потому что `null` в ответе
+`settings_get` значит «не задано».
+
+**DTO** (зеркала моделей `mpt-core`; в `mpt-core` нет `specta`, правило «DTO — не модели»):
+`ProfileDto { id, displayName, avatar, uiLevel, createdAtMs: number }` (без `archivedAtMs`:
+архивные в IPC не отдаются); `NewProfileDto { displayName, avatar, uiLevel }`;
+`ProfilePatchDto { displayName?, avatar?, uiLevel? }` (`?: T | null`, отсутствие = без изменений);
+`UiLevelDto = "junior" | "middle" | "senior"`; `JsonValue = unknown` — newtype над
+`serde_json::Value` с `#[specta(type = specta_typescript::Unknown)]` (у specta rc.28 `Value`
+содержит `i64`/`u64` и падает на `BigIntForbidden`, как `AppError.details`).
+
+**Коды и `details`** (`impl From<StorageError> for AppError`, `src-tauri/src/error.rs`):
+
+| `StorageError` | `code` | `details` |
+|----------------|--------|-----------|
+| `Sqlite`, `Corrupt`; сбой создания каталога / открытия при запуске | `db.failed` | — |
+| `Migration` / `SchemaTooNew` | `db.migration_failed` | `{ reason: "migration" }` / `{ reason: "schema_too_new", found, supported }` |
+| `NotFound` | `db.not_found` | `{ entity: "profile", id }` |
+| `InvalidName` | `profile.invalid_name` | `{ reason: "empty" \| "forbidden_char" }` или `{ reason: "too_long", len, max }` |
+| `InvalidAvatar` / `InvalidSettingsScope` / `InvalidSettingsKey` | `app.invalid_argument` | `{ field: "avatar" \| "scope" \| "key" }` |
+| `SettingsValueTooLarge`; `value: null` | `app.invalid_argument` | `{ field: "value", len, max }` / `{ field: "value" }` |
+
+Имя профиля в `message` и логи не попадает (только причина).
+
+**Состояние** (`src-tauri/src/state.rs`):
+
+```rust
+pub struct AppState {
+    db: Result<Arc<std::sync::Mutex<Db>>, AppError>, // Err — БД не открылась в setup
+    clock: Arc<dyn Clock>,                          // SystemClock; в тестах FixedClock
+    paths: AppPaths,                                // data_dir, db_file = data_dir/mpt.sqlite3
+}
+impl AppState {
+    /// Клонирует Arc'и, выполняет `f` в `tauri::async_runtime::spawn_blocking` под замком.
+    pub async fn with_db<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(&Db, &dyn Clock) -> Result<T, AppError> + Send + 'static,
+    ) -> Result<T, AppError>;
+}
+```
+
+- `std::sync::Mutex` (без новой зависимости); отравленный замок снимается `into_inner` с
+  `tracing::warn!` — транзакция `rusqlite` при панике откатывается в `Drop`. Ошибка `JoinHandle`
+  (`tauri::Error`) → `app.internal`.
+- `setup`: `app_data_dir()` (ошибка — `setup` падает: без каталога данных не работает и
+  asset-scope) → `create_dir_all` → `Db::open`. Ошибка двух последних логируется
+  `tracing::error!` и сохраняется в `db: Err(..)`: приложение стартует, каждая команда БД
+  возвращает клон этой ошибки (`db.failed` / `db.migration_failed`), UI показывает её текст.
+- `tracing`: `mpt_app::init_tracing()` в `main.rs` до `run()` — `tracing_subscriber::fmt()`
+  в stderr, `INFO` (в debug-сборке `DEBUG`), `try_init` (повтор не ошибка). Без `env-filter`
+  и файлов; файловые логи — отдельная задача.
+
+**Тесты команд.** `tauri::test`/`mock_builder` не используются. Тело команды — один вызов
+`state.with_db(move |db, clock| service_fn(db, clock, args)).await`; `service_fn` (`pub(crate)`,
+тот же модуль) принимает `&Db`, `&dyn Clock` и DTO и тестируется на `Db::open_in_memory()` +
+`FixedClock`. `AppState::with_db` — отдельные тесты через `tauri::async_runtime::block_on`
+(успех, сохранённая ошибка открытия). Логика хранилища уже покрыта T-003 и не дублируется.
+
 ## 4a. Безопасность WebView (Фаза 0)
 
 - Capabilities окна `main`: только `core:default` и плагины, которые явно нужны фиче

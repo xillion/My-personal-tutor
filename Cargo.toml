@@ -35,6 +35,10 @@ rusqlite = { version = "0.43", default-features = false, features = ["bundled"] 
 rusqlite_migration = "2.9"
 # id профилей — UUID v7 (`docs/03_DATA_MODEL.md`).
 uuid = { version = "1.29", default-features = false, features = ["std", "v7"] }
+# Логи (CLAUDE.md, стиль кода). Subscriber — только в `mpt-app` (T-006): `fmt` в stderr без ANSI
+# и без `env-filter` (тянет regex); уровень фиксирован в коде. Файловые логи — отдельной задачей.
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 # Системный TTS (ADR-13, ADR-23: 0.26); в `mpt-app` — только за feature `spikes` (T-004).
 tts = "0.26"
 
