@@ -151,6 +151,38 @@ CREATE TABLE tts_cache (
 Таблицы следующих фаз (отдельными миграциями): `ai_items` (сгенерированные вопросы, жалобы),
 `game_sessions`, `stroke_samples` (по согласию — для улучшения шаблонов).
 
+## Контракт хранилища (T-003)
+
+Код: `mpt-core::{clock, model::profile}`, `mpt-storage::{Db, Profiles, Settings, SettingsScope,
+StorageError, SystemClock}`. Решения, зафиксированные `architect` 2026-11-30:
+
+- **Время** — `i64` unix ms UTC (`Clock::now_ms`); поля моделей с суффиксом `_ms`
+  (`created_at_ms` ↔ колонка `created_at`). Время берётся только из переданного `&dyn Clock`.
+- **id профиля** — UUID v7 текстом (`Uuid::to_string`: нижний регистр, с дефисами), метка
+  времени — `clock.now_ms()` (отрицательное → 0), случайная часть — `getrandom`.
+- **Профили:** `list` — только активные, `ORDER BY created_at, id`; `get` возвращает и архивный,
+  нет id → `NotFound`; `update` архивного или несуществующего → `NotFound`, пустой патч допустим;
+  `archive` повторно — успех, первое `archived_at` не меняется; нет id → `NotFound`. Дубликаты
+  имён разрешены. Удаления профиля в T-003 нет.
+- **Имя:** `normalize_display_name` — `str::trim` (Unicode `White_Space`), внутренние пробелы не
+  трогаются, без NFC; длина 1–40 в `char` (не графемах); запрещены `Cc`, U+2028/2029 и
+  bidi-управляющие (U+061C, U+200E/F, U+202A–E, U+2066–9); ZWJ и селекторы вариантов разрешены.
+  В БД пишется обрезанное имя.
+- **Аватар:** только форма `[a-z0-9-]{1,32}`; список аватаров знает UI.
+- **Настройки:** `scope` — `"global"` или id профиля без префикса (`SettingsScope::parse`
+  принимает только каноничный UUID). Ключ — сегменты `[a-z0-9_]+` через точку, ≤ 64 байт.
+  Значение — `serde_json::Value`, хранится компактной строкой в `value_json`, ≤ 64 КиБ;
+  битый JSON при чтении → `Corrupt`. `set` — upsert; для профильного scope профиль должен
+  существовать (архивный допустим), иначе `NotFound`. `delete` отсутствующей записи — `Ok(false)`.
+- **Открытие:** `Db::open` не создаёт каталог. Прагмы — в `Db::open` до миграций:
+  `busy_timeout` 5000 мс (`Connection::busy_timeout`), `journal_mode = WAL` (только файловая БД;
+  если ФС вернула другой режим — не ошибка), `synchronous = NORMAL`, `foreign_keys = ON`.
+  Затем: `user_version` > `SCHEMA_VERSION` → `SchemaTooNew`, файл не меняется; иначе
+  `Migrations::to_latest`. Миграции — `const` из `include_str!`, тест `MIGRATIONS.validate()`.
+- **Коды IPC (T-006):** `Sqlite`/`Corrupt` → `db.failed`; `Migration`/`SchemaTooNew` →
+  `db.migration_failed`; `NotFound` → `db.not_found`; `InvalidName` → `profile.invalid_name`;
+  `InvalidAvatar`/`InvalidSettings*`/`SettingsValueTooLarge` → `app.invalid_argument`.
+
 ## Правила
 
 - Соединение открывает `mpt_storage::Db::open`, который **до миграций** выполняет

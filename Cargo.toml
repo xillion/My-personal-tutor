@@ -27,6 +27,14 @@ specta-typescript = "=0.0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+# SQLite (ADR-09, ADR-23). `bundled`: одна версия SQLite на всех ОС (на Windows системной нет);
+# `libsqlite3-sys` — MIT, сама SQLite — public domain. `default-features = false` убирает `cache`
+# (LRU подготовленных запросов не нужен) и wasm-бэкенд.
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
+# Миграции на `PRAGMA user_version` (ADR-09); 2.9 требует `rusqlite ^0.43`.
+rusqlite_migration = "2.9"
+# id профилей — UUID v7 (`docs/03_DATA_MODEL.md`).
+uuid = { version = "1.29", default-features = false, features = ["std", "v7"] }
 # Системный TTS (ADR-13, ADR-23: 0.26); в `mpt-app` — только за feature `spikes` (T-004).
 tts = "0.26"
 

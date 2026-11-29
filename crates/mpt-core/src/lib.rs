@@ -4,6 +4,9 @@
 //! Крейт не делает IO, не зависит от Tauri и других крейтов проекта
 //! (`docs/01_ARCHITECTURE.md` §2). Весь код детерминирован.
 
+pub mod clock;
+pub mod model;
+
 /// Версия крейта `mpt-core` (совпадает с версией workspace).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

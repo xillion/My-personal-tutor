@@ -359,7 +359,8 @@ TypeScript 6, Paraglide 3, Vitest 5). Node 20 из README снят с подде
 | `tauri-specta` | `=2.0.0-rc.29` | точная версия |
 | `specta` | `=2.0.0-rc.28` | точная, ровно та, что требует `tauri-specta` |
 | `specta-typescript` | `=0.0.15` | точная |
-| `rusqlite` / `rusqlite_migration` | 0.43 / 2.9 | `rusqlite_migration` 2.9 требует `rusqlite ^0.43` |
+| `rusqlite` / `rusqlite_migration` | 0.43 / 2.9 | `rusqlite_migration` 2.9 требует `rusqlite ^0.43`; `rusqlite` — `default-features = false`, `bundled` |
+| `uuid` | 1.x (1.29), features `std`, `v7` | id профилей (T-003) |
 | `schemars` | 1.x | |
 | `fsrs` | 7.x | фиксируется в T-402 |
 | `tts` | 0.26 | последний релиз 2024-07: риск сопровождения, проверяется в T-004 |

@@ -11,6 +11,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# Normal-зависимость на mpt-core появится вместе с первым кодом, который её использует.
-[dev-dependencies]
+[dependencies]
 mpt-core.workspace = true
+rusqlite.workspace = true
+rusqlite_migration.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
