@@ -168,3 +168,105 @@ pub fn is_valid_avatar_id(s: &str) -> bool {
         && s.bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use super::*;
+
+    #[test]
+    fn trims_outer_whitespace_but_keeps_inner_spaces() {
+        assert_eq!(
+            normalize_display_name(" \t Аня  Боря \n").expect("valid"),
+            "Аня  Боря"
+        );
+        assert_eq!(
+            normalize_display_name("\u{00A0}Аня\u{3000}").expect("valid"),
+            "Аня"
+        );
+    }
+
+    #[test]
+    fn rejects_empty_name_after_trim() {
+        for raw in ["", "   ", "\t\n\r", "\u{00A0}"] {
+            assert_eq!(
+                normalize_display_name(raw).expect_err("empty name"),
+                DisplayNameError::Empty,
+                "raw {raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_control_and_bidi_name_chars() {
+        let forbidden = [
+            '\u{0000}', '\u{001F}', '\u{007F}', '\u{009F}', '\u{2028}', '\u{2029}', '\u{061C}',
+            '\u{200E}', '\u{200F}', '\u{202A}', '\u{202E}', '\u{2066}', '\u{2069}',
+        ];
+        for ch in forbidden {
+            let raw = format!("a{ch}b");
+            assert_eq!(
+                normalize_display_name(&raw).expect_err("forbidden char"),
+                DisplayNameError::ForbiddenChar { ch },
+                "U+{:04X}",
+                u32::from(ch)
+            );
+        }
+    }
+
+    #[test]
+    fn enforces_40_char_limit_after_trim() {
+        let max = "я".repeat(DISPLAY_NAME_MAX_CHARS);
+        assert_eq!(normalize_display_name(&max).expect("40 chars"), max);
+
+        let too_long = "я".repeat(DISPLAY_NAME_MAX_CHARS + 1);
+        assert_eq!(
+            normalize_display_name(&format!("  {too_long}  ")).expect_err("41 chars"),
+            DisplayNameError::TooLong {
+                len: DISPLAY_NAME_MAX_CHARS + 1,
+                max: DISPLAY_NAME_MAX_CHARS
+            }
+        );
+    }
+
+    #[test]
+    fn accepts_zwj_emoji_and_variation_selectors() {
+        for raw in ["👩‍👩‍👧", "❤️", "a\u{200D}b"] {
+            assert!(normalize_display_name(raw).is_ok(), "raw {raw:?}");
+        }
+    }
+
+    #[test]
+    fn avatar_id_accepts_lowercase_alnum_hyphen_only() {
+        for valid in [
+            "fox",
+            "a",
+            "0",
+            "-",
+            "a-b",
+            "x".repeat(AVATAR_ID_MAX_LEN).as_str(),
+        ] {
+            assert!(is_valid_avatar_id(valid), "{valid:?} must be valid");
+        }
+        for invalid in [
+            "",
+            "Fox",
+            "_",
+            "a b",
+            "é",
+            "x".repeat(AVATAR_ID_MAX_LEN + 1).as_str(),
+        ] {
+            assert!(!is_valid_avatar_id(invalid), "{invalid:?} must be invalid");
+        }
+    }
+
+    #[test]
+    fn ui_level_roundtrips_through_column_text() {
+        for level in [UiLevel::Junior, UiLevel::Middle, UiLevel::Senior] {
+            assert_eq!(UiLevel::parse(level.as_str()), Some(level));
+        }
+        assert_eq!(UiLevel::parse("Middle"), None);
+        assert_eq!(UiLevel::parse(""), None);
+    }
+}

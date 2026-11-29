@@ -30,3 +30,4 @@ dist/
 Thumbs.db
 *.swp
 .idea/
+.serena/

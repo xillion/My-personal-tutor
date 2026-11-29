@@ -1,6 +1,7 @@
 //! Соединение с БД: прагмы и встроенные миграции (`docs/03_DATA_MODEL.md`, «Правила»).
 
 use std::path::Path;
+use std::time::Duration;
 
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
@@ -36,23 +37,20 @@ impl Db {
     /// больше [`SCHEMA_VERSION`] — [`StorageError::SchemaTooNew`], файл не меняется.
     /// Если ФС не поддерживает WAL и SQLite вернул другой режим, это не ошибка.
     /// Повторное открытие той же БД идемпотентно.
-    #[allow(clippy::todo)] // Контракт T-003: тело пишет исполнитель.
     pub fn open(path: &Path) -> Result<Self, StorageError> {
-        let _ = (path, &MIGRATIONS, BUSY_TIMEOUT_MS);
-        todo!("T-003")
+        Self::from_connection(Connection::open(path)?, true)
     }
 
     /// БД в памяти для тестов: те же прагмы и миграции, но без WAL (у in-memory он недоступен).
-    #[allow(clippy::todo)] // Контракт T-003: тело пишет исполнитель.
     pub fn open_in_memory() -> Result<Self, StorageError> {
-        todo!("T-003")
+        Self::from_connection(Connection::open_in_memory()?, false)
     }
 
     /// Текущее `PRAGMA user_version`.
-    #[allow(clippy::todo)] // Контракт T-003: тело пишет исполнитель.
     pub fn schema_version(&self) -> Result<i64, StorageError> {
-        let _ = &self.conn;
-        todo!("T-003")
+        Ok(self
+            .conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))?)
     }
 
     /// Репозиторий профилей.
@@ -65,5 +63,99 @@ impl Db {
     #[must_use]
     pub fn settings(&self) -> Settings<'_> {
         Settings::new(&self.conn)
+    }
+
+    /// Общие шаги открытия: прагмы, проверка версии схемы, миграции.
+    fn from_connection(mut conn: Connection, use_wal: bool) -> Result<Self, StorageError> {
+        conn.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS))?;
+
+        if use_wal {
+            // Возвращённый режим может отличаться (ФС без WAL, in-memory) — это не ошибка.
+            let _mode: String =
+                conn.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))?;
+        }
+
+        conn.execute_batch("PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")?;
+
+        let found: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if found > SCHEMA_VERSION {
+            return Err(StorageError::SchemaTooNew {
+                found,
+                supported: SCHEMA_VERSION,
+            });
+        }
+        MIGRATIONS.to_latest(&mut conn)?;
+
+        Ok(Self { conn })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use std::path::PathBuf;
+
+    use super::*;
+
+    /// Временный каталог под `temp_dir`, удаляемый на выходе (в том числе при панике).
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!("mpt-db-test-{}", uuid::Uuid::now_v7()));
+            std::fs::create_dir_all(&path).expect("create temp dir");
+            Self(path)
+        }
+
+        fn db_path(&self) -> PathBuf {
+            self.0.join("app.sqlite3")
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn embedded_migrations_are_valid() {
+        MIGRATIONS.validate().expect("migrations must validate");
+    }
+
+    #[test]
+    fn file_db_sets_wal_and_foreign_keys_pragmas() {
+        let dir = TempDir::new();
+        let db = Db::open(&dir.db_path()).expect("open db");
+
+        let foreign_keys: i64 = db
+            .conn
+            .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+            .expect("read foreign_keys");
+        assert_eq!(foreign_keys, 1);
+
+        let journal_mode: String = db
+            .conn
+            .pragma_query_value(None, "journal_mode", |row| row.get(0))
+            .expect("read journal_mode");
+        assert_eq!(journal_mode, "wal");
+    }
+
+    #[test]
+    fn in_memory_db_sets_foreign_keys_without_wal() {
+        let db = Db::open_in_memory().expect("open db");
+
+        let foreign_keys: i64 = db
+            .conn
+            .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+            .expect("read foreign_keys");
+        assert_eq!(foreign_keys, 1);
+
+        let journal_mode: String = db
+            .conn
+            .pragma_query_value(None, "journal_mode", |row| row.get(0))
+            .expect("read journal_mode");
+        assert_eq!(journal_mode, "memory");
     }
 }

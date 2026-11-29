@@ -50,3 +50,31 @@ impl Clock for FixedClock {
         self.ms.load(Ordering::SeqCst)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use super::*;
+
+    #[test]
+    fn fixed_clock_set_and_advance_saturate() {
+        let clock = FixedClock::new(100);
+        assert_eq!(clock.now_ms(), 100);
+
+        clock.set(200);
+        clock.advance(50);
+        assert_eq!(clock.now_ms(), 250);
+
+        clock.advance(-1_000);
+        assert_eq!(clock.now_ms(), -750);
+
+        clock.set(i64::MAX);
+        clock.advance(1);
+        assert_eq!(clock.now_ms(), i64::MAX);
+
+        clock.set(i64::MIN);
+        clock.advance(-1);
+        assert_eq!(clock.now_ms(), i64::MIN);
+    }
+}

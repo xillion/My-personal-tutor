@@ -23,3 +23,4 @@ static/fonts/
 *.md
 *.rs
 .claude/
+.serena/
