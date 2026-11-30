@@ -262,7 +262,10 @@ impl AppState {
   Защита релиза та же, что у стенда: шаблон `/dev` обёрнут в условие из литералов сборки
   (`import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1'`) и в `pnpm build` вырезается;
   `pnpm check:release-bundle` (в `just check`) падает, если в `build/` есть разметка `/dev`
-  (маркер `ping-output`), а `load()` отвечает 404 (`devPageEnabled()` в `gate.ts`).
+  (маркер `ping-output`), а `load()` отвечает 404 (`devPageEnabled()` в `gate.ts`). Вырезается
+  только разметка: скрипт страницы (`DevState`) остаётся в чанке маршрута, но не исполняется.
+  Тест `scripts/check-release-bundle.test.mjs` следит, что маркеры есть в исходниках, а окно
+  оверлея совпадает с `tauri.conf.json`.
   Окно E2E-сборки задаётся оверлеем `src-tauri/tauri.e2e.conf.json` (`tauri build --config`,
   JSON Merge Patch: массив `app.windows` заменяется целиком, поэтому окно `main` в оверлее
   повторяет `tauri.conf.json`). Оверлей добавляет `additionalBrowserArgs` (только WebView2):

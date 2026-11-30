@@ -1,6 +1,9 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findMarkers } from './check-release-bundle.mjs';
+import { FORBIDDEN_MARKERS, findMarkers } from './check-release-bundle.mjs';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 describe('findMarkers', () => {
   it('reports spike command names and the stand component', () => {
@@ -16,5 +19,29 @@ describe('findMarkers', () => {
 
   it('accepts release code without stand markers', () => {
     expect(findMarkers('invoke("app_ping"); const spikesPageEnabled = !1;')).toEqual([]);
+  });
+});
+
+// Маркер, который исчез из исходников, молча делает гейт всегда зелёным (ревью T-007).
+describe('FORBIDDEN_MARKERS stay in sync with the sources they guard', () => {
+  it('every marker still occurs in the guarded source files', () => {
+    const sources = [
+      read('src/routes/dev/+page.svelte'),
+      read('src/routes/dev/spikes/+page.svelte'),
+      read('src/lib/ipc/bindings.spikes.ts'),
+    ].join('\n');
+    for (const marker of FORBIDDEN_MARKERS) expect(sources).toContain(marker);
+  });
+});
+
+// tauri.e2e.conf.json заменяет массив `windows` целиком (JSON Merge Patch): окно E2E должно
+// совпадать с основным во всём, кроме аргументов браузера (ревью T-007).
+describe('tauri.e2e.conf.json', () => {
+  it('copies the main window config except additionalBrowserArgs', () => {
+    const main = JSON.parse(read('src-tauri/tauri.conf.json')).app.windows;
+    const e2e = JSON.parse(read('src-tauri/tauri.e2e.conf.json')).app.windows;
+    expect(e2e).toHaveLength(main.length);
+    const strip = ({ additionalBrowserArgs: _args, ...rest }) => rest;
+    expect(e2e.map(strip)).toEqual(main.map(strip));
   });
 });

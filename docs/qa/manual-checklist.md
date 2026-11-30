@@ -12,7 +12,7 @@
 Подготовка: машина по `docs/BUILDING.md` (macOS 13+), затем в корне репозитория:
 
 ```bash
-VITE_MPT_E2E=1 pnpm tauri build --debug --no-bundle   # то же, что just build-e2e
+VITE_MPT_E2E=1 pnpm tauri build --debug --no-bundle   # как just build-e2e, но без оверлея WebView2 (на macOS не нужен)
 ./target/debug/my-personal-tutor
 ```
 

@@ -99,3 +99,10 @@ xvfb-run --auto-servernum just e2e   # Linux без дисплея — как в
   вводит символы вне BMP (эмодзи).
 - Одна сессия на файл; файлы выполняются последовательно (`--test-concurrency=1`): у tauri-driver
   один порт.
+
+## Лицензии dev-зависимостей
+
+`webdriverio` и его дерево — только dev, в приложение не входят и не распространяются
+(ADR-24 проверяет prod). Вне allowlist в дереве: `@promptbook/utils` (CC-BY-4.0) и
+`css-value` (без поля `license`, MIT по README). Порты `tauri-driver` по умолчанию 4444/4445 —
+параллельные прогоны переопределяют их через переменные окружения из `support/app.mjs`.
