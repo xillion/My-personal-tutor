@@ -296,7 +296,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 `just gen-check` зелёный; ручная проверка: после первого запуска файл БД существует по пути
 из `app_info.data_dir`; профиль, созданный через `/dev`, виден после перезапуска.
 
-### [ ] T-007 Каркас E2E — `qa-tester` · M
+### [~] T-007 Каркас E2E — `qa-tester` · M
 Зависит от: T-002
 - WebdriverIO + `tauri-driver` в `tests/e2e/`; `just e2e` собирает debug-бинарь
   (`tauri build --debug --no-bundle`) и запускает тесты.
