@@ -218,6 +218,31 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24' just e2e
 
+      # Временная диагностика T-007: слушает ли WebView2 приложения порт отладки из env.
+      - name: Probe WebView2 remote debugging (diagnostics)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          pnpm tauri build --debug --no-bundle
+          foreach ($udf in @('', (Join-Path $env:RUNNER_TEMP 'wv2-probe'))) {
+            $env:WEBVIEW2_USER_DATA_FOLDER = $udf
+            $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
+            $env:TAURI_WEBVIEW_AUTOMATION = 'true'
+            $app = Start-Process -FilePath 'target\debug\my-personal-tutor.exe' -PassThru
+            $ok = $false
+            foreach ($i in 1..20) {
+              try { Invoke-RestMethod 'http://127.0.0.1:9333/json/version' | ConvertTo-Json; $ok = $true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            Write-Host "udf='$udf' devtools: $ok; app exited: $($app.HasExited)"
+            Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' } |
+              ForEach-Object { $_.CommandLine }
+            Get-ChildItem -Path $env:LOCALAPPDATA, $env:RUNNER_TEMP -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+            Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
+            Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+          }
+          Remove-Item Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, Env:TAURI_WEBVIEW_AUTOMATION -ErrorAction SilentlyContinue
+
       - name: just e2e (Windows)
         if: runner.os == 'Windows'
         run: just e2e
@@ -227,19 +252,6 @@ jobs:
         shell: pwsh
         run: |
           Get-Content (Join-Path $env:RUNNER_TEMP 'msedgedriver.log') -Tail 200 -ErrorAction SilentlyContinue
-          # Временная диагностика T-007: где WebView2 записал DevToolsActivePort.
-          Get-ChildItem -Path $env:LOCALAPPDATA, $env:TEMP, $env:APPDATA -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue |
-            ForEach-Object { $_.FullName }
-          Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'dev.rnd-center.mpt') -ErrorAction SilentlyContinue
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
-          $app = Start-Process -FilePath 'target\debug\my-personal-tutor.exe' -PassThru
-          $ok = $false
-          foreach ($i in 1..30) {
-            try { Invoke-RestMethod 'http://127.0.0.1:9333/json/version' | ConvertTo-Json; $ok = $true; break } catch { Start-Sleep -Seconds 1 }
-          }
-          Write-Host "devtools via env: $ok; app exited: $($app.HasExited) code $($app.ExitCode)"
-          Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine }
-          Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
 
   actionlint:
     name: actionlint
