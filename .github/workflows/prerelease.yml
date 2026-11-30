@@ -29,7 +29,8 @@ on:
         default: auto
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Канал пробной сборки — часть группы: alpha и beta из одной ветки не отменяют друг друга.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.channel || 'auto' }}
   # Сборку тега не отменяем: она создаёт черновик релиза.
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
