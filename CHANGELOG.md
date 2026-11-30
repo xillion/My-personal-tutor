@@ -49,6 +49,13 @@
   `multi_choice.answers`, примеры `lexicon.json`, `exams/<id>.json`, всех `kind` и типов упражнений.
 - Хранилище `mpt-storage`: `Db::open`/`open_in_memory` (прагмы, встроенная миграция `001_init.sql`, отказ `SchemaTooNew` без изменения файла), репозитории профилей и настроек; `mpt-core::clock` (`Clock`, `FixedClock`) и модель профиля с проверкой имени. Реализацию и тесты написал DeepSeek (dsh) по контракту `architect`. (T-003)
 - Команды профилей и настроек (`profile_list/create/update/archive`, `settings_get/set`), `AppState` с БД `app_data_dir/mpt.sqlite3` (ошибка открытия сохраняется и возвращается командами), коды `db.*` и `profile.invalid_name`, `tracing`; панели профилей и настроек на `/dev`. (T-006)
+- Дизайн-система `src/lib/ui`: `tokens.css` (Andika/OpenDyslexic через `data-font`, текст 18–22 px,
+  зоны 48 px, цвета с контрастом ≥ 4.5:1 включая hover-токены `--color-accent-hover`/
+  `--color-danger-hover`, рамки ≥ 3:1, палитра подсветки `--hl-*` обычная и Okabe–Ito,
+  повышенный контраст, «без анимаций» через `data-motion` и `prefers-reduced-motion`), синглтон
+  `motion`; компоненты Button, IconButton (rest-props на `<button>`), Card, ProgressBar,
+  EmptyState, Toast, Dialog/Sheet/Popover (Bits UI); витрина `/dev/ui` (только DEV). Основной код
+  и тесты написал DeepSeek (dsh) по спецификации, правки ревью — `svelte-ui`. (T-005.1)
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения

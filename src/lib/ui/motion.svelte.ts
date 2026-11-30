@@ -17,16 +17,16 @@ function systemPrefersReduced(): boolean {
 }
 
 export class MotionState {
-  mode = $state<MotionMode>(readMode());
+  #mode = $state<MotionMode>(readMode());
   /** Значение системной настройки; обновляется событием `change` media query. */
-  system = $state<boolean>(systemPrefersReduced());
+  #system = $state<boolean>(systemPrefersReduced());
 
   constructor() {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (typeof query.addEventListener !== 'function') return;
     query.addEventListener('change', () => {
-      this.system = query.matches;
+      this.#system = query.matches;
     });
   }
 
@@ -35,14 +35,14 @@ export class MotionState {
    * уменьшить движение, а атрибут не равен `full`.
    */
   get reduced(): boolean {
-    if (this.mode === 'reduced') return true;
-    if (this.mode === 'full') return false;
-    return this.system;
+    if (this.#mode === 'reduced') return true;
+    if (this.#mode === 'full') return false;
+    return this.#system;
   }
 
   /** Устанавливает `<html data-motion>` в 'reduced' | 'full' или снимает его для 'system'. */
   set(mode: MotionMode): void {
-    this.mode = mode;
+    this.#mode = mode;
     if (typeof document === 'undefined') return;
     if (mode === 'system') {
       document.documentElement.removeAttribute('data-motion');

@@ -1,6 +1,8 @@
-// jsdom не загружает `tokens.css` сам: читаем текст CSS с диска (как fonts.test.ts) и
-// превращаем блок `@theme { … }` в `:root { … }`, который jsdom понимает, а затем сравниваем
-// вычисленные значения `--font-reading` и шрифта `.katex` до и после `data-font="dyslexic"`.
+// jsdom не загружает `tokens.css` сам: читаем текст CSS с диска (как fonts.test.ts),
+// заменяем `@theme { … }` на `:root { … }`, который jsdom понимает, и подключаем файл целиком.
+// Затем сравниваем вычисленные `--font-reading` и шрифт `.katex` до и после
+// `data-font="dyslexic"`: правило `.katex` эмулирует стили KaTeX, а tokens.css не должен
+// содержать селекторов `.katex` (проверяется явно).
 import { afterEach, describe, expect, it } from 'vitest';
 
 interface NodeFs {
@@ -17,17 +19,12 @@ const fs = nodeProcess.getBuiltinModule('node:fs');
 const tokensCss = fs.readFileSync(`${nodeProcess.cwd()}/src/lib/ui/tokens.css`, 'utf8');
 
 function flattenTheme(css: string): string {
-  const block = /@theme\s*\{([\s\S]*?)\}/.exec(css)?.[1] ?? '';
-  return `:root {${block}}`;
-}
-
-function dyslexicRule(css: string): string {
-  return /:root\[data-font=['"]dyslexic['"]\]\s*\{[^}]*\}/.exec(css)?.[0] ?? '';
+  return css.replace(/@theme\s*\{/, ':root {');
 }
 
 const style = document.createElement('style');
-style.textContent = `${flattenTheme(tokensCss)}\n${dyslexicRule(tokensCss)}
-.katex { font-family: KaTeX_Main, 'Times New Roman', serif; }`;
+style.textContent = `.katex { font-family: KaTeX_Main, 'Times New Roman', serif; }
+${flattenTheme(tokensCss)}`;
 document.head.appendChild(style);
 
 const katex = document.createElement('span');
@@ -39,6 +36,15 @@ afterEach(() => {
 });
 
 describe('reading font tokens (computed)', () => {
+  it('tokens.css has no .katex selectors and the whole file is applied', () => {
+    expect(tokensCss).not.toMatch(/\.katex/);
+    expect(tokensCss).toMatch(/@theme\s*\{/);
+    expect(flattenTheme(tokensCss)).not.toMatch(/@theme\s*\{/);
+    const root = getComputedStyle(document.documentElement);
+    expect(root.getPropertyValue('--color-accent-hover')).not.toBe('');
+    expect(root.getPropertyValue('--focus-width').trim()).toBe('2px');
+  });
+
   it('data-font="dyslexic" switches --font-reading but leaves .katex alone', () => {
     const root = getComputedStyle(document.documentElement);
 
