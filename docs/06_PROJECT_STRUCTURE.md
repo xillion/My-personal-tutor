@@ -94,7 +94,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `lib/ipc/spikes.ts` | есть | Обёртки spike-команд (единственный импорт `bindings.spikes.ts`) |
 | `lib/ui/tokens.css` | есть | Дизайн-токены Tailwind v4 `@theme`: цвета, шрифт `--font-reading`, размеры, зона нажатия |
 | `lib/ui/fonts.css` | есть | `@font-face` Andika и OpenDyslexic; переключение `data-font="dyslexic"` |
-| `lib/ui/*` компоненты | план T-005.1 | Button, IconButton, Card, ProgressBar, EmptyState, Toast, Dialog, Sheet, Popover |
+| `lib/ui/*` компоненты | есть (T-005.1) | Button, IconButton, Card, ProgressBar, EmptyState, Toast, Dialog, Sheet, Popover; `motion.svelte.ts`; `index.ts` |
 | `lib/i18n/locale.ts` | есть | Локаль ru/en: синхронизация `lang`/`dir` на `<html>`, смена языка |
 | `lib/paraglide/` | генерируется, не в git | Скомпилированные сообщения Paraglide |
 | `lib/features/dev/` | есть | Состояние страницы `/dev`; gate dev-маршрутов (`DEV` или `VITE_MPT_SPIKES`) |
