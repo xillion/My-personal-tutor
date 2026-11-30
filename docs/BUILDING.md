@@ -98,7 +98,7 @@ pnpm install --frozen-lockfile
 - **Linux:** `bundle/deb/*.deb`, `bundle/rpm/*.rpm`, `bundle/appimage/*.AppImage`.
 - **macOS:** `bundle/macos/*.app` и `bundle/dmg/*.dmg`.
 
-Сборки пока не подписаны (подпись — T-408):
+Сборки пока не подписаны (подпись — T-408; готовые установщики CI — §6a):
 - Windows SmartScreen может предупредить: «Подробнее» → «Выполнить в любом случае».
 - macOS Gatekeeper: открыть через контекстное меню «Открыть» или
   `xattr -dr com.apple.quarantine "My Personal Tutor.app"`.
@@ -133,8 +133,60 @@ pnpm install --frozen-lockfile
   gh run download <run-id> -R xillion/My-personal-tutor -n mpt-spikes-windows-debug-<sha>
   ```
 
-Готовых сборок для Linux и macOS CI пока не публикует: соберите локально (`just build-spikes`).
-Сборка установщиков в CI — T-408.
+Установщики для всех трёх ОС собирает workflow предварительных сборок (§6a).
+
+## 6a. Предварительные сборки alpha и beta (ADR-26)
+
+Workflow `.github/workflows/prerelease.yml` собирает установщики для тестировщиков:
+
+| Канал | Тег | Что внутри |
+|-------|-----|------------|
+| alpha | `vX.Y.Z-alpha.N` | release-сборка + feature `spikes` и `VITE_MPT_SPIKES=1`: на главной кнопка «Стенд спайков», `/dev` закрыт |
+| beta | `vX.Y.Z-beta.N` | обычная релизная сборка без dev-страниц |
+
+| ОС (раннер) | Файл |
+|-------------|------|
+| Windows (`windows-latest`) | `MyPersonalTutor-<версия>-windows-x64-setup.exe` (NSIS; MSI не принимает pre-release версии) |
+| Linux (`ubuntu-24.04`) | `…-linux-x86_64.AppImage` (GStreamer с декодером AAC внутри, glibc 2.39+) и `…-linux-amd64.deb` |
+| macOS (`macos-latest`) | `…-macos-universal.dmg` (ad-hoc подпись, без нотаризации; экспериментально) |
+
+Сборка на теге создаёт **черновик** GitHub Release с пометкой pre-release, установщиками,
+`SHA256SUMS.txt` и описанием из `.github/prerelease-notes.md`. Пока черновик не опубликован,
+его видят только участники репозитория.
+
+### Как выпустить предварительную версию (владелец)
+
+1. Поднять версию в двух местах одним коммитом в `main`: `[workspace.package] version` в
+   `Cargo.toml` и `version` в `package.json` (например, `0.1.0-alpha.2`), затем
+   `cargo update --workspace` (обновит `Cargo.lock`) и `just check`.
+2. Поставить тег на этот коммит и отправить его:
+   ```bash
+   git switch main && git pull --ff-only
+   git tag -a v0.1.0-alpha.1 -m "My Personal Tutor 0.1.0-alpha.1"
+   git push origin v0.1.0-alpha.1
+   ```
+   Тег должен в точности равняться `v` + версия, иначе job `version and channel` остановит
+   workflow до сборок.
+3. Дождаться workflow **Prerelease** (GitHub → Actions; ~30–60 мин) или `gh run watch`.
+4. GitHub → **Releases** → черновик `v0.1.0-alpha.1` → проверить файлы и описание →
+   **Publish release** (галочка «Set as a pre-release» уже стоит). Или:
+   `gh release edit v0.1.0-alpha.1 --draft=false -R xillion/My-personal-tutor`.
+5. Отправить тестировщикам ссылку на страницу релиза.
+
+Повторная сборка того же тега: удалить черновик (`gh release delete v0.1.0-alpha.1`), затем
+**Re-run all jobs** в запуске workflow. Неудачный тег удаляется так:
+`git push origin :refs/tags/v0.1.0-alpha.1 && git tag -d v0.1.0-alpha.1`.
+
+### Пробный прогон без публикации
+
+`gh workflow run prerelease.yml --ref <ветка> -f channel=alpha` (или `beta`; `auto` — канал из
+версии) либо Actions → Prerelease → **Run workflow**. Push в `task/**`, меняющий файлы конвейера,
+запускает пробный прогон сам. Установщики — артефакты запуска `prerelease-<канал>-<ОС>`
+(14 дней), Release не создаётся:
+
+```bash
+gh run download <run-id> -R xillion/My-personal-tutor -p 'prerelease-*'
+```
 
 ## 7. Частые проблемы
 

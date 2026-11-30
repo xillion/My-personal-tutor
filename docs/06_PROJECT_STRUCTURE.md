@@ -22,7 +22,8 @@
 ├─ games/             Исходники мини-игр                             (план T-703)
 ├─ tests/e2e/         E2E: WebdriverIO + tauri-driver (Linux, Windows)
 ├─ docs/              Документация: ADR, архитектура, формат, данные, роадмап, тесты
-└─ .github/workflows/ CI: `just check` на Linux, Windows, macOS; `e2e` на Linux, Windows
+└─ .github/workflows/ CI: `just check` на Linux, Windows, macOS; `e2e` на Linux, Windows;
+                      `prerelease.yml` — установщики alpha/beta на теге (ADR-26)
 ```
 
 Поток данных: **Svelte** (рендер и события) → `src/lib/ipc/client.ts` → **IPC Tauri** →
@@ -75,6 +76,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `src/bin/gen_bindings.rs` | есть | `just gen`: пишет `src/lib/ipc/bindings.ts` (без feature) и `bindings.spikes.ts` (с feature `spikes`), без окна |
 | `build.rs` | есть | `tauri-build`; время сборки `MPT_BUILT_AT_MS`; манифест Windows для всех целей, включая тесты |
 | `tauri.conf.json` | есть | Identifier `dev.rnd-center.mpt`, окно, CSP и asset scope (`01_ARCHITECTURE.md §4a`) |
+| `tauri.dist.conf.json`, `tauri.alpha.conf.json` | есть (T-409) | Оверлеи предварительных сборок CI (`tauri build --config`, ADR-26): GStreamer в AppImage, зависимости `.deb`, ad-hoc подпись macOS; alpha — `libspeechd2` |
 | `capabilities/default.json` | есть | Права окна: только `core:default` |
 | `windows-app-manifest.xml` | есть | Манифест Windows (Common-Controls v6) |
 | `spikes/speech.{m4a,ogg}` | есть | Тестовое аудио спайков (собственный синтез, `scripts/make-spike-audio.sh`) |
@@ -131,12 +133,15 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `scripts/check-generated.mjs` | `gen-check`: сгенерированные файлы не изменены и не появились новые |
 | `scripts/check-messages.mjs` | Полнота переводов во всех локалях |
 | `scripts/check-no-external-urls.mjs` | Офлайн-сборка: в `build/` нет внешних URL (ADR-21) |
-| `scripts/check-release-bundle.mjs` | Релизная сборка: в `build/` нет стенда спайков (страховка Vite-плагина `stubSpikesStandInRelease`) и разметки `/dev` (открыта только в `just build-e2e`) |
+| `scripts/check-release-bundle.mjs` | Релизная сборка: в `build/` нет стенда спайков (страховка Vite-плагина `stubSpikesStandInRelease`) и разметки `/dev` (открыта только в `just build-e2e`); `--allow-spikes` (`pnpm check:alpha-bundle`) — стенд обязателен, `/dev` запрещён |
+| `scripts/release-meta.mjs` | Предварительные сборки (ADR-26): сверка тега с версией `Cargo.toml`/`package.json`, канал alpha/beta, описание релиза из `.github/prerelease-notes.md` |
 | `scripts/check-npm-licenses.mjs` | Лицензии prod-зависимостей npm по allowlist ADR-24 |
 | `scripts/prepare.mjs` | `pnpm install`: `svelte-kit sync` и компиляция Paraglide |
 | `scripts/make-spike-audio.sh` | Генерация тестового аудио спайков (espeak-ng + ffmpeg) |
 | `deny.toml` | `cargo deny check licenses`: allowlist лицензий Rust (ADR-24) |
 | `.github/workflows/ci.yml` | `just check` на ubuntu-24.04 / windows-latest / macos-latest; job `e2e` на ubuntu-24.04 (`xvfb-run`, WebKitWebDriver) и windows-latest (msedgedriver по версии WebView2 раннера); actionlint; Windows-артефакт со спайками |
+| `.github/workflows/prerelease.yml` | Предварительные сборки alpha/beta (T-409, ADR-26): тег `v*-alpha.*`/`v*-beta.*` → NSIS, AppImage + `.deb`, universal `.dmg` → черновик pre-release; `workflow_dispatch` — пробный прогон без публикации |
+| `.github/prerelease-notes.md` | Шаблон описания предварительного релиза для тестировщиков |
 | `pnpm-workspace.yaml` | Настройки pnpm: `allowBuilds` (install-скрипты `edgedriver`/`geckodriver` из `webdriverio` запрещены — драйверы ставятся отдельно) |
 | `tests/e2e/support/app.mjs` | E2E: запуск `tauri-driver` и сессии WebdriverIO, песочница XDG-каталогов (Linux) |
 | `tests/e2e/specs/*.e2e.mjs` | E2E-сценарии (`node:test`, `pnpm test:e2e`); `smoke.e2e.mjs` — окно, `/dev`, `app_ping` |

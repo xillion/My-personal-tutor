@@ -255,6 +255,12 @@ impl AppState {
   а код стенда (`SpikesStand.svelte`, `spike_*`) в `build/` не попадает (`import()` за константой
   сборки + плагин `stubSpikesStandInRelease` в `vite.config.ts`).
   Спайк-команды Rust — за cargo-feature `spikes`, выключенной по умолчанию и в релизе.
+- **Предварительные сборки (T-409, ADR-26).** alpha — release-сборка с feature `spikes` и
+  `VITE_MPT_SPIKES=1`: стенд `/dev/spikes` раздаётся тестировщикам, `/dev` закрыт
+  (`pnpm check:alpha-bundle`: маркер `spike_` обязателен, `ping-output` запрещён). beta и
+  стабильные релизы — без стенда (`pnpm check:release-bundle`). Спайк-команды пишут и читают
+  только встроенное тестовое аудио в `$APPDATA/courses/_spike/`, синтез речи — системный, в сеть
+  они не ходят, поэтому поставка стенда тестировщикам допустима (не детям: канал alpha).
 - **E2E-сборка (T-007).** `just build-e2e` = `tauri build --debug --no-bundle` с
   `VITE_MPT_E2E=1`: CSP действует, открыта только страница `/dev` (смоук жмёт `app_ping`),
   `/dev/spikes` и feature `spikes` не включаются. Отдельный флаг, а не `vite build --mode

@@ -496,3 +496,71 @@ identifier; T-001.4 добавляет проверку лицензий зав�
 расширение формата сопровождается подъёмом `min_app_version` и тестом. Документ формата
 проверяется тестом `crates/mpt-core/tests/course_format_examples.rs`, который разбирает все его
 YAML/JSON-примеры.
+
+## ADR-26. Предварительные сборки alpha и beta
+
+**Статус:** Принято (2026-11-30, T-409). Подпись, updater, иконки и `.rpm` — в T-408.
+
+**Проблема.** Владельцу нужны установщики для коллег и знакомых, чтобы проверить приложение
+(в alpha — стенд спайков T-004) на разных устройствах задолго до релиза 0.1. Локальная сборка
+под каждую ОС невозможна (нет macOS), CI-артефакт T-004.3 — только debug-бинарь Windows.
+Нужно решить: триггер и каналы, состав сборок, источник версии, публикацию и права CI.
+
+**Решение.**
+1. **Теги и каналы.** Тег `vX.Y.Z-alpha.N` или `vX.Y.Z-beta.N` (первый — `v0.1.0-alpha.1`)
+   запускает `.github/workflows/prerelease.yml`. Канал выводится из версии:
+   - **alpha** — release-профиль с cargo-feature `spikes` и `VITE_MPT_SPIKES=1`: стенд спайков
+     доступен с главной, тестировщики присылают JSON; `/dev` закрыт. Проверка фронтенда —
+     `pnpm check:alpha-bundle` (маркер `spike_` обязателен, `ping-output` запрещён);
+   - **beta** — обычная релизная сборка без dev-страниц, `pnpm check:release-bundle` обязателен.
+   Оба канала — `pnpm check:offline` (ADR-21).
+2. **Платформы.**
+   - Windows (`windows-latest`) — только **NSIS** (`--bundles nsis`, установка в профиль
+     пользователя): WiX/MSI отвергает pre-release версии с нечисловым идентификатором
+     (`tauri-bundler`, `msi::convert_version`: «optional pre-release identifier … must be
+     numeric-only»). NSIS принимает (в `VIProductVersion` — `X.Y.Z.0`). MSI вернётся в T-408
+     для стабильных версий, если понадобится.
+   - Linux (`ubuntu-24.04`) — **AppImage** с `bundleMediaFramework` (плагины GStreamer раннера,
+     включая `gstreamer1.0-libav` → `avdec_aac`, ADR-24) и **`.deb`** с зависимостями на
+     `gstreamer1.0-plugins-good`, `gstreamer1.0-libav` (+ `libspeechd2` в alpha). `ubuntu-22.04`
+     отклонён: образ снимается с поддержки GitHub (brownout с 2026-09, удаление 2027-04). Цена —
+     AppImage требует glibc 2.39+ (Ubuntu 24.04, Fedora 40, Debian 13 и новее); сборку в
+     контейнере со старой glibc рассматривает T-408. `.rpm` не публикуется: собранный на Ubuntu,
+     он не знает имён пакетов Fedora; Fedora — AppImage.
+   - macOS (`macos-latest`) — **universal `.dmg`** (`--target universal-apple-darwin`), ad-hoc
+     подпись (`signingIdentity: "-"`, без неё Apple Silicon не запускает скачанное приложение),
+     без нотаризации, помечено «экспериментальная» до ручного прогона на устройстве (ADR-24).
+   Настройки дистрибутива — оверлеи `src-tauri/tauri.dist.conf.json` (оба канала) и
+   `src-tauri/tauri.alpha.conf.json` (`tauri build --config`), основной `tauri.conf.json` не
+   меняется: `just build` на машине разработчика (Fedora) не зависит от путей GStreamer Ubuntu.
+3. **Версия — единый источник `[workspace.package] version` в `Cargo.toml`** (Tauri берёт её
+   из `src-tauri/Cargo.toml`, в `tauri.conf.json` поля `version` нет). `package.json` дублирует
+   её для npm. Job `meta` (`scripts/release-meta.mjs check`) до сборок проверяет: версии
+   совпадают, тег равен `v<версия>`, версия вида `X.Y.Z-(alpha|beta).N`. Имена установщиков из
+   bundle, содержащие версию, — вторая сверка. Версия ветки поднята до `0.1.0-alpha.1`.
+4. **Публикация — черновик GitHub Release с `prerelease: true`**: job `publish` создаёт его
+   командой `gh release create --draft --prerelease --verify-tag` с установщиками и
+   `SHA256SUMS.txt`; публикует владелец вручную после просмотра. Описание — шаблон
+   `.github/prerelease-notes.md` (установка неподписанной сборки, стенд спайков, приватность,
+   каталог данных), без личных данных. Имена файлов —
+   `MyPersonalTutor-<версия>-<ОС>-<архитектура>.<ext>`.
+5. **Свои шаги вместо `tauri-apps/tauri-action`.** Сборка — `pnpm tauri build` (как в `justfile`),
+   релиз — `gh` из образа раннера. Так право записи (`contents: write`) есть только у job
+   `publish`, и токен не передаётся стороннему action; остальные jobs — `contents: read`.
+   Секретов, кроме `GITHUB_TOKEN`, нет. Кэш cargo — отдельный ключ `prerelease-<канал>`,
+   сохраняется только из `main`; кэш pnpm — `setup-node`.
+6. **Пробный прогон без публикации.** `workflow_dispatch` (вход `channel`: `auto`/`alpha`/`beta`)
+   и push в `task/**`, меняющий файлы конвейера, выполняют те же сборки и проверки, установщики —
+   артефакты запуска (14 дней); job `publish` выполняется только для тега.
+7. **Данные.** Identifier общий для всех каналов (ADR-24). До 0.1 совместимость БД между
+   предварительными версиями не гарантируется: описание релиза предлагает удалить каталог
+   данных, если новая версия не стартует. Tauri остаётся 2.12 (обновление до 2.13 ради
+   `asset://` на Linux — решение T-004.4).
+
+**Последствия.** Любой push тега `v*-alpha.*`/`v*-beta.*` из `main` даёт черновик релиза на трёх
+ОС; ошибка версии останавливает конвейер до сборок. Тестировщики видят предупреждения
+SmartScreen/Gatekeeper до подписи (T-408). T-408 переиспользует workflow для стабильных тегов,
+добавляет подпись, updater, иконки, `.rpm` и решение по glibc.
+Версия приложения может быть pre-release: сравнение с `min_app_version` курса (T-201) — по
+SemVer, где `0.1.0-alpha.1 < 0.1.0`; эталонные курсы до 0.1 указывают `min_app_version` не выше
+текущей предварительной версии.

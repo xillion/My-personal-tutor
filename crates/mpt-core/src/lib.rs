@@ -14,14 +14,22 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 mod tests {
     use super::*;
 
+    /// Версия — `MAJOR.MINOR.PATCH`, для предварительных сборок с суффиксом `-alpha.N` или
+    /// `-beta.N` (ADR-26).
     #[test]
-    fn version_is_semver_triple() {
-        let parts: Vec<&str> = VERSION.split('.').collect();
+    fn version_is_semver_release_or_prerelease() {
+        let (core, pre) = VERSION.split_once('-').unwrap_or((VERSION, ""));
+        let parts: Vec<&str> = core.split('.').collect();
         assert_eq!(
             parts.len(),
             3,
-            "version {VERSION} must be MAJOR.MINOR.PATCH"
+            "version {VERSION} must be MAJOR.MINOR.PATCH[-alpha.N|-beta.N]"
         );
         assert!(parts.iter().all(|p| p.parse::<u64>().is_ok()));
+        if !pre.is_empty() {
+            let (channel, n) = pre.split_once('.').unwrap_or((pre, ""));
+            assert!(matches!(channel, "alpha" | "beta"), "channel in {VERSION}");
+            assert!(n.parse::<u64>().is_ok(), "pre-release number in {VERSION}");
+        }
     }
 }

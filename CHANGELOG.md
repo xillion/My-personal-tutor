@@ -68,6 +68,12 @@
   CI: `e2e` зелёный на ubuntu и windows (порт отладки WebView2 — оверлей
   `src-tauri/tauri.e2e.conf.json`, KI-025 закрыт). Локальный прогон
   `just e2e` на Linux ожидает владельца.
+- Предварительные сборки alpha/beta (T-409, ADR-26): workflow `prerelease.yml` — тег
+  `vX.Y.Z-alpha.N`/`-beta.N` собирает NSIS (Windows), AppImage со встроенным GStreamer и `.deb`
+  (Ubuntu 24.04), universal `.dmg` (macOS, ad-hoc подпись) и создаёт черновик pre-release с
+  `SHA256SUMS.txt` и инструкцией для тестировщиков; пробный прогон — `workflow_dispatch`.
+  `scripts/release-meta.mjs` (тег = версия), `pnpm check:alpha-bundle`, оверлеи
+  `src-tauri/tauri.{dist,alpha}.conf.json`. Версия — `0.1.0-alpha.1`.
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения
