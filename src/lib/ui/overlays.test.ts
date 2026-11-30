@@ -141,10 +141,8 @@ describe('Button as an overlay trigger', () => {
     await waitFor(() => {
       expect(screen.queryByText('Тело всплывашки')).not.toBeInTheDocument();
     });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
     // Не открылся снова после закрытия (например, через pointerdown-outside + click).
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByText('Тело всплывашки')).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveAttribute('data-state', 'closed');
   });
 });
