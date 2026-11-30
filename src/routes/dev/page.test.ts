@@ -20,6 +20,8 @@ function mockBackend(): void {
     switch (cmd) {
       case 'app_info':
         return INFO;
+      case 'profile_list':
+        return [];
       case 'app_ping': {
         const { message } = payload as { message: string };
         if (message === '') {

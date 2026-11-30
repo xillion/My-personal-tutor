@@ -1,5 +1,7 @@
 <script lang="ts">
   import { DevState, formatBuiltAt } from '#lib/features/dev/dev-state.svelte.js';
+  import ProfilesPanel from '#lib/features/dev/ProfilesPanel.svelte';
+  import SettingsPanel from '#lib/features/dev/SettingsPanel.svelte';
   import { errorMessage } from '#lib/ipc/client.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -85,5 +87,8 @@
         </p>
       {/if}
     </section>
+
+    <ProfilesPanel />
+    <SettingsPanel />
   </main>
 {/if}

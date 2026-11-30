@@ -4,10 +4,29 @@
 // используется, чтобы все вызовы проходили через `call()` и нормализацию ошибок.
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { m } from '#lib/paraglide/messages.js';
-import { commands, type AppError, type AppErrorCode, type AppInfoDto } from './bindings.js';
+import {
+  commands,
+  type AppError,
+  type AppErrorCode,
+  type AppInfoDto,
+  type JsonValue,
+  type NewProfileDto,
+  type ProfileDto,
+  type ProfilePatchDto,
+  type UiLevelDto,
+} from './bindings.js';
 
 export { commands };
-export type { AppError, AppErrorCode, AppInfoDto };
+export type {
+  AppError,
+  AppErrorCode,
+  AppInfoDto,
+  JsonValue,
+  NewProfileDto,
+  ProfileDto,
+  ProfilePatchDto,
+  UiLevelDto,
+};
 
 /** Результат команды для фич: успех с данными или типизированная ошибка. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: AppError };
