@@ -1,7 +1,8 @@
 /*
  * Дизайн-токены (docs/01_ARCHITECTURE.md §6). Tailwind v4 превращает переменные `@theme`
  * в утилиты: `--font-reading` → `font-reading`, `--spacing-touch` → `min-h-touch`/`size-touch`,
- * `--color-ink` → `text-ink` и т. д. Палитры подсветки (`--hl-*`) добавляются вместе с читалкой.
+ * `--color-ink` → `text-ink` и т. д. Палитры подсветки (`--hl-*`) используются читалкой
+ * и добавляются здесь, чтобы компоненты UI и уроки делили одну палитру (T-005.1).
  */
 
 @theme {
@@ -13,13 +14,57 @@
   /* Основной текст для детей — 18–22 px. */
   --text-body: 1.25rem;
   --text-body--line-height: 1.6;
+  --text-body-lg: 1.375rem;
+  --text-body-lg--line-height: 1.5;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.3;
 
   /* Минимальная зона нажатия — 48 px. */
   --spacing-touch: 3rem;
 
+  /* Радиусы: элементы управления и карточки. */
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+
+  /* Нейтральные поверхности и текст (пары ≥ 4.5:1). */
   --color-surface: oklch(98.5% 0.01 95);
+  --color-surface-raised: oklch(100% 0 0);
   --color-ink: oklch(25% 0.03 260);
+  --color-ink-muted: oklch(45% 0.02 260);
+  --color-border: oklch(88% 0.02 260);
+
+  /* Акцент и текст на нём. */
   --color-accent: oklch(55% 0.16 250);
+  --color-accent-ink: oklch(99% 0 0);
+
+  /* Статусные цвета. */
+  --color-danger: oklch(50% 0.17 25);
+  --color-success: oklch(45% 0.13 150);
+
+  /* Кольцо фокуса (толщина — отдельная переменная `--focus-width` ниже). */
+  --color-focus: oklch(55% 0.18 245);
+
+  /* Палитра подсветки слов/терминов: светлые пастельные фоны под тёмный текст. */
+  --hl-blue: oklch(93% 0.05 230);
+  --hl-green: oklch(93% 0.06 150);
+  --hl-orange: oklch(93% 0.07 65);
+  --hl-purple: oklch(93% 0.05 300);
+  --hl-red: oklch(93% 0.06 25);
+}
+
+/* Толщина кольца фокуса: 2 px по умолчанию, 3 px при повышенном контрасте. */
+:root {
+  --focus-width: 2px;
+}
+
+/* Единое видимое кольцо фокуса для всех интерактивных элементов. */
+@layer base {
+  :focus-visible {
+    outline-style: solid;
+    outline-width: var(--focus-width, 2px);
+    outline-color: var(--color-focus);
+    outline-offset: 2px;
+  }
 }
 
 /*
@@ -29,4 +74,63 @@
  */
 :root[data-font='dyslexic'] {
   --font-reading: 'OpenDyslexic', 'Andika', sans-serif;
+}
+
+/*
+ * Палитра подсветки для дальтоников (ADR-15, T-005.1): оттенки Okabe–Ito, осветлённые
+ * настолько, чтобы тёмный текст на них читался.
+ */
+:root[data-palette='cb'] {
+  --hl-blue: oklch(90% 0.06 235);
+  --hl-green: oklch(90% 0.07 165);
+  --hl-orange: oklch(91% 0.08 60);
+  --hl-purple: oklch(91% 0.06 340);
+  --hl-red: oklch(94% 0.1 95);
+}
+
+/* Повышенный контраст (ADR-15): чёрный текст на белом, тёмная рамка, толще кольцо фокуса. */
+:root[data-contrast='high'] {
+  --color-ink: oklch(10% 0 0);
+  --color-ink-muted: oklch(30% 0 0);
+  --color-surface: oklch(100% 0 0);
+  --color-surface-raised: oklch(100% 0 0);
+  --color-border: oklch(30% 0 0);
+  --color-focus: oklch(40% 0.16 250);
+  --focus-width: 3px;
+}
+
+/*
+ * Отключаемые анимации (ADR-15): атрибут `data-motion="reduced"` на <html> или системная
+ * настройка `prefers-reduced-motion`, если атрибут не равен `full`.
+ */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Появление всплывающих элементов (Toast, Dialog, Sheet, Popover). */
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ui-fade-in {
+  animation: ui-fade-in 150ms ease-out;
 }
