@@ -314,7 +314,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 
 Цель: из исходников эталонного курса собирается валидный `.mpt`.
 
-### [ ] T-101 Доменные модели — `architect` · M
+### [~] T-101 Доменные модели — `architect` · M
 Зависит от: T-001, T-002 (версии `specta` и `just gen` из T-002)
 - `mpt-core::model`: Manifest, CourseSource, LexiconEntry (по kind), Rule, CompiledLesson
   (Block/Inline), Timing, QuizItem (tagged union), ExamSpec, AnswerResult.
