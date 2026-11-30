@@ -59,6 +59,13 @@
 - Оболочка и навигация (T-005.2): маршруты `/courses`, `/vocab`, `/review`, `/settings` с EmptyState;
   боковая панель при ширине ≥ 900 px, нижняя — уже (`matchMedia`, `LayoutState`); активный пункт —
   `aria-current="page"`; свои SVG-иконки с подписями; `/dev` и `/dev/*` остаются без оболочки. (T-005.2)
+- Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
+  в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
+  сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,
+  `VITE_MPT_E2E=1` открывает только `/dev`) и `just e2e`; `check:release-bundle` ловит разметку
+  `/dev` в релизе. CI-job `e2e` на ubuntu-24.04 (`xvfb-run`, WebKitWebDriver) и windows-latest
+  (msedgedriver по версии WebView2 раннера). macOS — ручной чек-лист `docs/qa/manual-checklist.md`.
+  Локальный прогон `just e2e` на Linux ожидает владельца.
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения

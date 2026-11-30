@@ -250,11 +250,19 @@ impl AppState {
 - В `tauri dev` на десктопе CSP не применяется (WebView грузит `devUrl` напрямую). Проверки CSP
   (спайки T-004, E2E T-007) выполняются на сборке `tauri build --debug`, а не только в dev.
 - Dev-маршруты (`/dev`, `/dev/spikes`, `/dev/ui`) доступны только при `import.meta.env.DEV`;
-  исключение — `/dev/spikes` открывается и в сборке `just build-spikes` (`VITE_MPT_SPIKES=1`,
+  исключения — `/dev` в E2E-сборке (ниже) и `/dev/spikes` в сборке `just build-spikes` (`VITE_MPT_SPIKES=1`,
   `src/lib/features/dev/gate.ts`), чтобы проверять спайки под настоящей CSP; в `pnpm build` — 404,
   а код стенда (`SpikesStand.svelte`, `spike_*`) в `build/` не попадает (`import()` за константой
   сборки + плагин `stubSpikesStandInRelease` в `vite.config.ts`).
   Спайк-команды Rust — за cargo-feature `spikes`, выключенной по умолчанию и в релизе.
+- **E2E-сборка (T-007).** `just build-e2e` = `tauri build --debug --no-bundle` с
+  `VITE_MPT_E2E=1`: CSP действует, открыта только страница `/dev` (смоук жмёт `app_ping`),
+  `/dev/spikes` и feature `spikes` не включаются. Отдельный флаг, а не `vite build --mode
+  development`: бандл остаётся production-сборкой, а флаг открывает ровно один маршрут.
+  Защита релиза та же, что у стенда: шаблон `/dev` обёрнут в условие из литералов сборки
+  (`import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1'`) и в `pnpm build` вырезается;
+  `pnpm check:release-bundle` (в `just check`) падает, если в `build/` есть разметка `/dev`
+  (маркер `ping-output`), а `load()` отвечает 404 (`devPageEnabled()` в `gate.ts`).
 
 ## 5. Состояние фронтенда
 
