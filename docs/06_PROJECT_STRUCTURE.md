@@ -97,6 +97,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `lib/ui/*` компоненты | есть (T-005.1) | Button, IconButton, Card, ProgressBar, EmptyState, Toast, Dialog, Sheet, Popover; `motion.svelte.ts`; `index.ts` |
 | `lib/i18n/locale.ts` | есть | Локаль ru/en: синхронизация `lang`/`dir` на `<html>`, смена языка |
 | `lib/paraglide/` | генерируется, не в git | Скомпилированные сообщения Paraglide |
+| `lib/features/shell/` | есть (T-005.2) | Оболочка: `AppShell` (nav + `<main>`), `AppNav` (ссылки с `aria-current`), `LayoutState` в `layout.svelte.ts` (`matchMedia` ≥ 900 px → боковая панель, иначе нижняя; context), `nav.ts` (пункты, активность), `NavIcon` (свои SVG) |
 | `lib/features/dev/` | есть | Состояние страницы `/dev`; gate dev-маршрутов (`DEV` или `VITE_MPT_SPIKES`) |
 | `lib/features/spikes/` | есть | Стенд T-004: разделы аудио, джиттер, TTS, перо, KaTeX, CSP; отчёт JSON |
 | `lib/features/reader/katex-trust.ts` | есть | Безопасный рендер формул KaTeX: разрешён только `\htmlData`; постоянный код для T-302 |
@@ -104,8 +105,9 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `lib/features/{library,vocab,quiz,review,profile,settings,parent-gate}/` | план T-005.3…T-406 | Фичи MVP |
 | `lib/features/{canvas,games}/` | план T-501, T-702 | Планшет и песочница игр |
 | `routes/+layout.ts` | есть | `ssr = false` (SPA) |
-| `routes/+layout.svelte` | есть | Корневой layout: стили, локаль, заголовок окна |
-| `routes/+page.svelte` | есть | Стартовая страница (временная) |
+| `routes/+layout.svelte` | есть | Корневой layout: стили, локаль, заголовок окна; `AppShell` для всех маршрутов, кроме `/dev` и `/dev/*` |
+| `routes/+page.svelte` | есть | Стартовая страница (временная), внутри оболочки; ни один пункт навигации не активен |
+| `routes/{courses,vocab,review,settings}/` | есть (T-005.2) | Разделы-заглушки с EmptyState; наполнение — T-301, T-401, T-402…; `/settings` закроется ParentGate в T-005.4 |
 | `routes/dev/` | есть, только DEV | Проверка IPC: `app_ping`, `app_info` |
 | `routes/dev/spikes/` | есть, DEV или сборка спайков | Стенд платформенных спайков |
 | `test/` | есть | Настройка Vitest и хелперы mockIPC |

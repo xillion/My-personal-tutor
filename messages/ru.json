@@ -154,5 +154,18 @@
   "dev_ui_sheet_body": "Содержимое шторки.",
   "dev_ui_open_popover": "Открыть всплывающее окно",
   "dev_ui_popover_label": "Всплывающее окно",
-  "dev_ui_popover_body": "Содержимое всплывающего окна."
+  "dev_ui_popover_body": "Содержимое всплывающего окна.",
+  "nav_label": "Главное меню",
+  "nav_courses": "Курсы",
+  "nav_vocab": "Мои слова",
+  "nav_review": "Повторение",
+  "nav_settings": "Настройки",
+  "courses_empty_title": "Курсов пока нет",
+  "courses_empty_description": "Попроси взрослого добавить курс — он появится здесь.",
+  "vocab_empty_title": "Твой словарик пока пуст",
+  "vocab_empty_description": "Нажми на слово, когда читаешь, и оно сохранится здесь.",
+  "review_empty_title": "Сейчас нечего повторять",
+  "review_empty_description": "Молодец! Карточки появятся здесь, когда придёт время повторить слова.",
+  "settings_empty_title": "Настройки скоро появятся",
+  "settings_empty_description": "Скоро здесь можно будет выбрать шрифт, звуки и анимации."
 }
