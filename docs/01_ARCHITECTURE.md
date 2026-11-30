@@ -148,7 +148,8 @@ cmd quiz_finish(session_id) → QuizSummary
   `skip_serializing_if` раздваивается на `X_Serialize`/`X_Deserialize`, а `X` становится их union.
   Единый тип описывает обе стороны: поля, которые различаются по фазам, становятся `?:`/`| null`.
 - **Пути в DTO** — строки (`to_string_lossy`), только для отображения и `convertFileSrc`.
-- **`just gen`** = `cargo run --locked -p mpt-app --bin gen_bindings`: бинарь вызывает
+- **`just gen`** = `cargo run --locked -p mpt-app --features gen-bindings --bin gen_bindings`
+  (бинарь за feature, чтобы не попасть в установщики, ADR-26): вызывает
   `mpt_app::export_bindings()` (тот же `specta_builder()`, что в `run()`), окно не создаёт.
   `just gen-check` = `just gen` + `node scripts/check-generated.mjs`: пустой
   `git status --porcelain -- src/lib/ipc/bindings.ts schemas/` (видит и неотслеживаемые файлы).

@@ -377,7 +377,8 @@ TypeScript 6, Paraglide 3, Vitest 5). Node 20 из README снят с подде
   `allow-unwrap-in-tests = true`, `allow-expect-in-tests = true`. `clippy::pedantic` не включается
   целиком (шум); отдельные lint-правила добавляются по мере надобности.
 - **Генерация (`just gen`)** — детерминированная, без запуска GUI:
-  1. `bindings.ts`: бинарь `src-tauri/src/bin/gen_bindings.rs` (пакет `mpt-app`) вызывает
+  1. `bindings.ts`: бинарь `src-tauri/src/bin/gen_bindings.rs` (пакет `mpt-app`, за feature
+     `gen-bindings` — ADR-26) вызывает
      `mpt_app::specta_builder()` (тот же builder, что регистрирует команды в `run()`) и
      экспортирует в `src/lib/ipc/bindings.ts`.
   2. `schemas/*.json`: подкоманда `mptc schema --out schemas/` (появится в T-101).
@@ -530,6 +531,9 @@ YAML/JSON-примеры.
    - macOS (`macos-latest`) — **universal `.dmg`** (`--target universal-apple-darwin`), ad-hoc
      подпись (`signingIdentity: "-"`, без неё Apple Silicon не запускает скачанное приложение),
      без нотаризации, помечено «экспериментальная» до ручного прогона на устройстве (ADR-24).
+   Tauri CLI кладёт в установщик все бинари пакета `mpt-app`, поэтому генератор `gen_bindings`
+   (ADR-23) — за cargo-feature `gen-bindings` (`required-features`); `.deb` проверяется на его
+   отсутствие.
    Настройки дистрибутива — оверлеи `src-tauri/tauri.dist.conf.json` (оба канала) и
    `src-tauri/tauri.alpha.conf.json` (`tauri build --config`), основной `tauri.conf.json` не
    меняется: `just build` на машине разработчика (Fedora) не зависит от путей GStreamer Ubuntu.

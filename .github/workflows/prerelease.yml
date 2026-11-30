@@ -198,6 +198,12 @@ jobs:
         run: |
           dpkg-deb --field dist/*.deb Depends
           dpkg-deb --field dist/*.deb Depends | grep -q gstreamer1.0-libav
+          # В пакет — только бинарь приложения (gen_bindings за feature `gen-bindings`).
+          dpkg-deb --contents dist/*.deb | grep 'usr/bin/'
+          if dpkg-deb --contents dist/*.deb | grep -q gen_bindings; then
+            echo "::error::gen_bindings is bundled into the .deb"
+            exit 1
+          fi
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE"/dist/*.AppImage --appimage-extract > /dev/null
           for plugin in libgstlibav.so libgstisomp4.so libgstopus.so; do

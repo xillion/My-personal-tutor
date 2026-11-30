@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
-# Отдельные бинари (например, `gen_bindings` в T-002) не должны мешать `cargo run`/`tauri dev`.
+# Отдельные бинари (`gen_bindings`, T-002) не должны мешать `cargo run`/`tauri dev`.
 default-run = "my-personal-tutor"
 
 [lib]
@@ -21,6 +21,13 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # (https://github.com/rust-lang/cargo/issues/8519).
 name = "my-personal-tutor"
 path = "src/main.rs"
+
+[[bin]]
+# Генератор привязок `just gen` (ADR-23) — только с feature `gen-bindings`: Tauri CLI кладёт в
+# установщики все бинари пакета, кроме тех, чьи `required-features` не включены (ADR-26).
+name = "gen_bindings"
+path = "src/bin/gen_bindings.rs"
+required-features = ["gen-bindings"]
 
 [build-dependencies]
 tauri-build.workspace = true
@@ -57,3 +64,5 @@ default = []
 # Спайк-команды `spike_*` (T-004, `docs/01_ARCHITECTURE.md` §4a): выключена по умолчанию и в
 # релизе. Включается в `just dev`, `just gen` (второй файл `bindings.spikes.ts`) и CI.
 spikes = ["dep:tts"]
+# Бинарь `gen_bindings` (`just gen`); в `tauri build` не включается.
+gen-bindings = []

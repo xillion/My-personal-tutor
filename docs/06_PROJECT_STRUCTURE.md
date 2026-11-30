@@ -73,7 +73,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `src/commands/{library,reader,vocab,quiz,review,tts,games}.rs` | план T-201…T-702 | Команды фич |
 | `src/state.rs` | есть (T-006) | `AppState { db, clock, paths }`, `AppPaths` (`data_dir/mpt.sqlite3`), `with_db` (`spawn_blocking` под замком) |
 | `src/protocols/mptgame.rs` | план T-701 | Протокол `mptgame://` для песочницы мини-игр (ADR-17) |
-| `src/bin/gen_bindings.rs` | есть | `just gen`: пишет `src/lib/ipc/bindings.ts` (без feature) и `bindings.spikes.ts` (с feature `spikes`), без окна |
+| `src/bin/gen_bindings.rs` | есть | За feature `gen-bindings` (не попадает в установщики, ADR-26). `just gen`: пишет `src/lib/ipc/bindings.ts` (без feature) и `bindings.spikes.ts` (с feature `spikes`), без окна |
 | `build.rs` | есть | `tauri-build`; время сборки `MPT_BUILT_AT_MS`; манифест Windows для всех целей, включая тесты |
 | `tauri.conf.json` | есть | Identifier `dev.rnd-center.mpt`, окно, CSP и asset scope (`01_ARCHITECTURE.md §4a`) |
 | `tauri.dist.conf.json`, `tauri.alpha.conf.json` | есть (T-409) | Оверлеи предварительных сборок CI (`tauri build --config`, ADR-26): GStreamer в AppImage, зависимости `.deb`, ad-hoc подпись macOS; alpha — `libspeechd2` |

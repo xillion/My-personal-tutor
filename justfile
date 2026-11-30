@@ -49,10 +49,11 @@ fmt:
 fmt-check:
     cargo fmt --all --check
 
-# Clippy по всему workspace, предупреждения — ошибки; затем mpt-app со спайк-командами
+# Clippy по всему workspace, предупреждения — ошибки; затем mpt-app со спайк-командами и
+# бинарём `gen_bindings` (он за feature `gen-bindings`, ADR-26)
 clippy:
     cargo clippy --workspace --all-targets --locked '--' -D warnings
-    cargo clippy -p mpt-app --all-targets --locked --features spikes '--' -D warnings
+    cargo clippy -p mpt-app --all-targets --locked --features spikes,gen-bindings '--' -D warnings
 
 # Линтеры: rustfmt --check, clippy, Prettier --check, ESLint
 lint: fmt-check clippy
@@ -77,8 +78,8 @@ test-js:
 # Сгенерировать src/lib/ipc/bindings.ts и bindings.spikes.ts (tauri-specta; второй — спайк-команды
 # с feature `spikes`, bindings.ts он не трогает) и schemas/*.schema.json (schemars, `mptc schema`)
 gen:
-    cargo run --locked -p mpt-app --bin gen_bindings
-    cargo run --locked -p mpt-app --features spikes --bin gen_bindings
+    cargo run --locked -p mpt-app --features gen-bindings --bin gen_bindings
+    cargo run --locked -p mpt-app --features spikes,gen-bindings --bin gen_bindings
     cargo run --locked -p mptc '--' schema --out schemas
 
 # Проверить, что сгенерированные файлы актуальны: после `just gen` в bindings*.ts и schemas/
