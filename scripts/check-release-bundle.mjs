@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Релизная сборка фронтенда не должна содержать стенд спайков (T-004.1, 01_ARCHITECTURE §4a).
-// Страховка для плагина `stubSpikesStandInRelease` в vite.config.ts: он привязан к пути файла
-// и при переименовании молча перестал бы работать.
+// Релизная сборка фронтенда не должна содержать стенд спайков (T-004.1) и разметку страницы
+// `/dev` (T-007, 01_ARCHITECTURE §4a). Страховка для плагина `stubSpikesStandInRelease` в
+// vite.config.ts (он привязан к пути файла и при переименовании молча перестал бы работать) и
+// для условия сборки в `src/routes/dev/+page.svelte`: страница открыта в `just build-e2e`
+// (`VITE_MPT_E2E=1`), а в `pnpm build` её шаблон должен вырезаться целиком.
 //
 // Использование: node scripts/check-release-bundle.mjs [каталог=build]
 // Код выхода: 0 — чисто, 1 — найдены маркеры стенда, 2 — каталог не найден / нет JS.
@@ -9,7 +11,8 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const FORBIDDEN_MARKERS = ['spike_', 'SpikesStand'];
+// `ping-output` — `data-testid` вывода `app_ping` на `/dev`, по нему его находит смоук E2E.
+export const FORBIDDEN_MARKERS = ['spike_', 'SpikesStand', 'ping-output'];
 
 /** @param {string} text @returns {string[]} */
 export function findMarkers(text) {
@@ -38,7 +41,7 @@ async function main() {
     files += 1;
     for (const marker of findMarkers(await readFile(file, 'utf8'))) {
       problems += 1;
-      console.error(`${relative(process.cwd(), file)}: найден маркер стенда спайков "${marker}"`);
+      console.error(`${relative(process.cwd(), file)}: найден маркер dev-кода "${marker}"`);
     }
   }
   if (files === 0) {
@@ -46,10 +49,10 @@ async function main() {
     return 2;
   }
   if (problems > 0) {
-    console.error('check-release-bundle: стенд спайков попал в релизную сборку');
+    console.error('check-release-bundle: стенд спайков или страница /dev попали в релизную сборку');
     return 1;
   }
-  console.log(`check-release-bundle: OK (${files} файлов без стенда спайков)`);
+  console.log(`check-release-bundle: OK (${files} файлов без стенда спайков и страницы /dev)`);
   return 0;
 }
 

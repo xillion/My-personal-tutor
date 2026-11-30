@@ -115,11 +115,21 @@ export default defineConfig(
   },
   {
     // Конфиги и скрипты исполняет Node; они не входят в tsconfig (кроме корневых).
-    files: ['*.{js,mjs,ts}', 'scripts/**/*.{js,mjs,ts}', 'project.inlang/*.js'],
+    files: [
+      '*.{js,mjs,ts}',
+      'scripts/**/*.{js,mjs,ts}',
+      'tests/e2e/**/*.mjs',
+      'project.inlang/*.js',
+    ],
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ['scripts/**/*.{js,mjs}', 'project.inlang/*.js'],
+    // E2E: колбэки `browser.execute()` исполняются в WebView, им нужны браузерные глобалы.
+    files: ['tests/e2e/**/*.mjs'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    files: ['scripts/**/*.{js,mjs}', 'tests/e2e/**/*.mjs', 'project.inlang/*.js'],
     extends: [ts.configs.disableTypeChecked],
   },
   { files: ['src/**'], rules: ipcBoundaryRules({ allowMocks: false }) },
