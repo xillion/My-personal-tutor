@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { remote } from 'webdriverio';
 
-const ROOT = resolve(import.meta.dirname, '..', '..');
+// tests/e2e/support → корень репозитория.
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const IS_WINDOWS = process.platform === 'win32';
 
 /** Сколько ждать готовности tauri-driver и элементов UI (CI-раннеры бывают медленными). */

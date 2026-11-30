@@ -20,9 +20,9 @@
 ├─ courses/           Исходники эталонных курсов                    (план T-107)
 ├─ schemas/           JSON Schema формата курса, генерируется        (план T-101)
 ├─ games/             Исходники мини-игр                             (план T-703)
-├─ tests/e2e/         E2E: WebdriverIO + tauri-driver                (план T-007)
+├─ tests/e2e/         E2E: WebdriverIO + tauri-driver (Linux, Windows)
 ├─ docs/              Документация: ADR, архитектура, формат, данные, роадмап, тесты
-└─ .github/workflows/ CI: `just check` на Linux, Windows, macOS
+└─ .github/workflows/ CI: `just check` на Linux, Windows, macOS; `e2e` на Linux, Windows
 ```
 
 Поток данных: **Svelte** (рендер и события) → `src/lib/ipc/client.ts` → **IPC Tauri** →
@@ -121,16 +121,20 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 
 | Путь | Назначение |
 |------|------------|
-| `justfile` | Единая точка входа: `dev` (с feature `spikes`), `build`, `build-spikes`, `check`, `gen`, `gen-check`, `fmt`, `lint`, `typecheck`, `test`, `offline`, `licenses`, `e2e` (T-007), `course-sample` (T-107). Windows — PowerShell 7 |
+| `justfile` | Единая точка входа: `dev` (с feature `spikes`), `build`, `build-spikes`, `build-e2e`, `check`, `gen`, `gen-check`, `fmt`, `lint`, `typecheck`, `test`, `offline`, `licenses`, `e2e`, `course-sample` (T-107). Windows — PowerShell 7 |
 | `scripts/check-generated.mjs` | `gen-check`: сгенерированные файлы не изменены и не появились новые |
 | `scripts/check-messages.mjs` | Полнота переводов во всех локалях |
 | `scripts/check-no-external-urls.mjs` | Офлайн-сборка: в `build/` нет внешних URL (ADR-21) |
-| `scripts/check-release-bundle.mjs` | Релизная сборка: в `build/` нет стенда спайков (страховка Vite-плагина `stubSpikesStandInRelease`) |
+| `scripts/check-release-bundle.mjs` | Релизная сборка: в `build/` нет стенда спайков (страховка Vite-плагина `stubSpikesStandInRelease`) и разметки `/dev` (открыта только в `just build-e2e`) |
 | `scripts/check-npm-licenses.mjs` | Лицензии prod-зависимостей npm по allowlist ADR-24 |
 | `scripts/prepare.mjs` | `pnpm install`: `svelte-kit sync` и компиляция Paraglide |
 | `scripts/make-spike-audio.sh` | Генерация тестового аудио спайков (espeak-ng + ffmpeg) |
 | `deny.toml` | `cargo deny check licenses`: allowlist лицензий Rust (ADR-24) |
-| `.github/workflows/ci.yml` | `just check` на ubuntu-24.04 / windows-latest / macos-latest; actionlint; Windows-артефакт со спайками |
+| `.github/workflows/ci.yml` | `just check` на ubuntu-24.04 / windows-latest / macos-latest; job `e2e` на ubuntu-24.04 (`xvfb-run`, WebKitWebDriver) и windows-latest (msedgedriver по версии WebView2 раннера); actionlint; Windows-артефакт со спайками |
+| `pnpm-workspace.yaml` | Настройки pnpm: `allowBuilds` (install-скрипты `edgedriver`/`geckodriver` из `webdriverio` запрещены — драйверы ставятся отдельно) |
+| `tests/e2e/support/app.mjs` | E2E: запуск `tauri-driver` и сессии WebdriverIO, песочница XDG-каталогов (Linux) |
+| `tests/e2e/specs/*.e2e.mjs` | E2E-сценарии (`node:test`, `pnpm test:e2e`); `smoke.e2e.mjs` — окно, `/dev`, `app_ping` |
+| `tests/e2e/README.md` | Установка драйверов (WebKitWebDriver, msedgedriver той же версии, что WebView2), запуск, переменные |
 | `rust-toolchain.toml`, `.nvmrc`, `.node-version` | Версии toolchain: Rust 1.100.0, Node 24 (ADR-23) |
 | `eslint.config.js`, `.prettierrc`, `rustfmt.toml`, `clippy.toml` | Линтеры и форматирование |
 
@@ -147,6 +151,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `06_PROJECT_STRUCTURE.md` | Этот документ |
 | `BUILDING.md` | Сборка и запуск на Windows, Linux, macOS; артефакты CI |
 | `KNOWN_ISSUES.md` | Журнал известных проблем (S1–S4) |
+| `qa/manual-checklist.md` | Ручной QA: смоук на macOS (нет `tauri-driver`), локальный прогон E2E |
 | `spikes/raw/` | Сырые JSON со стенда спайков (Fedora 44 — T-004.1); сводный отчёт — план T-004.2 |
 
 ## Служебное

@@ -39,6 +39,13 @@
   спайками; `docs/BUILDING.md` (сборка на Windows/Linux/macOS); `docs/06_PROJECT_STRUCTURE.md`.
   Первые результаты на Fedora 44 — `docs/spikes/raw/`.
 - Хранилище `mpt-storage`: `Db::open`/`open_in_memory` (прагмы, встроенная миграция `001_init.sql`, отказ `SchemaTooNew` без изменения файла), репозитории профилей и настроек; `mpt-core::clock` (`Clock`, `FixedClock`) и модель профиля с проверкой имени. Реализацию и тесты написал DeepSeek (dsh) по контракту `architect`. (T-003)
+- Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
+  в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
+  сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,
+  `VITE_MPT_E2E=1` открывает только `/dev`) и `just e2e`; `check:release-bundle` ловит разметку
+  `/dev` в релизе. CI-job `e2e` на ubuntu-24.04 (`xvfb-run`, WebKitWebDriver) и windows-latest
+  (msedgedriver по версии WebView2 раннера). macOS — ручной чек-лист `docs/qa/manual-checklist.md`.
+  Локальный прогон `just e2e` на Linux ожидает владельца.
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения

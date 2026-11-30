@@ -88,6 +88,8 @@ pnpm install --frozen-lockfile
 |---------|----------------|--------------------|
 | `just dev` | Приложение в режиме разработки с горячей перезагрузкой, feature `spikes`. **CSP не действует** | разработка, быстрая проверка UI |
 | `just build-spikes` | Debug-бинарь со стендом спайков без установщика: `target/debug/my-personal-tutor` (`.exe` на Windows). CSP действует, `/dev/spikes` открыт | ручные прогоны T-004, проверка CSP |
+| `just build-e2e` | Debug-бинарь для E2E без установщика и без спайков: CSP действует, `/dev` открыт (`VITE_MPT_E2E=1`) | E2E (`just e2e`), ручной смоук на macOS |
+| `just e2e` | `build-e2e` + E2E-тесты WebdriverIO + `tauri-driver` (Linux, Windows) | сквозные сценарии; драйверы — `tests/e2e/README.md` |
 | `just build` | Релизная сборка и установщики (без спайков) в `target/release/bundle/` | проверка установки и релизного поведения |
 | `just check` | Все проверки, как в CI | перед коммитом |
 
@@ -112,6 +114,11 @@ pnpm install --frozen-lockfile
   - macOS: `~/Library/Application Support/dev.rnd-center.mpt/`
 
   Чтобы начать «с чистого листа», закройте приложение и удалите этот каталог.
+
+- **E2E:** нужны `tauri-driver` и нативный WebDriver (Linux — `WebKitWebDriver`, Windows —
+  `msedgedriver` той же версии, что WebView2). Установка и запуск без дисплея
+  (`xvfb-run --auto-servernum just e2e`) — `tests/e2e/README.md`; macOS — ручной чек-лист
+  `docs/qa/manual-checklist.md` (E-01).
 
 ## 6. Готовая сборка из CI (без установки инструментов)
 
