@@ -225,7 +225,21 @@ jobs:
       - name: Show msedgedriver log
         if: failure() && runner.os == 'Windows'
         shell: pwsh
-        run: Get-Content (Join-Path $env:RUNNER_TEMP 'msedgedriver.log') -Tail 200 -ErrorAction SilentlyContinue
+        run: |
+          Get-Content (Join-Path $env:RUNNER_TEMP 'msedgedriver.log') -Tail 200 -ErrorAction SilentlyContinue
+          # Временная диагностика T-007: где WebView2 записал DevToolsActivePort.
+          Get-ChildItem -Path $env:LOCALAPPDATA, $env:TEMP, $env:APPDATA -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue |
+            ForEach-Object { $_.FullName }
+          Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'dev.rnd-center.mpt') -ErrorAction SilentlyContinue
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
+          $app = Start-Process -FilePath 'target\debug\my-personal-tutor.exe' -PassThru
+          $ok = $false
+          foreach ($i in 1..30) {
+            try { Invoke-RestMethod 'http://127.0.0.1:9333/json/version' | ConvertTo-Json; $ok = $true; break } catch { Start-Sleep -Seconds 1 }
+          }
+          Write-Host "devtools via env: $ok; app exited: $($app.HasExited) code $($app.ExitCode)"
+          Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine }
+          Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
 
   actionlint:
     name: actionlint
