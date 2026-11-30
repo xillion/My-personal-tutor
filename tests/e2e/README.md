@@ -12,7 +12,7 @@ tests/e2e/
 | ОС | Нативный драйвер | Статус |
 |----|------------------|--------|
 | Linux | `WebKitWebDriver` (WebKitGTK) | CI (`xvfb-run`) и локально |
-| Windows | `msedgedriver` **той же версии, что WebView2 Runtime** | CI и локально |
+| Windows | `msedgedriver` **той же версии, что WebView2 Runtime** | CI-job есть, сессия пока не создаётся (KI-025) |
 | macOS | — | `tauri-driver` macOS не поддерживает: ручной чек-лист `docs/qa/manual-checklist.md` |
 
 ## Сборка для E2E
