@@ -1,6 +1,6 @@
 {
   "name": "my-personal-tutor",
-  "version": "0.0.0",
+  "version": "0.1.0-alpha.1",
   "description": "Offline-first learning app for children: smart reader, vocabulary with spaced repetition, quizzes.",
   "private": true,
   "license": "GPL-3.0-or-later",
@@ -23,6 +23,7 @@
     "check:messages": "node scripts/check-messages.mjs",
     "check:offline": "node scripts/check-no-external-urls.mjs build",
     "check:release-bundle": "node scripts/check-release-bundle.mjs build",
+    "check:alpha-bundle": "node scripts/check-release-bundle.mjs build --allow-spikes",
     "check:licenses": "node scripts/check-npm-licenses.mjs",
     "lint": "pnpm i18n && prettier --check . && eslint .",
     "format": "prettier --write .",

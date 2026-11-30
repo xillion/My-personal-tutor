@@ -1,0 +1,268 @@
+# Предварительные сборки alpha/beta (ADR-26, T-409): установщики для Windows, Linux и macOS.
+#
+# - Тег `vX.Y.Z-alpha.N` / `vX.Y.Z-beta.N` → сборка на трёх ОС → черновик GitHub Release
+#   с `prerelease: true`; публикует его владелец вручную после просмотра.
+# - `workflow_dispatch` и push в `task/**` с изменением файлов конвейера — пробный прогон
+#   (dry-run): те же сборки и проверки, установщики только в артефактах запуска, без Release.
+# Actions зафиксированы полным SHA коммита (комментарий — версия тега), как в ci.yml.
+name: Prerelease
+
+on:
+  push:
+    tags: ['v*.*.*-alpha.*', 'v*.*.*-beta.*']
+    # Фильтр путей действует только на ветки: для тегов GitHub его не применяет.
+    branches: ['task/**']
+    paths:
+      - .github/workflows/prerelease.yml
+      - .github/prerelease-notes.md
+      - scripts/release-meta.mjs
+      - scripts/check-release-bundle.mjs
+      - src-tauri/tauri.conf.json
+      - src-tauri/tauri.dist.conf.json
+      - src-tauri/tauri.alpha.conf.json
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Канал пробной сборки (по умолчанию — из версии в Cargo.toml)'
+        type: choice
+        options: [auto, alpha, beta]
+        default: auto
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Сборку тега не отменяем: она создаёт черновик релиза.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Fail-fast: тег совпадает с версией (Cargo.toml = package.json), канал — из версии.
+  meta:
+    name: version and channel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      channel: ${{ steps.meta.outputs.channel }}
+      tag: ${{ steps.meta.outputs.tag }}
+      publish: ${{ steps.meta.outputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Resolve version and channel
+        id: meta
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          CHANNEL: ${{ inputs.channel != 'auto' && inputs.channel || '' }}
+        run: node scripts/release-meta.mjs check --tag "$TAG" --channel "$CHANNEL"
+
+  build:
+    name: build ${{ needs.meta.outputs.channel }} (${{ matrix.os }})
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --bundles nsis
+          # ubuntu-22.04 снимается с поддержки (brownout), поэтому 24.04: AppImage требует
+          # glibc 2.39+ (Ubuntu 24.04, Fedora 40, Debian 13 и новее).
+          - os: ubuntu-24.04
+            args: --bundles appimage,deb
+          # Universal (arm64 + x64) .dmg, ad-hoc подпись (tauri.dist.conf.json), без нотаризации.
+          - os: macos-latest
+            args: --bundles dmg --target universal-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      CHANNEL: ${{ needs.meta.outputs.channel }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Как в ci.yml, плюс GStreamer для `bundleMediaFramework`: linuxdeploy копирует в AppImage
+      # плагины машины сборки, AAC — `avdec_aac` из gstreamer1.0-libav, `qtdemux` из -good.
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libspeechd-dev \
+            libclang-dev \
+            xdg-utils \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-libav
+
+      - name: Install Rust 1.100.0
+        uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # 1.100.0
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      # Release-профиль — отдельный ключ кэша; сохраняют только запуски из main (тег читает кэш main).
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: prerelease-${{ needs.meta.outputs.channel }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install npm dependencies
+        run: pnpm install --frozen-lockfile
+
+      # alpha: feature `spikes` + VITE_MPT_SPIKES=1 (стенд спайков с главной), beta — без них.
+      # `/dev` закрыт в обоих каналах (VITE_MPT_E2E не задаётся).
+      - name: Build installers (tauri build)
+        shell: bash
+        env:
+          MATRIX_ARGS: ${{ matrix.args }}
+        run: |
+          read -r -a args <<< "$MATRIX_ARGS"
+          args+=(--ci --config src-tauri/tauri.dist.conf.json)
+          if [ "$CHANNEL" = alpha ]; then
+            export VITE_MPT_SPIKES=1
+            args+=(--config src-tauri/tauri.alpha.conf.json --features spikes)
+          fi
+          echo "pnpm tauri build ${args[*]}"
+          pnpm tauri build "${args[@]}"
+
+      - name: Check frontend bundle (offline, dev pages)
+        shell: bash
+        run: |
+          pnpm check:offline
+          if [ "$CHANNEL" = alpha ]; then pnpm check:alpha-bundle; else pnpm check:release-bundle; fi
+
+      - name: Collect installers
+        shell: bash
+        run: |
+          shopt -s nullglob
+          mkdir -p dist
+          # Ровно один файл по шаблону; в имени Tauri — версия из Cargo.toml (сверка с тегом).
+          take() {
+            local files=($1)
+            if [ "${#files[@]}" -ne 1 ]; then
+              echo "::error::expected one file for $1, found ${#files[@]}"
+              exit 1
+            fi
+            cp "${files[0]}" "dist/$2"
+          }
+          name="MyPersonalTutor-$VERSION"
+          case "$RUNNER_OS" in
+            Windows)
+              take "target/release/bundle/nsis/*_${VERSION}_x64-setup.exe" "$name-windows-x64-setup.exe" ;;
+            Linux)
+              take "target/release/bundle/appimage/*_${VERSION}_amd64.AppImage" "$name-linux-x86_64.AppImage"
+              take "target/release/bundle/deb/*_${VERSION}_amd64.deb" "$name-linux-amd64.deb" ;;
+            macOS)
+              take "target/universal-apple-darwin/release/bundle/dmg/*_${VERSION}_universal.dmg" "$name-macos-universal.dmg" ;;
+          esac
+          ls -l dist
+
+      # AAC в AppImage (ADR-24): плагины GStreamer внутри; зависимости .deb — на декодер AAC.
+      - name: Inspect Linux packages
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          dpkg-deb --field dist/*.deb Depends
+          dpkg-deb --field dist/*.deb Depends | grep -q gstreamer1.0-libav
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE"/dist/*.AppImage --appimage-extract > /dev/null
+          for plugin in libgstlibav.so libgstisomp4.so libgstopus.so; do
+            found=$(find squashfs-root -name "$plugin" | head -n 1)
+            if [ -z "$found" ]; then echo "::error::$plugin is missing in the AppImage"; exit 1; fi
+            echo "$found"
+          done
+          rm -rf squashfs-root
+
+      - name: Upload installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prerelease-${{ needs.meta.outputs.channel }}-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # Только для тега: черновик pre-release. Единственный job с правом записи; сторонних actions
+  # с токеном нет — релиз создаёт `gh` из образа раннера.
+  publish:
+    name: draft GitHub Release
+    needs: [meta, build]
+    if: needs.meta.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      CHANNEL: ${{ needs.meta.outputs.channel }}
+      TAG: ${{ needs.meta.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Download installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: prerelease-${{ needs.meta.outputs.channel }}-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums and release notes
+        run: |
+          (cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          node scripts/release-meta.mjs notes --version "$VERSION" --channel "$CHANNEL" > "$RUNNER_TEMP/notes.md"
+
+      - name: Create draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::release $TAG already exists — delete the draft and re-run"
+            exit 1
+          fi
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --draft \
+            --prerelease \
+            --title "My Personal Tutor $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"

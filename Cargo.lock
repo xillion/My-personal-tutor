@@ -2159,7 +2159,7 @@ dependencies = [
 
 [[package]]
 name = "mpt-app"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "mpt-core",
  "mpt-importer",
@@ -2181,7 +2181,7 @@ dependencies = [
 
 [[package]]
 name = "mpt-core"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -2192,21 +2192,21 @@ dependencies = [
 
 [[package]]
 name = "mpt-importer"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "mpt-core",
 ]
 
 [[package]]
 name = "mpt-services"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "mpt-core",
 ]
 
 [[package]]
 name = "mpt-storage"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "mpt-core",
  "rusqlite",
@@ -2218,7 +2218,7 @@ dependencies = [
 
 [[package]]
 name = "mptc"
-version = "0.0.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "mpt-core",
  "serde_json",

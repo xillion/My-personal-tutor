@@ -5,18 +5,32 @@
 // для условия сборки в `src/routes/dev/+page.svelte`: страница открыта в `just build-e2e`
 // (`VITE_MPT_E2E=1`), а в `pnpm build` её шаблон должен вырезаться целиком.
 //
-// Использование: node scripts/check-release-bundle.mjs [каталог=build]
-// Код выхода: 0 — чисто, 1 — найдены маркеры стенда, 2 — каталог не найден / нет JS.
+// alpha-сборка (ADR-26, `--allow-spikes`): стенд спайков в ней есть намеренно — маркеры стенда
+// разрешены и обязательны (хотя бы `spike_`), а разметки `/dev` по-прежнему быть не должно.
+//
+// Использование: node scripts/check-release-bundle.mjs [каталог=build] [--allow-spikes]
+// Код выхода: 0 — чисто, 1 — найдены запрещённые маркеры (или нет стенда при --allow-spikes),
+// 2 — каталог не найден / нет JS.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// `ping-output` — `data-testid` вывода `app_ping` на `/dev`, по нему его находит смоук E2E.
-export const FORBIDDEN_MARKERS = ['spike_', 'SpikesStand', 'ping-output'];
+/** Маркеры стенда спайков: имена команд `spike_*` и компонент стенда. */
+export const SPIKES_MARKERS = ['spike_', 'SpikesStand'];
+/** `ping-output` — `data-testid` вывода `app_ping` на `/dev`, по нему его находит смоук E2E. */
+export const DEV_PAGE_MARKERS = ['ping-output'];
+export const FORBIDDEN_MARKERS = [...SPIKES_MARKERS, ...DEV_PAGE_MARKERS];
+/** Маркер, который обязан быть в alpha-сборке: без него стенд молча выпал бы из неё. */
+export const REQUIRED_SPIKES_MARKER = 'spike_';
 
-/** @param {string} text @returns {string[]} */
-export function findMarkers(text) {
-  return FORBIDDEN_MARKERS.filter((marker) => text.includes(marker));
+/**
+ * @param {string} text
+ * @param {{ allowSpikes?: boolean }} [options]
+ * @returns {string[]}
+ */
+export function findMarkers(text, { allowSpikes = false } = {}) {
+  const forbidden = allowSpikes ? DEV_PAGE_MARKERS : FORBIDDEN_MARKERS;
+  return forbidden.filter((marker) => text.includes(marker));
 }
 
 /** @param {string} dir @returns {AsyncGenerator<string>} */
@@ -29,7 +43,9 @@ async function* walk(dir) {
 }
 
 async function main() {
-  const root = process.argv[2] ?? 'build';
+  const args = process.argv.slice(2);
+  const allowSpikes = args.includes('--allow-spikes');
+  const root = args.find((arg) => !arg.startsWith('--')) ?? 'build';
   const info = await stat(root).catch(() => null);
   if (!info?.isDirectory()) {
     console.error(`check-release-bundle: каталог "${root}" не найден — сначала pnpm build`);
@@ -37,9 +53,12 @@ async function main() {
   }
   let files = 0;
   let problems = 0;
+  let standFound = false;
   for await (const file of walk(root)) {
     files += 1;
-    for (const marker of findMarkers(await readFile(file, 'utf8'))) {
+    const text = await readFile(file, 'utf8');
+    if (text.includes(REQUIRED_SPIKES_MARKER)) standFound = true;
+    for (const marker of findMarkers(text, { allowSpikes })) {
       problems += 1;
       console.error(`${relative(process.cwd(), file)}: найден маркер dev-кода "${marker}"`);
     }
@@ -49,8 +68,24 @@ async function main() {
     return 2;
   }
   if (problems > 0) {
-    console.error('check-release-bundle: стенд спайков или страница /dev попали в релизную сборку');
+    console.error(
+      allowSpikes
+        ? 'check-release-bundle: страница /dev попала в alpha-сборку'
+        : 'check-release-bundle: стенд спайков или страница /dev попали в релизную сборку',
+    );
     return 1;
+  }
+  if (allowSpikes) {
+    if (!standFound) {
+      console.error(
+        `check-release-bundle: в alpha-сборке нет стенда спайков (маркер "${REQUIRED_SPIKES_MARKER}") — собрано без VITE_MPT_SPIKES=1?`,
+      );
+      return 1;
+    }
+    console.log(
+      `check-release-bundle: OK (${files} файлов, стенд спайков есть, страницы /dev нет)`,
+    );
+    return 0;
   }
   console.log(`check-release-bundle: OK (${files} файлов без стенда спайков и страницы /dev)`);
   return 0;

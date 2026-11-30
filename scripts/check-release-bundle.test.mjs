@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FORBIDDEN_MARKERS, findMarkers } from './check-release-bundle.mjs';
+import { FORBIDDEN_MARKERS, REQUIRED_SPIKES_MARKER, findMarkers } from './check-release-bundle.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -19,6 +19,25 @@ describe('findMarkers', () => {
 
   it('accepts release code without stand markers', () => {
     expect(findMarkers('invoke("app_ping"); const spikesPageEnabled = !1;')).toEqual([]);
+  });
+});
+
+// alpha-сборка (ADR-26): стенд разрешён, страница /dev — нет.
+describe('findMarkers with allowSpikes', () => {
+  it('accepts the spikes stand', () => {
+    expect(findMarkers('invoke("spike_tts_speak"); SpikesStand', { allowSpikes: true })).toEqual(
+      [],
+    );
+  });
+
+  it('still reports the /dev page markup', () => {
+    expect(findMarkers('data-testid="ping-output"', { allowSpikes: true })).toEqual([
+      'ping-output',
+    ]);
+  });
+
+  it('requires a marker that the stand bindings actually contain', () => {
+    expect(read('src/lib/ipc/bindings.spikes.ts')).toContain(REQUIRED_SPIKES_MARKER);
   });
 });
 
