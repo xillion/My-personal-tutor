@@ -18,7 +18,8 @@
   }
 </script>
 
-{#if import.meta.env.DEV}
+<!-- Условие — литералы сборки, а не devPageEnabled(): так в релизе разметка вырезается целиком. -->
+{#if import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1'}
   <main class="mx-auto flex max-w-3xl flex-col gap-8 p-6 text-body text-ink">
     <h1 class="text-3xl font-bold">{m.dev_title()}</h1>
 

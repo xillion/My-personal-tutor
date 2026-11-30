@@ -1,4 +1,5 @@
-# CI (T-001.4): `just check` на Linux, Windows и macOS для каждого PR и push в main и task/*.
+# CI (T-001.4): `just check` на Linux, Windows и macOS для каждого PR и push в main и task/*;
+# E2E (T-007) — на Linux и Windows.
 # Actions зафиксированы полным SHA коммита (комментарий — версия тега); обновлять отдельным PR.
 name: CI
 
@@ -117,6 +118,105 @@ jobs:
           path: target/debug/my-personal-tutor.exe
           if-no-files-found: error
           retention-days: 14
+
+  # E2E (T-007): WebdriverIO + tauri-driver на debug-сборке `just build-e2e`. macOS не входит:
+  # tauri-driver его не поддерживает (ручной чек-лист docs/qa/manual-checklist.md).
+  e2e:
+    name: e2e (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      TAURI_DRIVER_VERSION: 2.2.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Как в job `check`, плюс нативный WebDriver (webkit2gtk-driver → WebKitWebDriver) и Xvfb.
+      # Спайк-команды в E2E-сборку не входят, поэтому libspeechd/libclang не нужны.
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            webkit2gtk-driver \
+            xvfb
+
+      - name: Install Rust 1.100.0
+        uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # 1.100.0
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install just
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+        with:
+          tool: just@1.59.0
+          fallback: none
+
+      # Готовых бинарников tauri-driver нет — сборка из crates.io с Cargo.lock крейта.
+      - name: Install tauri-driver
+        run: cargo install tauri-driver --version ${{ env.TAURI_DRIVER_VERSION }} --locked
+
+      # msedgedriver должен совпадать с версией WebView2 Runtime раннера: версия берётся из
+      # реестра EdgeUpdate (GUID клиента WebView2) на самом раннере, а не фиксируется в файле.
+      - name: Install msedgedriver matching WebView2
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $client = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $keys = @(
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$client",
+            "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$client",
+            "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$client"
+          )
+          $version = $keys | Where-Object { Test-Path $_ } |
+            ForEach-Object { (Get-ItemProperty $_).pv } | Where-Object { $_ } | Select-Object -First 1
+          if (-not $version) { throw 'WebView2 Runtime version not found in the registry' }
+          Write-Host "WebView2 Runtime $version"
+          $dir = Join-Path $env:RUNNER_TEMP 'msedgedriver'
+          $zip = Join-Path $env:RUNNER_TEMP 'edgedriver_win64.zip'
+          Invoke-WebRequest -Uri "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $driver = Join-Path $dir 'msedgedriver.exe'
+          & $driver --version
+          "MPT_E2E_NATIVE_DRIVER=$driver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install npm dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: just e2e (Linux, Xvfb)
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24' just e2e
+
+      - name: just e2e (Windows)
+        if: runner.os == 'Windows'
+        run: just e2e
 
   actionlint:
     name: actionlint

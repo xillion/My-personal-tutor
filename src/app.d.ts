@@ -6,4 +6,9 @@ interface ImportMetaEnv {
    * `/dev/spikes` доступна и вне `vite dev`. В релизной сборке не задаётся.
    */
   readonly VITE_MPT_SPIKES?: string;
+  /**
+   * `'1'` — сборка для E2E (`just build-e2e`, T-007): страница `/dev` доступна и вне
+   * `vite dev`. В релизной сборке не задаётся.
+   */
+  readonly VITE_MPT_E2E?: string;
 }

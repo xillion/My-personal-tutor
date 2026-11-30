@@ -27,6 +27,12 @@ build:
 build-spikes:
     pnpm tauri build --debug --no-bundle --features spikes
 
+# Debug-сборка для E2E без установщиков и без спайк-команд (T-007): CSP действует, страница
+# /dev открыта (VITE_MPT_E2E=1, src/lib/features/dev/gate.ts); в `pnpm build` её нет.
+[env("VITE_MPT_E2E", "1")]
+build-e2e:
+    pnpm tauri build --debug --no-bundle
+
 # Пересоздать тестовое аудио src-tauri/spikes/ (espeak-ng/say + ffmpeg; только Linux/macOS)
 spike-audio:
     bash scripts/make-spike-audio.sh
@@ -91,9 +97,10 @@ licenses:
     cargo deny --locked check licenses
     pnpm check:licenses
 
-# E2E-тесты WebdriverIO + tauri-driver (заглушка до T-007)
-e2e:
-    @echo 'e2e: появится в T-007'
+# E2E: собрать `build-e2e` и прогнать tests/e2e/specs (WebdriverIO + tauri-driver; Linux и
+# Windows, драйверы и запуск без дисплея — tests/e2e/README.md)
+e2e: build-e2e
+    pnpm test:e2e
 
 # Собрать эталонные курсы в dist/courses (заглушка до T-107)
 course-sample:
