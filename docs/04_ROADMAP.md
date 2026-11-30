@@ -250,7 +250,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 у анимируемых компонентов нет transition-классов; тест: `data-font="dyslexic"` меняет
 вычисленный `--font-reading`, а у `.katex` шрифт не меняется; строки — только через Paraglide.
 
-#### [ ] T-005.2 Layout и навигация — `svelte-ui` · S
+#### [~] T-005.2 Layout и навигация — `svelte-ui` · S
 Зависит от: T-005.1
 - Маршруты `/courses`, `/vocab`, `/review`, `/settings` с EmptyState; боковая панель при ширине
   ≥ 900 px, нижняя — уже; активный пункт отмечен `aria-current="page"`.
