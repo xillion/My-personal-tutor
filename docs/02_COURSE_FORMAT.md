@@ -303,7 +303,9 @@ $$ {f=kinetic-energy}
 
 **Ответы не уходят во фронтенд (CLAUDE.md, правило 6).** `QuizItem` — полный тип с ответами,
 существует только в Rust. Фронтенд получает `QuizItemView` (`mpt-core::model::quiz`): `id`,
-`prompt`, `promptAudio`, `hint` и часть по типу — варианты (`options`), перемешанные плитки
+`prompt`, `hasPromptAudio` (флаг, а не id элемента: у `listen_choose` id звучащего элемента
+совпадает с верным вариантом; звук по `(session_id, item_id)` воспроизводит Rust — команда
+сессии квиза, T-403), `hint` и часть по типу — варианты (`options`), перемешанные плитки
 `assemble` (`tiles`), перемешанные колонки `match_pairs` (`left`, `right`), `unit` у `numeric`.
 Без `answer(s)`, `accept`, порядка `tokens`, `targets` (id элемента часто и есть ответ) и
 `explain`. Ответ ребёнка — `Answer` (tag `type` = тип упражнения; число — текстом, разбор в

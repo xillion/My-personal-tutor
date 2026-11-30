@@ -43,6 +43,15 @@ impl std::fmt::Display for SchemaError {
     }
 }
 
+impl std::error::Error for SchemaError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            Self::Json(err) => Some(err),
+        }
+    }
+}
+
 fn io_err(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> SchemaError {
     let path = path.display().to_string();
     move |source| SchemaError::Io {
