@@ -7,7 +7,7 @@
     'inline-flex min-h-touch items-center rounded-xl px-4 text-accent underline focus-visible:outline-4 focus-visible:outline-accent';
 </script>
 
-<main class="grid min-h-screen place-items-center p-6">
+<div class="grid min-h-[80vh] place-items-center">
   <h1 class="text-center font-reading text-4xl font-bold text-ink">{m.app_title()}</h1>
   {#if spikesPageEnabled()}
     <!-- Только dev и `just build-spikes` (§4a): в релизе ссылок нет. -->
@@ -16,4 +16,4 @@
       <a class={link} href={resolve('/dev/spikes')}>{m.home_spikes_link()}</a>
     </nav>
   {/if}
-</main>
+</div>

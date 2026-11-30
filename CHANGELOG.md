@@ -46,6 +46,9 @@
   `motion`; компоненты Button, IconButton (rest-props на `<button>`), Card, ProgressBar,
   EmptyState, Toast, Dialog/Sheet/Popover (Bits UI); витрина `/dev/ui` (только DEV). Основной код
   и тесты написал DeepSeek (dsh) по спецификации, правки ревью — `svelte-ui`. (T-005.1)
+- Оболочка и навигация (T-005.2): маршруты `/courses`, `/vocab`, `/review`, `/settings` с EmptyState;
+  боковая панель при ширине ≥ 900 px, нижняя — уже (`matchMedia`, `LayoutState`); активный пункт —
+  `aria-current="page"`; свои SVG-иконки с подписями; `/dev` и `/dev/*` остаются без оболочки. (T-005.2)
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения

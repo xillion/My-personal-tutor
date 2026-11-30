@@ -128,5 +128,18 @@
   "dev_ui_sheet_body": "Sheet body content.",
   "dev_ui_open_popover": "Open popover",
   "dev_ui_popover_label": "Popover",
-  "dev_ui_popover_body": "Popover content."
+  "dev_ui_popover_body": "Popover content.",
+  "nav_label": "Main menu",
+  "nav_courses": "Courses",
+  "nav_vocab": "My words",
+  "nav_review": "Review",
+  "nav_settings": "Settings",
+  "courses_empty_title": "No courses yet",
+  "courses_empty_description": "Ask a grown-up to add a course, and it will appear here.",
+  "vocab_empty_title": "Your word list is empty",
+  "vocab_empty_description": "Tap a word while reading to save it here.",
+  "review_empty_title": "Nothing to review right now",
+  "review_empty_description": "Great job! New cards will appear here when it is time to repeat words.",
+  "settings_empty_title": "Settings are on their way",
+  "settings_empty_description": "Soon you will be able to change the font, sounds and animations here."
 }
