@@ -31,14 +31,18 @@
   --color-surface-raised: oklch(100% 0 0);
   --color-ink: oklch(25% 0.03 260);
   --color-ink-muted: oklch(45% 0.02 260);
-  --color-border: oklch(88% 0.02 260);
+  /* Рамки элементов управления: ≥ 3:1 к surface (3.22:1) и surface-raised (3.36:1), WCAG 1.4.11. */
+  --color-border: oklch(64% 0.02 260);
 
-  /* Акцент и текст на нём. */
+  /* Акцент и текст на нём: accent-ink на accent — 4.71:1, на accent-hover — 6.27:1. */
   --color-accent: oklch(55% 0.16 250);
+  --color-accent-hover: oklch(48% 0.16 250);
   --color-accent-ink: oklch(99% 0 0);
 
-  /* Статусные цвета. */
+  /* Статусные цвета. danger-ink на danger — 6.37:1, на danger-hover — 8.25:1. */
   --color-danger: oklch(50% 0.17 25);
+  --color-danger-hover: oklch(44% 0.17 25);
+  --color-danger-ink: oklch(99% 0 0);
   --color-success: oklch(45% 0.13 150);
 
   /* Кольцо фокуса (толщина — отдельная переменная `--focus-width` ниже). */
@@ -78,7 +82,11 @@
 
 /*
  * Палитра подсветки для дальтоников (ADR-15, T-005.1): оттенки Okabe–Ito, осветлённые
- * настолько, чтобы тёмный текст на них читался.
+ * настолько, чтобы тёмный текст на них читался. Имена токенов сохраняют смысл обычной
+ * палитры, а тон берётся из Okabe–Ito: blue → «sky blue»/«blue», green → «bluish green»,
+ * orange → «orange», purple → «reddish purple». В Okabe–Ito нет красного, различимого при
+ * протанопии/дейтеранопии, поэтому роль `--hl-red` («внимание/ошибка») играет «yellow»
+ * (тон ≈ 95) — он максимально отличается от остальных оттенков для всех типов дальтонизма.
  */
 :root[data-palette='cb'] {
   --hl-blue: oklch(90% 0.06 235);

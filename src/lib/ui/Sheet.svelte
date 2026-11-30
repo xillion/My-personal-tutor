@@ -53,11 +53,7 @@
         <Dialog.Title class="text-title font-bold">{title}</Dialog.Title>
         <Dialog.Close>
           {#snippet child({ props })}
-            <IconButton
-              label={m.ui_close()}
-              variant="ghost"
-              onclick={props.onclick as ((event: MouseEvent) => void) | undefined}
-            >
+            <IconButton {...props} label={m.ui_close()} variant="ghost">
               {#snippet icon()}<span aria-hidden="true">×</span>{/snippet}
             </IconButton>
           {/snippet}
