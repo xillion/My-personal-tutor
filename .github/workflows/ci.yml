@@ -218,8 +218,8 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24' just e2e
 
-      # Пока красный: WebView2 157 игнорирует WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS от msedgedriver,
-      # потому что wry всегда передаёт свои аргументы через API (KI-025).
+      # Порт отладки WebView2 включает оверлей src-tauri/tauri.e2e.conf.json (KI-025, §4a
+      # docs/01_ARCHITECTURE.md): msedgedriver-овский WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS wry не читает.
       - name: just e2e (Windows)
         if: runner.os == 'Windows'
         run: just e2e
