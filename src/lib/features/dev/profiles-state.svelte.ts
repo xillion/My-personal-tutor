@@ -23,15 +23,17 @@ export class ProfilesState {
   newAvatar = $state('fox');
   newLevel = $state<UiLevelDto>('middle');
 
-  async load(): Promise<void> {
+  /** Перечитывает список. Возвращает успех. */
+  async load(): Promise<boolean> {
     const result = await call(() => commands.profileList());
     this.loaded = true;
-    if (result.ok) {
-      this.profiles = result.data;
-      this.drafts = Object.fromEntries(result.data.map((p) => [p.id, p.displayName]));
-    } else {
+    if (!result.ok) {
       this.error = result.error;
+      return false;
     }
+    this.profiles = result.data;
+    this.drafts = Object.fromEntries(result.data.map((p) => [p.id, p.displayName]));
+    return true;
   }
 
   async create(): Promise<void> {
@@ -59,8 +61,7 @@ export class ProfilesState {
         return false;
       }
       this.error = null;
-      await this.load();
-      return true;
+      return await this.load();
     } finally {
       this.busy = false;
     }

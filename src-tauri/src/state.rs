@@ -59,7 +59,7 @@ impl AppState {
     pub fn open(paths: AppPaths, clock: Arc<dyn Clock>) -> Self {
         let db = open_db(&paths.data_dir, &paths.db_file);
         match &db {
-            Ok(_) => tracing::info!(path = %paths.db_file.display(), "database opened"),
+            Ok(_) => tracing::debug!(path = %paths.db_file.display(), "database opened"),
             Err(err) => tracing::error!(
                 path = %paths.db_file.display(),
                 code = %err.code,
