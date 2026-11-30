@@ -23,8 +23,9 @@ after(async () => {
  */
 async function ping(message) {
   const { browser } = app;
-  const input = browser.$('main form input');
-  const output = browser.$('[data-testid="ping-output"]');
+  // `await`: в `execute()` элемент передаётся только найденным, а не цепочкой-обещанием.
+  const input = await browser.$('main form input');
+  const output = await browser.$('[data-testid="ping-output"]');
   const before = await output.getText();
   // Поле очищается и заполняется через DOM с событием `input`: Element Clear в WebDriver его
   // не шлёт (bind:value не увидел бы пустую строку), а ввод не-BMP символов msedgedriver не умеет.

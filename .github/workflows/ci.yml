@@ -196,7 +196,11 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath $dir -Force
           $driver = Join-Path $dir 'msedgedriver.exe'
           & $driver --version
-          "MPT_E2E_NATIVE_DRIVER=$driver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          # Обёртка пишет подробный журнал msedgedriver: tauri-driver его вывод не показывает.
+          $log = Join-Path $env:RUNNER_TEMP 'msedgedriver.log'
+          $wrapper = Join-Path $dir 'msedgedriver-verbose.cmd'
+          "@`"$driver`" --verbose `"--log-path=$log`" %*" | Out-File -FilePath $wrapper -Encoding ascii
+          "MPT_E2E_NATIVE_DRIVER=$wrapper" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -217,6 +221,11 @@ jobs:
       - name: just e2e (Windows)
         if: runner.os == 'Windows'
         run: just e2e
+
+      - name: Show msedgedriver log
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: Get-Content (Join-Path $env:RUNNER_TEMP 'msedgedriver.log') -Tail 200 -ErrorAction SilentlyContinue
 
   actionlint:
     name: actionlint
