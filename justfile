@@ -31,7 +31,7 @@ build-spikes:
 # /dev открыта (VITE_MPT_E2E=1, src/lib/features/dev/gate.ts); в `pnpm build` её нет.
 [env("VITE_MPT_E2E", "1")]
 build-e2e:
-    pnpm tauri build --debug --no-bundle
+    pnpm tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json
 
 # Пересоздать тестовое аудио src-tauri/spikes/ (espeak-ng/say + ffmpeg; только Linux/macOS)
 spike-audio:
