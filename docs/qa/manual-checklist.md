@@ -26,7 +26,7 @@ VITE_MPT_E2E=1 pnpm tauri build --debug --no-bundle   # как just build-e2e, �
 | 6 | Сведения о приложении | Платформа `macos / aarch64` (или `x86_64`), каталог данных `~/Library/Application Support/dev.rnd-center.mpt` |
 | 7 | Собрать `pnpm build` и выполнить `pnpm check:release-bundle` | `OK`: разметки `/dev` в релизной сборке нет |
 
-## E-02 Локальный прогон `just e2e` на Linux (T-007, ожидает владельца)
+## E-02 Локальный прогон `just e2e` на Linux (T-007; пройден владельцем 2026-11-30, Fedora 44: 6/6)
 
 | # | Шаги | Ожидаемый результат |
 |---|------|---------------------|
