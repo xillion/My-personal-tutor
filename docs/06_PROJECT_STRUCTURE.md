@@ -147,7 +147,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `BUILDING.md` | Сборка и запуск на Windows, Linux, macOS; артефакты CI |
 | `PIPER.md` | Piper TTS: лицензии голосов, проба через pip, сборка `libpiper`, тайминги (KI-021, T-004.4/T-305) |
 | `KNOWN_ISSUES.md` | Журнал известных проблем (S1–S4) |
-| `spikes/raw/` | Сырые JSON со стенда спайков (Fedora 44 — T-004.1); сводный отчёт — план T-004.2 |
+| `spikes/raw/` | Сырые JSON со стенда спайков (Fedora 44, Windows 10 — T-004.1…T-004.3) |
+| `spikes/2026-12-platforms.md` | Сводный отчёт спайков T-004: ОС × проверка, версии WebKitGTK/GStreamer, провалы, вопросы к T-004.4 |
 
 ## Служебное
 
