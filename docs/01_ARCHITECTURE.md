@@ -188,6 +188,15 @@ cmd quiz_finish(session_id) → QuizSummary
   (`import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1'`) и в `pnpm build` вырезается;
   `pnpm check:release-bundle` (в `just check`) падает, если в `build/` есть разметка `/dev`
   (маркер `ping-output`), а `load()` отвечает 404 (`devPageEnabled()` в `gate.ts`).
+  Окно E2E-сборки задаётся оверлеем `src-tauri/tauri.e2e.conf.json` (`tauri build --config`,
+  JSON Merge Patch: массив `app.windows` заменяется целиком, поэтому окно `main` в оверлее
+  повторяет `tauri.conf.json`). Оверлей добавляет `additionalBrowserArgs` (только WebView2):
+  аргументы wry по умолчанию (`--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection`)
+  плюс `--remote-debugging-port=0 --enable-automation` и др. Причина (KI-025): msedgedriver
+  включает отладку через `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, а wry всегда задаёт
+  `AdditionalBrowserArguments` через API, и env не применяется. `DevToolsActivePort` WebView2
+  пишет в `WEBVIEW2_USER_DATA_FOLDER`, который msedgedriver задаёт и который учитывается.
+  Релизная конфигурация и код `src-tauri` не меняются; порт отладки открыт только в E2E-бинаре.
 
 ## 5. Состояние фронтенда
 
