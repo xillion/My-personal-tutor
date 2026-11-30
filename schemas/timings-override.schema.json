@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TimingsOverride",
+  "description": "`timings.override.yaml`: ручные таймкоды слов урока (ADR-05). Не перезаписывается\n`mptc align`. `tid` уникален в уроке, поэтому номер блока не нужен.",
+  "type": "object",
+  "properties": {
+    "overrides": {
+      "description": "Правки.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TimingOverride"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "overrides"
+  ],
+  "$defs": {
+    "TimingOverride": {
+      "description": "Одна правка таймкода.",
+      "type": "object",
+      "properties": {
+        "end": {
+          "description": "Конец, секунды.",
+          "type": "number",
+          "format": "double"
+        },
+        "start": {
+          "description": "Начало, секунды.",
+          "type": "number",
+          "format": "double"
+        },
+        "tid": {
+          "description": "Id токена `s{N}.w{M}`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tid",
+        "start",
+        "end"
+      ]
+    }
+  }
+}

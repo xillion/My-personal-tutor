@@ -2,8 +2,32 @@
 
 Две стадии (ADR-03): **исходники** пишет человек, **пакет `.mpt`** собирает `mptc build`.
 Приложение принимает только пакеты. Источник истины для структур — типы в `mpt-core::model`;
-JSON Schema в `schemas/` генерируется из них (`just gen`). При расхождении документа и кода
-приоритет у кода, а документ исправляется в том же PR.
+JSON Schema в `schemas/` генерируется из них (`just gen` → `mptc schema --out schemas/`). При
+расхождении документа и кода приоритет у кода, а документ исправляется в том же PR. Все
+YAML/JSON-примеры этого документа разбирает тест
+`crates/mpt-core/tests/course_format_examples.rs` (round-trip serde): пример, который не
+проходит, ломает `just test`.
+
+| Файл | Тип `mpt-core::model` | Схема `schemas/` |
+|------|-----------------------|------------------|
+| `course.yaml` | `CourseSource` | `course.schema.json` |
+| frontmatter `lesson.md` | `LessonFrontmatter` | `lesson-frontmatter.schema.json` |
+| `lexicon/*.yaml`, кроме `rules.yaml` | `Vec<LexiconEntry>` | `lexicon.schema.json` |
+| `lexicon/rules.yaml` | `Vec<Rule>` | `rules.schema.json` |
+| `quiz.yaml` | `Vec<QuizItem>` | `quiz.schema.json` |
+| `exams/*.yaml` | `ExamSpec` | `exam.schema.json` |
+| `timings.override.yaml` | `TimingsOverride` | `timings-override.schema.json` |
+| `manifest.json` | `Manifest` | `package-manifest.schema.json` |
+| `lexicon.json` | `CompiledLexicon` | `package-lexicon.schema.json` |
+| `lessons/<id>.json` | `CompiledLesson` | `package-lesson.schema.json` |
+| `exams/<id>.json` | `CompiledExam` | `package-exam.schema.json` |
+
+**Строгость (ADR-25).** Все типы — и исходников, и пакета — отвергают неизвестные поля
+(`deny_unknown_fields`) и неизвестные значения `kind`, `type` и перечислений: опечатка автора
+ловится при сборке, а недоверенный пакет (ADR-18) не проносит данные мимо модели. Последствия
+для версионирования — §4. Имена полей — snake_case. Необязательные поля, равные значению по
+умолчанию, компилятор не пишет. Тексты для людей (`title`, `prompt`…) — словарь «тег BCP-47 →
+строка» (`LocalizedText`), переводы слов — «тег → список строк» (`LocalizedList`).
 
 ---
 
@@ -47,6 +71,8 @@ lessons:
 exams:
   - exams/unit-1.yaml
 ```
+
+Необязательные поля: `authors`, `exams` (по умолчанию пусты). `age` — ровно два числа.
 
 ### 1.2 `lesson.md`
 
@@ -116,7 +142,7 @@ $$ {f=kinetic-energy}
 | `theory` | — | объяснение |
 | `callout` | `tone=info\|tip\|warn` | выделенный блок |
 | `practice` | `quiz`, `items=q1,q2` | встраивание упражнений урока |
-| `game` | `id`, `params` (Фаза 7) | запуск мини-игры |
+| `game` | `id`, `params` | запуск мини-игры — Фаза 7, в формат v1 не входит |
 
 ### 1.3 Lexicon
 
@@ -157,7 +183,11 @@ $$ {f=kinetic-energy}
   examples: [knight, knife, know]
 ```
 
-Термины и формулы (`sample-math/lexicon/terms.yaml`):
+Файл `lexicon/rules.yaml` содержит правила (`Rule`, без `kind`); все остальные
+`lexicon/*.yaml` — списки элементов с `kind`. Имя файла, кроме `rules.yaml`, ни на что не
+влияет. У правила необязательны `pattern` (у грамматических правил его нет) и `examples`.
+
+Термины, формулы, константы, законы и определения (`sample-math/lexicon/terms.yaml`):
 ```yaml
 - id: mass
   kind: term
@@ -171,7 +201,39 @@ $$ {f=kinetic-energy}
   latex: 'E_k = \frac{m v^2}{2}'
   parts: { m: mass, v: velocity, E_k: kinetic-energy-symbol }
   cards: [formula_meaning, meaning_formula]
+- id: free-fall-acceleration
+  kind: constant
+  headword: { ru: "ускорение свободного падения" }
+  symbol: g
+  value: "9,8"                        # строка: как показывать ребёнку
+  unit: м/с²
+  definition: { ru: "Ускорение тела, падающего без сопротивления воздуха." }
+- id: energy-conservation
+  kind: law
+  headword: { ru: "закон сохранения энергии" }
+  definition: { ru: "Энергия не возникает из ничего и не исчезает." }
+  latex: 'E_k + E_p = \text{const}'      # необязательно; parts — как у формулы
+- id: body
+  kind: definition
+  headword: { ru: тело }
+  definition: { ru: "Любой предмет, который изучает физика." }
 ```
+
+Поля по `kind` (обязательные **жирным**; у всех есть необязательные `aliases` и `cards`):
+
+| `kind` | Поля |
+|--------|------|
+| `word` | **id**, **lang**, **headword** (строка), **translations**, `pos`, `ipa`, `rules`, `audio`, `image`, `examples` |
+| `phrase` | **id**, **lang**, **headword** (строка), **translations**, `grammar`, `rules`, `audio`, `image`, `examples` |
+| `term` | **id**, **headword** (`LocalizedText`), **definition**, `symbol`, `unit`, `image` |
+| `formula` | **id**, **headword**, **latex**, `parts`, `definition` |
+| `constant` | **id**, **headword**, **value** (строка), **definition**, `symbol`, `unit` |
+| `law` | **id**, **headword**, **definition**, `latex`, `parts` |
+| `definition` | **id**, **headword**, **definition** |
+
+`cards` — шаблоны `recognize`, `recall`, `listen`, `formula_meaning`, `meaning_formula`
+(ADR-07); нет поля — набор по умолчанию для `kind` (T-401). `cloze` и другие шаблоны
+добавляются вместе с генератором карточек.
 
 ### 1.4 `quiz.yaml`
 
@@ -212,10 +274,40 @@ $$ {f=kinetic-energy}
   tolerance: 0.01
   unit: Дж
   targets: [kinetic-energy]
+
+- id: q5
+  type: multi_choice
+  prompt: { ru: "Где буква k не читается?" }
+  options: [knight, kite, knife]
+  answers: [0, 2]
+  targets: [knight, knife]
+
+- id: q6
+  type: listen_choose
+  prompt_audio: knife                 # обязательно: что звучит
+  options: [knife, knight, night]
+  answer: 0
+  targets: [knife]
 ```
 
 Типы MVP: `single_choice`, `multi_choice`, `type_answer`, `assemble`, `match_pairs`, `numeric`, `listen_choose`.
-Фаза 5: `draw_shape`, `trace`, `color_region`.
+Фаза 5: `draw_shape`, `trace`, `color_region` (в формат v1 не входят, §4).
+
+У всех типов: **`id`**, **`targets`** (может быть пустым, но поле обязательно), `prompt`,
+`prompt_audio` (id элемента словаря), `hint`, `explain`. По типам: `single_choice` и
+`listen_choose` — **`options`**, **`answer`** (индекс с 0); `multi_choice` — **`options`**,
+**`answers`** (все верные индексы); `type_answer` — **`accept`** (первый показывается как
+правильный), `normalize` (по умолчанию все: `case`, `trim`, `apostrophes`, `yo`); `assemble` —
+**`tokens`** (правильный порядок), `distractors`; `match_pairs` — **`pairs`**; `numeric` —
+**`answer`**, `tolerance` (по умолчанию 0), `unit`.
+
+**Ответы не уходят во фронтенд (CLAUDE.md, правило 6).** `QuizItem` — полный тип с ответами,
+существует только в Rust. Фронтенд получает `QuizItemView` (`mpt-core::model::quiz`): `id`,
+`prompt`, `promptAudio`, `hint` и часть по типу — варианты (`options`), перемешанные плитки
+`assemble` (`tiles`), перемешанные колонки `match_pairs` (`left`, `right`), `unit` у `numeric`.
+Без `answer(s)`, `accept`, порядка `tokens`, `targets` (id элемента часто и есть ответ) и
+`explain`. Ответ ребёнка — `Answer` (tag `type` = тип упражнения; число — текстом, разбор в
+Rust), результат проверки — `AnswerResult { correct, expected?, explanation? }`.
 
 ### 1.5 `exams/*.yaml`
 
@@ -226,18 +318,23 @@ title: { ru: "Проверка: раздел 1" }
 pools:
   - { from: "lessons/01-knight/quiz.yaml", pick: 4 }
   - { from: "lessons/02-*/quiz.yaml", pick: 4, types: [type_answer, assemble] }
-shuffle: true
+shuffle: true                     # необязательно, по умолчанию true
 pass_ratio: 0.7
 time_limit_min: 15                # необязательно
 ```
 
+`from` — glob по файлам `quiz.yaml`, `types` — необязательный фильтр. `seed` в спецификации
+нет: его передаёт `quiz_start` (T-403, ADR-14), чтобы попытки различались и воспроизводились.
+
 ### 1.6 `timings.override.yaml`
 
 ```yaml
-block: 0                          # индекс reading-блока в уроке
 overrides:
   - { tid: s0.w1, start: 0.29, end: 0.74 }
 ```
+
+`tid` уникален в уроке (предложения нумеруются сквозь все `reading`, ADR-05), поэтому номер
+блока не указывается: один файл правит все блоки урока.
 
 ---
 
@@ -302,12 +399,48 @@ course.mpt (zip)
 }
 ```
 
+`built_at` — RFC 3339 UTC; для побайтно воспроизводимой сборки (T-106) берётся из
+`SOURCE_DATE_EPOCH`, а не из часов. `files` — SHA-256 всех файлов пакета, кроме манифеста.
+`signature` зарезервировано (ADR-18). `authors` и `exams` необязательны.
+
+### 3.1a `lexicon.json`
+
+Все элементы и правила курса; пути `audio`/`image` заменены на `media/…`.
+
+```json
+{
+  "entries": [
+    {
+      "kind": "word",
+      "id": "knight",
+      "lang": "en",
+      "headword": "knight",
+      "pos": "noun",
+      "ipa": "/naɪt/",
+      "translations": { "ru": ["рыцарь"] },
+      "rules": ["silent-kn"],
+      "audio": "media/9c1d0b7e4a113f2a.m4a"
+    }
+  ],
+  "rules": [
+    {
+      "id": "silent-kn",
+      "title": { "ru": "Немая K перед N" },
+      "pattern": "^kn",
+      "explanation": { "ru": "Буква k перед n в начале слова не читается." },
+      "examples": ["knight", "knife", "know"]
+    }
+  ]
+}
+```
+
 ### 3.2 `lessons/<id>.json` — AST
 
 ```json
 {
   "id": "knight",
   "title": { "ru": "Храбрый рыцарь" },
+  "objectives": ["silent-kn", "future-simple"],
   "blocks": [
     { "type": "heading", "level": 2, "inlines": [{ "type": "text", "text": "Правило: немая K" }] },
     {
@@ -331,21 +464,92 @@ course.mpt (zip)
         }
       ]
     },
-    { "type": "math_block", "latex": "E_k = \\frac{m v^2}{2}", "ref": { "kind": "formula", "uid": "…/kinetic-energy" } },
-    { "type": "practice", "items": ["q1", "q2", "q3"] }
+    {
+      "type": "math_block",
+      "latex": "E_k = \\frac{m v^2}{2}",
+      "ref": { "kind": "formula", "uid": "org.example.english-a1/kinetic-energy" }
+    },
+    { "type": "practice", "items": ["q1"] }
   ],
-  "quiz": [ /* QuizItem[] — с ответами; фронтенду отдаются без них */ ]
+  "quiz": [
+    {
+      "type": "single_choice",
+      "id": "q1",
+      "prompt": { "ru": "Как читается слово?" },
+      "options": ["/knaɪt/", "/naɪt/", "/kniːt/"],
+      "answer": 1,
+      "targets": ["knight"]
+    }
+  ]
 }
 ```
 
-Типы инлайнов: `text`, `space`, `punct`, `word`, `span`, `math` (`latex`), `code`, `link`, `image`, `break`.
-Типы блоков: `heading`, `paragraph`, `list`, `table`, `image`, `reading`, `theory`, `callout`,
-`math_block`, `practice`, `game`.
+`quiz` — `QuizItem[]` **с ответами**: читалка (T-301) отдаёт урок фронтенду без этого поля, а
+упражнения — через сессию квиза как `QuizItemView` (§1.4).
+
+Типы инлайнов и их поля (обязательные **жирным**):
+
+| `type` | Поля |
+|--------|------|
+| `text` | **text** — текст вне `reading` (там слова не токенизируются) |
+| `space` | — |
+| `punct` | **text** |
+| `word` | **tid** (`s{N}.w{M}`), **text**, `t`, `ref` — элемент словаря, найденный компилятором для неразмеченного слова |
+| `span` | **children**, `ref` (`w/p/t/f`), `rule` (id правила), `hl`, `style` (`b` `i` `u` `s`), `lang`, `say`, `note` |
+| `math` | **latex** — `\htmlData{t=<entry_id>}{…}` внутри, UID = `{course_id}/{entry_id}` |
+| `code` | **text** |
+| `link` | **href**, **children** |
+| `image` | **src** (`media/…`), `alt` |
+| `break` | — |
+
+Типы блоков:
+
+| `type` | Поля |
+|--------|------|
+| `heading` | **level** (1–6), **inlines** |
+| `paragraph` | **inlines** |
+| `list` | **items** (каждый пункт — список блоков), `ordered` |
+| `table` | **head** (ячейки → инлайны), **rows** (строки → ячейки → инлайны), `align` (`none` `left` `center` `right` по колонкам) |
+| `image` | **src**, `alt` |
+| `reading` | **lang**, **sentences** (`{ id, t?, inlines }`), `audio` (`{ src, duration }`), `shadowing` |
+| `theory` | **blocks** |
+| `callout` | **tone** (`info` `tip` `warn`), **blocks** |
+| `math_block` | **latex**, `ref` |
+| `practice` | **items** (id упражнений из `quiz`) |
+
+Блок `game` (Фаза 7) в формат v1 не входит: он добавляется вместе с мини-играми (§4).
+Имена полей AST — одно слово, поэтому AST можно отдавать в IPC без переименования в camelCase.
+
+### 3.3 `exams/<id>.json`
+
+Пулы развёрнуты компилятором: `from` и `types` применены, остаются ссылки на упражнения уроков.
+
+```json
+{
+  "id": "unit-1",
+  "kind": "minor",
+  "title": { "ru": "Проверка: раздел 1" },
+  "pools": [
+    { "pick": 1, "items": [{ "lesson": "knight", "item": "q1" }, { "lesson": "knight", "item": "q2" }] }
+  ],
+  "shuffle": true,
+  "pass_ratio": 0.7,
+  "time_limit_min": 15
+}
+```
 
 ---
 
 ## 4. Версионирование формата
 
-- `format_version` — целое; приложение поддерживает диапазон `[min, max]`.
+- `format_version` — целое (`mpt_core::model::FORMAT_VERSION`); приложение поддерживает
+  диапазон `[min, max]`.
 - Ломающее изменение = новый `format_version` + конвертер в `mptc` (`mptc upgrade`).
-- Добавление необязательных полей не ломает формат (`#[serde(default)]`).
+- Новое **необязательное** поле (`#[serde(default)]`) не ломает старые пакеты: новое
+  приложение читает их как раньше. Но старое приложение строгий пакет с новым полем отвергнет
+  (ADR-25), поэтому компилятор, который пишет новое поле, ставит `min_app_version` не ниже
+  версии приложения, научившейся его читать. Тот же порядок — для нового `kind`, `type`,
+  блока, инлайна или значения перечисления.
+- Чтобы сообщить «нужна новая версия приложения», импортёр (T-201) сначала читает из
+  `manifest.json` только `format_version` и `min_app_version` (нестрого), и лишь затем —
+  весь манифест строго.

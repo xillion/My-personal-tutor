@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest",
+  "description": "`manifest.json` скомпилированного пакета.",
+  "type": "object",
+  "properties": {
+    "age": {
+      "description": "Возраст `[от, до]`.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "format": "uint8",
+        "maximum": 255,
+        "minimum": 0
+      },
+      "maxItems": 2,
+      "minItems": 2
+    },
+    "authors": {
+      "description": "Авторы.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "built_at": {
+      "description": "Время сборки, RFC 3339 UTC. Для детерминированной сборки (T-106) берётся из\n`SOURCE_DATE_EPOCH`, а не из текущих часов.",
+      "type": "string"
+    },
+    "compiler": {
+      "description": "Чем собран пакет.",
+      "$ref": "#/$defs/CompilerInfo"
+    },
+    "content_hash": {
+      "description": "Хэш содержимого курса, `sha256:<hex>`.",
+      "type": "string"
+    },
+    "content_lang": {
+      "description": "Основной язык контента, BCP-47.",
+      "type": "string"
+    },
+    "exams": {
+      "description": "Экзамены.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ExamRef"
+      }
+    },
+    "files": {
+      "description": "SHA-256 каждого файла пакета, кроме самого манифеста: путь → `sha256:<hex>`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "format_version": {
+      "description": "Версия формата пакета ([`FORMAT_VERSION`]).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "id": {
+      "description": "Id курса (из `course.yaml`).",
+      "type": "string"
+    },
+    "lessons": {
+      "description": "Уроки в порядке прохождения.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/LessonRef"
+      }
+    },
+    "license": {
+      "description": "Лицензия контента, SPDX.",
+      "type": "string"
+    },
+    "min_app_version": {
+      "description": "Минимальная версия приложения, semver (ADR-18).",
+      "type": "string"
+    },
+    "signature": {
+      "description": "Подпись ed25519 — зарезервировано (ADR-18), пока всегда `null`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "subject": {
+      "description": "Предмет.",
+      "type": "string"
+    },
+    "title": {
+      "description": "Название.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "ui_lang": {
+      "description": "Язык пояснений, BCP-47.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Версия курса, semver.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "id",
+    "version",
+    "title",
+    "subject",
+    "content_lang",
+    "ui_lang",
+    "age",
+    "license",
+    "lessons",
+    "compiler",
+    "min_app_version",
+    "built_at",
+    "files",
+    "content_hash"
+  ],
+  "$defs": {
+    "CompilerInfo": {
+      "description": "Компилятор, собравший пакет.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Имя (`mptc`).",
+          "type": "string"
+        },
+        "version": {
+          "description": "Версия компилятора, semver.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "ExamKind": {
+      "description": "Вид экзамена.",
+      "oneOf": [
+        {
+          "description": "Проверка раздела.",
+          "type": "string",
+          "const": "minor"
+        },
+        {
+          "description": "Итоговый экзамен.",
+          "type": "string",
+          "const": "major"
+        }
+      ]
+    },
+    "ExamRef": {
+      "description": "Экзамен в манифесте.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Путь к JSON экзамена в пакете (`exams/<id>.json`).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Id экзамена.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Вид экзамена.",
+          "$ref": "#/$defs/ExamKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "file"
+      ]
+    },
+    "LessonRef": {
+      "description": "Урок в манифесте.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Путь к JSON урока в пакете (`lessons/<id>.json`).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Id урока.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Название урока.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "file"
+      ]
+    }
+  }
+}

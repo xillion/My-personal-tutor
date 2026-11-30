@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LessonFrontmatter",
+  "description": "YAML frontmatter `lesson.md`.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Id урока, `[a-z0-9-]+`, уникален в курсе.",
+      "type": "string"
+    },
+    "objectives": {
+      "description": "Цели урока — id элементов словаря или правил.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "title": {
+      "description": "Название урока.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title"
+  ]
+}

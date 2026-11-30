@@ -18,7 +18,7 @@
 ├─ static/fonts/      Шрифты Andika и OpenDyslexic (OFL-1.1) с источниками
 ├─ scripts/           Node-скрипты проверок и подготовки (часть `just check`)
 ├─ courses/           Исходники эталонных курсов                    (план T-107)
-├─ schemas/           JSON Schema формата курса, генерируется        (план T-101)
+├─ schemas/           JSON Schema формата курса, генерирует `just gen` (T-101)
 ├─ games/             Исходники мини-игр                             (план T-703)
 ├─ tests/e2e/         E2E: WebdriverIO + tauri-driver                (план T-007)
 ├─ docs/              Документация: ADR, архитектура, формат, данные, роадмап, тесты
@@ -38,7 +38,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 |------|--------|------------|
 | `crates/mpt-core/` | есть (каркас) | Доменное ядро: детерминированная логика без IO и без Tauri |
 | `mpt-core/src/clock.rs` | есть (T-003) | `Clock` (`now_ms`), `FixedClock` для тестов |
-| `mpt-core/src/model/` | `profile` есть (T-003), остальное — план T-101 | Типы курса, урока, словаря, упражнений (`serde` + `specta` + `schemars`) |
+| `mpt-core/src/model/` | есть (T-003, T-101) | `profile`; формат курса (`02_COURSE_FORMAT.md`, ADR-25): `common`, `course` (`CourseSource`, `Manifest`), `lexicon`, `lesson` (`CompiledLesson`, `Block`, `Inline`), `quiz` (`QuizItem`, `QuizItemView`, `Answer`, `AnswerResult`), `exam`; `schema` — список JSON Schema. `serde` + `schemars`, без `specta` |
+| `mpt-core/tests/course_format_examples.rs` | есть (T-101) | Round-trip всех YAML/JSON-примеров из `02_COURSE_FORMAT.md` (читает документ), отказ на неизвестных полях |
 | `mpt-core/src/markup/`, `tokenize/` | план T-102 | Парсер разметки урока → AST; токенизатор со стабильными ID токенов (ADR-04, ADR-05) |
 | `mpt-core/src/validate/` | план T-103 | Валидация курса: ссылки, ID, медиа, коды ошибок |
 | `mpt-core/src/quiz/` | план T-401, T-403 | Проверка ответов, сессии квизов и экзаменов (ADR-14) |
@@ -49,7 +50,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `crates/mpt-storage/` | есть (T-003) | SQLite (`rusqlite` bundled + `rusqlite_migration`): `Db::open`, прагмы, миграции `migrations/`, репозитории `profiles`, `settings`; `SystemClock`, `StorageError` |
 | `crates/mpt-importer/` | есть (каркас) | Безопасный импорт `.mpt`: лимиты, zip-slip, sha256, атомарная установка и обновление (план T-201, ADR-18) |
 | `crates/mpt-services/` | есть (каркас) | Внешние сервисы: TTS-каскад (T-305), LLM (T-602), SecretStore (T-601), кэши |
-| `crates/mptc/` | есть: `--version`, `--help` | CLI-компилятор курсов: `check` (T-103), `build` (T-106), `align` (T-105), `schema` (T-101) |
+| `crates/mptc/` | есть: `--version`, `--help`, `schema --out <dir>` (T-101) | CLI-компилятор курсов: `check` (T-103), `build` (T-106), `align` (T-105) |
+| `mptc/src/schema.rs` | есть (T-101) | `mptc schema`: пишет `schemas/*.schema.json`, удаляет устаревшие |
 | `mptc/tests/cli.rs` | есть | Интеграционные тесты бинаря: коды выхода, не-UTF-8 аргументы |
 
 ## Rust: `src-tauri/` (пакет `mpt-app`)

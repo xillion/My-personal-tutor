@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CourseSource",
+  "description": "`course.yaml` — описание курса в исходниках.",
+  "type": "object",
+  "properties": {
+    "age": {
+      "description": "Возраст `[от, до]` включительно, годы.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "format": "uint8",
+        "maximum": 255,
+        "minimum": 0
+      },
+      "maxItems": 2,
+      "minItems": 2
+    },
+    "authors": {
+      "description": "Авторы.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "content_lang": {
+      "description": "Основной язык контента, BCP-47.",
+      "type": "string"
+    },
+    "exams": {
+      "description": "Файлы экзаменов относительно корня курса.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "format_version": {
+      "description": "Версия формата исходников.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "id": {
+      "description": "Reverse-DNS id курса, глобально уникален и не меняется (ADR-06).",
+      "type": "string"
+    },
+    "lessons": {
+      "description": "Каталоги уроков относительно корня курса, в порядке прохождения.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "license": {
+      "description": "Лицензия контента, SPDX (не наследует лицензию приложения, ADR-24).",
+      "type": "string"
+    },
+    "subject": {
+      "description": "Предмет: `english`, `math`, `physics`… (открытый список).",
+      "type": "string"
+    },
+    "title": {
+      "description": "Название.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "ui_lang": {
+      "description": "Язык пояснений, BCP-47.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Версия курса, semver.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "id",
+    "version",
+    "title",
+    "subject",
+    "content_lang",
+    "ui_lang",
+    "age",
+    "license",
+    "lessons"
+  ]
+}

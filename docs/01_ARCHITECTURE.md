@@ -100,7 +100,7 @@ AudioPlayer (Svelte 5 class, .svelte.ts):
 Повторение: cmd review_next(profile) → ReviewItem { card_id, quiz: QuizItem }
             cmd review_answer(card_id, answer, meta{duration_ms, hints, attempt})
               → core::check_answer → core::srs::rating_from_outcome → fsrs → update card, log
-            ← AnswerResult { correct, expected, explanation, next_due }
+            ← AnswerResult { correct, expected, explanation } + nextDue в DTO повторения (T-402)
 ```
 
 ### 3.5 Квиз урока / экзамен
@@ -109,7 +109,9 @@ cmd quiz_start(lesson | exam_id, seed) → QuizSession { items: QuizItem[] (бе
 cmd quiz_answer(session_id, item_id, answer, meta) → AnswerResult
 cmd quiz_finish(session_id) → QuizSummary
 ```
-**Правильные ответы не уходят во фронтенд до ответа** — проверка только в Rust.
+**Правильные ответы не уходят во фронтенд до ответа** — проверка только в Rust. В IPC идёт
+`QuizItemView` (без ответов и `targets`), полный `QuizItem` остаётся в Rust; ответ — `Answer`,
+результат — `AnswerResult` (`mpt-core::model::quiz`, ADR-25).
 
 ## 4. IPC-контракт
 

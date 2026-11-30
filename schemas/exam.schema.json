@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExamSpec",
+  "description": "`exams/*.yaml`.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Id экзамена, уникален в курсе.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Вид.",
+      "$ref": "#/$defs/ExamKind"
+    },
+    "pass_ratio": {
+      "description": "Доля верных ответов для зачёта, 0–1.",
+      "type": "number",
+      "format": "double"
+    },
+    "pools": {
+      "description": "Пулы вопросов.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ExamPool"
+      }
+    },
+    "shuffle": {
+      "description": "Перемешать вопросы (по умолчанию да).",
+      "type": "boolean",
+      "default": true
+    },
+    "time_limit_min": {
+      "description": "Ограничение времени, минуты.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
+    },
+    "title": {
+      "description": "Название.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "title",
+    "pools",
+    "pass_ratio"
+  ],
+  "$defs": {
+    "ExamKind": {
+      "description": "Вид экзамена.",
+      "oneOf": [
+        {
+          "description": "Проверка раздела.",
+          "type": "string",
+          "const": "minor"
+        },
+        {
+          "description": "Итоговый экзамен.",
+          "type": "string",
+          "const": "major"
+        }
+      ]
+    },
+    "ExamPool": {
+      "description": "Пул в исходнике: откуда и сколько вопросов взять.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Glob по файлам `quiz.yaml` относительно корня курса.",
+          "type": "string"
+        },
+        "pick": {
+          "description": "Сколько вопросов выбрать.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "types": {
+          "description": "Только эти типы; нет — любые.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/QuizType"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "pick"
+      ]
+    },
+    "QuizType": {
+      "description": "Тип упражнения — значение `type`; фильтр `types` в пулах экзамена.",
+      "oneOf": [
+        {
+          "description": "Один вариант из нескольких.",
+          "type": "string",
+          "const": "single_choice"
+        },
+        {
+          "description": "Несколько вариантов.",
+          "type": "string",
+          "const": "multi_choice"
+        },
+        {
+          "description": "Ввести ответ текстом.",
+          "type": "string",
+          "const": "type_answer"
+        },
+        {
+          "description": "Собрать фразу из плиток.",
+          "type": "string",
+          "const": "assemble"
+        },
+        {
+          "description": "Соединить пары.",
+          "type": "string",
+          "const": "match_pairs"
+        },
+        {
+          "description": "Число с допуском.",
+          "type": "string",
+          "const": "numeric"
+        },
+        {
+          "description": "Прослушать и выбрать.",
+          "type": "string",
+          "const": "listen_choose"
+        }
+      ]
+    }
+  }
+}

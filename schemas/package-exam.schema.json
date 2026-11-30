@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CompiledExam",
+  "description": "`exams/<id>.json` пакета: пулы развёрнуты компилятором в списки упражнений.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Id экзамена.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Вид.",
+      "$ref": "#/$defs/ExamKind"
+    },
+    "pass_ratio": {
+      "description": "Доля верных ответов для зачёта.",
+      "type": "number",
+      "format": "double"
+    },
+    "pools": {
+      "description": "Пулы.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CompiledPool"
+      }
+    },
+    "shuffle": {
+      "description": "Перемешать вопросы.",
+      "type": "boolean"
+    },
+    "time_limit_min": {
+      "description": "Ограничение времени, минуты.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
+    },
+    "title": {
+      "description": "Название.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind",
+    "title",
+    "pools",
+    "shuffle",
+    "pass_ratio"
+  ],
+  "$defs": {
+    "CompiledPool": {
+      "description": "Пул пакета: `pick` случайных упражнений из `items` (glob и `types` уже применены).",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Кандидаты.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuizRef"
+          }
+        },
+        "pick": {
+          "description": "Сколько выбрать; не больше `items.len()` (проверяет компилятор).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pick",
+        "items"
+      ]
+    },
+    "ExamKind": {
+      "description": "Вид экзамена.",
+      "oneOf": [
+        {
+          "description": "Проверка раздела.",
+          "type": "string",
+          "const": "minor"
+        },
+        {
+          "description": "Итоговый экзамен.",
+          "type": "string",
+          "const": "major"
+        }
+      ]
+    },
+    "QuizRef": {
+      "description": "Ссылка на упражнение урока.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "description": "Id упражнения в `quiz` урока.",
+          "type": "string"
+        },
+        "lesson": {
+          "description": "Id урока.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "lesson",
+        "item"
+      ]
+    }
+  }
+}

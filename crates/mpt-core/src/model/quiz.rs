@@ -1,0 +1,434 @@
+//! Упражнения (ADR-14): полный [`QuizItem`] с ответами (`quiz.yaml`, `quiz` урока в пакете),
+//! вид для фронтенда [`QuizItemView`] без ответов, ответ ребёнка [`Answer`] и результат
+//! проверки [`AnswerResult`] (`docs/02_COURSE_FORMAT.md` §1.4).
+//!
+//! **Правило 6 (CLAUDE.md):** `QuizItem` никогда не сериализуется в IPC. Фронтенду уходит
+//! только `QuizItemView` (строит `mpt-core::quiz`, T-401), правильный ответ — только в
+//! `AnswerResult` после проверки в Rust.
+//!
+//! Общие поля (`id`, `prompt`, `prompt_audio`, `targets`, `hint`, `explain`) повторены в каждой
+//! структуре варианта: `#[serde(flatten)]` несовместим с `deny_unknown_fields`.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::common::LocalizedText;
+
+/// Тип упражнения — значение `type`; фильтр `types` в пулах экзамена.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum QuizType {
+    /// Один вариант из нескольких.
+    SingleChoice,
+    /// Несколько вариантов.
+    MultiChoice,
+    /// Ввести ответ текстом.
+    TypeAnswer,
+    /// Собрать фразу из плиток.
+    Assemble,
+    /// Соединить пары.
+    MatchPairs,
+    /// Число с допуском.
+    Numeric,
+    /// Прослушать и выбрать.
+    ListenChoose,
+}
+
+/// Нормализация ответа `type_answer` перед сравнением (ADR-14; семантика — T-401).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Normalize {
+    /// Без учёта регистра.
+    Case,
+    /// Обрезать края и схлопнуть пробелы внутри.
+    Trim,
+    /// Типографские апострофы и кавычки → ASCII.
+    Apostrophes,
+    /// `ё` → `е`.
+    Yo,
+}
+
+/// Нормализация по умолчанию — все правила.
+fn default_normalize() -> Vec<Normalize> {
+    vec![
+        Normalize::Case,
+        Normalize::Trim,
+        Normalize::Apostrophes,
+        Normalize::Yo,
+    ]
+}
+
+/// Упражнение с правильным ответом — tagged union по `type`. Только для Rust.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum QuizItem {
+    /// Один вариант.
+    SingleChoice(SingleChoiceItem),
+    /// Несколько вариантов.
+    MultiChoice(MultiChoiceItem),
+    /// Ввод текста.
+    TypeAnswer(TypeAnswerItem),
+    /// Сборка из плиток.
+    Assemble(AssembleItem),
+    /// Пары.
+    MatchPairs(MatchPairsItem),
+    /// Число.
+    Numeric(NumericItem),
+    /// На слух.
+    ListenChoose(ListenChooseItem),
+}
+
+impl QuizItem {
+    /// Тип упражнения.
+    #[must_use]
+    pub const fn quiz_type(&self) -> QuizType {
+        match self {
+            Self::SingleChoice(_) => QuizType::SingleChoice,
+            Self::MultiChoice(_) => QuizType::MultiChoice,
+            Self::TypeAnswer(_) => QuizType::TypeAnswer,
+            Self::Assemble(_) => QuizType::Assemble,
+            Self::MatchPairs(_) => QuizType::MatchPairs,
+            Self::Numeric(_) => QuizType::Numeric,
+            Self::ListenChoose(_) => QuizType::ListenChoose,
+        }
+    }
+
+    /// Id упражнения, уникален в курсе.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        match self {
+            Self::SingleChoice(q) => &q.id,
+            Self::MultiChoice(q) => &q.id,
+            Self::TypeAnswer(q) => &q.id,
+            Self::Assemble(q) => &q.id,
+            Self::MatchPairs(q) => &q.id,
+            Self::Numeric(q) => &q.id,
+            Self::ListenChoose(q) => &q.id,
+        }
+    }
+
+    /// Id элементов словаря, которые тренирует упражнение (ADR-14).
+    #[must_use]
+    pub fn targets(&self) -> &[String] {
+        match self {
+            Self::SingleChoice(q) => &q.targets,
+            Self::MultiChoice(q) => &q.targets,
+            Self::TypeAnswer(q) => &q.targets,
+            Self::Assemble(q) => &q.targets,
+            Self::MatchPairs(q) => &q.targets,
+            Self::Numeric(q) => &q.targets,
+            Self::ListenChoose(q) => &q.targets,
+        }
+    }
+}
+
+/// `single_choice`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SingleChoiceItem {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<LocalizedText>,
+    /// Id элемента словаря, который озвучивается к вопросу.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_audio: Option<String>,
+    /// Варианты.
+    pub options: Vec<String>,
+    /// Индекс верного варианта, с 0.
+    pub answer: u32,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка (показывается по запросу, до ответа).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение после ответа.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<LocalizedText>,
+}
+
+/// `multi_choice`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MultiChoiceItem {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<LocalizedText>,
+    /// Озвучка элемента словаря.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_audio: Option<String>,
+    /// Варианты.
+    pub options: Vec<String>,
+    /// Индексы всех верных вариантов, с 0.
+    pub answers: Vec<u32>,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<LocalizedText>,
+}
+
+/// `type_answer`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TypeAnswerItem {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<LocalizedText>,
+    /// Озвучка элемента словаря.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_audio: Option<String>,
+    /// Принимаемые ответы; первый показывается как правильный.
+    pub accept: Vec<String>,
+    /// Нормализация; по умолчанию — все правила.
+    #[serde(default = "default_normalize")]
+    pub normalize: Vec<Normalize>,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<LocalizedText>,
+}
+
+/// `assemble`: собрать `tokens` по порядку; плитки — `tokens` и `distractors` вперемешку.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssembleItem {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<LocalizedText>,
+    /// Озвучка элемента словаря.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_audio: Option<String>,
+    /// Правильная последовательность.
+    pub tokens: Vec<String>,
+    /// Лишние плитки.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub distractors: Vec<String>,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<LocalizedText>,
+}
+
+/// `match_pairs`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MatchPairsItem {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<LocalizedText>,
+    /// Озвучка элемента словаря.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_audio: Option<String>,
+    /// Верные пары `[левое, правое]`.
+    pub pairs: Vec<[String; 2]>,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<LocalizedText>,
+}
+
+/// `numeric`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NumericItem {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<LocalizedText>,
+    /// Озвучка элемента словаря.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_audio: Option<String>,
+    /// Верное значение.
+    pub answer: f64,
+    /// Допустимое абсолютное отклонение, ≥ 0.
+    #[serde(default)]
+    pub tolerance: f64,
+    /// Единица измерения, показывается рядом с полем ввода.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<LocalizedText>,
+}
+
+/// `listen_choose`: прослушать элемент словаря и выбрать вариант.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListenChooseItem {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<LocalizedText>,
+    /// Id элемента словаря, который звучит (обязательно).
+    pub prompt_audio: String,
+    /// Варианты.
+    pub options: Vec<String>,
+    /// Индекс верного варианта, с 0.
+    pub answer: u32,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<LocalizedText>,
+}
+
+/// Упражнение для фронтенда: без ответов, `targets` и `explain` (правило 6).
+///
+/// Строит `mpt-core::quiz` (T-401). `targets` скрыты, потому что id элемента часто и есть
+/// ответ (`Переведи: меч` → `sword`). Плитки `assemble` и колонки `match_pairs` перемешаны
+/// с seed сессии, иначе порядок выдаёт ответ. Поля IPC — camelCase (`01_ARCHITECTURE.md` §4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuizItemView {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    pub prompt: Option<LocalizedText>,
+    /// Id элемента словаря для озвучки вопроса.
+    pub prompt_audio: Option<String>,
+    /// Подсказка.
+    pub hint: Option<LocalizedText>,
+    /// Часть, зависящая от типа.
+    #[serde(flatten)]
+    pub body: QuizBodyView,
+}
+
+/// Часть [`QuizItemView`] по типу упражнения, tag `type`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum QuizBodyView {
+    /// Варианты в авторском порядке.
+    SingleChoice {
+        /// Варианты.
+        options: Vec<String>,
+    },
+    /// Варианты в авторском порядке.
+    MultiChoice {
+        /// Варианты.
+        options: Vec<String>,
+    },
+    /// Только вопрос.
+    TypeAnswer,
+    /// Плитки: `tokens` и `distractors`, перемешанные.
+    Assemble {
+        /// Плитки.
+        tiles: Vec<String>,
+    },
+    /// Колонки пар, каждая перемешана отдельно.
+    MatchPairs {
+        /// Левая колонка.
+        left: Vec<String>,
+        /// Правая колонка.
+        right: Vec<String>,
+    },
+    /// Ввод числа.
+    Numeric {
+        /// Единица измерения.
+        unit: Option<String>,
+    },
+    /// Варианты; звук — `promptAudio`.
+    ListenChoose {
+        /// Варианты.
+        options: Vec<String>,
+    },
+}
+
+/// Ответ ребёнка или правильный ответ в той же форме — tag `type` = тип упражнения.
+///
+/// Числа приходят текстом: разбор (`2,5` и `2.5`) — в Rust (T-401).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum Answer {
+    /// Индекс варианта.
+    SingleChoice {
+        /// Индекс, с 0.
+        index: u32,
+    },
+    /// Индексы выбранных вариантов.
+    MultiChoice {
+        /// Индексы, с 0.
+        indices: Vec<u32>,
+    },
+    /// Введённый текст.
+    TypeAnswer {
+        /// Текст как ввёл ребёнок.
+        text: String,
+    },
+    /// Плитки по порядку.
+    Assemble {
+        /// Тексты плиток.
+        tokens: Vec<String>,
+    },
+    /// Составленные пары `[левое, правое]`.
+    MatchPairs {
+        /// Пары.
+        pairs: Vec<[String; 2]>,
+    },
+    /// Введённое число.
+    Numeric {
+        /// Текст числа.
+        text: String,
+    },
+    /// Индекс варианта.
+    ListenChoose {
+        /// Индекс, с 0.
+        index: u32,
+    },
+}
+
+/// Результат `check_answer` (T-401). Срок следующего повторения добавляет DTO повторения
+/// (T-402), а не этот тип.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerResult {
+    /// Ответ верный.
+    pub correct: bool,
+    /// Правильный ответ; `None`, пока сессия даёт ещё попытку.
+    pub expected: Option<Answer>,
+    /// Пояснение (`explain` упражнения).
+    pub explanation: Option<LocalizedText>,
+}

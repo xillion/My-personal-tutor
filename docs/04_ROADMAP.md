@@ -314,7 +314,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 
 Цель: из исходников эталонного курса собирается валидный `.mpt`.
 
-### [~] T-101 Доменные модели — `architect` · M
+### [x] T-101 Доменные модели — `architect` · M
 Зависит от: T-001, T-002 (версии `specta` и `just gen` из T-002)
 - `mpt-core::model`: Manifest, CourseSource, LexiconEntry (по kind), Rule, CompiledLesson
   (Block/Inline), Timing, QuizItem (tagged union), ExamSpec, AnswerResult.
@@ -323,13 +323,14 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 - Документ `02_COURSE_FORMAT.md` сверен с кодом.
 
 Приёмка: `just gen` генерирует схемы; тесты round-trip (serde) для примеров из `02_COURSE_FORMAT.md`.
+Итог: решения — ADR-25; specta в `mpt-core` не добавлен (DTO — в `src-tauri`), YAML — `serde-saphyr`.
 
 ### [ ] T-102 Парсер разметки и токенизатор — `rust-core` · L
 Зависит от: T-101
 - Markdown: `pulldown-cmark` (GFM-таблицы, math) + собственный разбор `[..]{..}` и `::: kind {..}`.
 - Токенизатор: `unicode-segmentation` + правила апострофов/дефисов/чисел по языку; разбиение на предложения.
 - Присвоение `tid` (`s{N}.w{M}`), инвариант «склейка = исходник».
-- Ошибки с позицией `line:col`.
+- Ошибки с позицией `line:col`. YAML frontmatter и `lexicon/*.yaml` — `serde-saphyr` (ADR-25).
 
 Приёмка: golden-снапшоты для уроков эталонных курсов; тесты токенизатора из `05_TESTING.md`;
 `proptest`: на произвольном вводе парсер не паникует.
@@ -382,7 +383,8 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 
 ### [ ] T-201 Импортёр — `rust-core` · L
 Зависит от: T-003, T-106
-- `mpt-importer`: лимиты, zip-slip, проверка манифеста и хэшей, атомарная установка,
+- `mpt-importer`: лимиты, zip-slip, проверка манифеста (сначала нестрого `format_version` и
+  `min_app_version`, затем строго — ADR-25) и хэшей, атомарная установка,
   обновление с сохранением прогресса (ADR-18), удаление (retire).
 - Команды `library_import(path)` с событиями прогресса, `library_list`, `library_remove`.
 
@@ -406,7 +408,8 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 
 ### [ ] T-301 Команды чтения — `rust-core` · S
 Зависит от: T-201
-- `reader_get_lesson` (AST без ответов квизов, абсолютные пути медиа), `reader_get_entry(uid)`
+- Сначала ADR: экспорт AST урока в TS — зеркальные DTO или `specta` за feature в `mpt-core` (ADR-25, п. 3).
+- `reader_get_lesson` (AST без поля `quiz`, абсолютные пути медиа), `reader_get_entry(uid)`
   (EntryCard + статус в словаре профиля), `progress_update`.
 
 ### [ ] T-302 LessonRenderer — `svelte-ui` · L
@@ -446,7 +449,10 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 
 ### [ ] T-401 Проверка ответов — `rust-core` · M
 Зависит от: T-101
-- `mpt-core::quiz::check_answer` для всех типов MVP, нормализация, `numeric` с допуском.
+- `mpt-core::quiz::check_answer(&QuizItem, &Answer) -> AnswerResult` для всех типов MVP,
+  нормализация, `numeric` с допуском (число — текстом, `2,5` и `2.5`).
+- `QuizItem → QuizItemView` с перемешиванием плиток и колонок по seed (ADR-25, п. 2); тест: в
+  JSON вида нет `answer(s)`, `accept`, `targets`, `explain`, порядок `tokens` не совпадает с ответом.
 - Генерация `QuizItem` из карточки (`mpt-core::cards`) для шаблонов `recognize`, `recall`,
   `listen`, `formula_meaning`, `meaning_formula` (дистракторы — из того же курса и kind).
 

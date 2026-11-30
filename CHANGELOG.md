@@ -38,6 +38,15 @@
   путями; `katex-trust.ts` (только `\htmlData`, fallback без исключений); Windows-артефакт CI со
   спайками; `docs/BUILDING.md` (сборка на Windows/Linux/macOS); `docs/06_PROJECT_STRUCTURE.md`.
   Первые результаты на Fedora 44 — `docs/spikes/raw/`.
+
+- Доменные модели формата курса (T-101, ADR-25): `mpt-core::model` — `CourseSource`,
+  `LessonFrontmatter`, `Manifest`, `LexiconEntry` (7 `kind`), `Rule`, `CompiledLexicon`,
+  `CompiledLesson` (`Block`/`Inline`), `Timing`, `TimingsOverride`, `QuizItem` (7 типов MVP) и
+  `QuizItemView` без ответов, `Answer`, `AnswerResult`, `ExamSpec`/`CompiledExam`; все строгие
+  (`deny_unknown_fields`). `mptc schema --out schemas/` (schemars 1.2) в `just gen`;
+  11 схем в `schemas/`. Тест разбирает все примеры `02_COURSE_FORMAT.md` (serde-saphyr 2.2 для
+  YAML). Формат уточнён: без `block` в `timings.override.yaml`, без блока `game` в v1,
+  `multi_choice.answers`, примеры `lexicon.json`, `exams/<id>.json`, всех `kind` и типов упражнений.
 - Хранилище `mpt-storage`: `Db::open`/`open_in_memory` (прагмы, встроенная миграция `001_init.sql`, отказ `SchemaTooNew` без изменения файла), репозитории профилей и настроек; `mpt-core::clock` (`Clock`, `FixedClock`) и модель профиля с проверкой имени. Реализацию и тесты написал DeepSeek (dsh) по контракту `architect`. (T-003)
 
 ### Fixed

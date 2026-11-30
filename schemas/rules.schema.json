@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Array_of_Rule",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/Rule"
+  },
+  "$defs": {
+    "Rule": {
+      "description": "Правило чтения или грамматики (`lexicon/rules.yaml`). Не элемент словаря: карточек нет.",
+      "type": "object",
+      "properties": {
+        "examples": {
+          "description": "Id слов-примеров из словаря.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "explanation": {
+          "description": "Объяснение.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "Id в курсе.",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "Регулярное выражение для подсветки букв внутри слова (`^kn`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "Название.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "explanation"
+      ]
+    }
+  }
+}
