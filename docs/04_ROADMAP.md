@@ -475,6 +475,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 - `quiz_start/answer/finish` для урока и экзамена (`ExamSpec`: пулы, seed, pass_ratio, таймер),
   запись `quiz_attempts`, `exam_results`, `lesson_progress.best_score`.
 - Ответы клиенту до проверки не отдаются.
+- Озвучка вопроса (`QuizItemView.hasPromptAudio`, ADR-25 п. 2): команда `quiz_play_prompt(session_id, item_id)` — Rust сам находит аудио/TTS по `prompt_audio`, id элемента во фронтенд не уходит.
 
 ### [ ] T-404 QuizRunner — `svelte-ui` · L
 Зависит от: T-403, T-005
