@@ -1,26 +1,34 @@
 //! `mptc` — CLI-компилятор курсов My Personal Tutor.
 //!
-//! Пока поддерживает только `--version`/`-V` и `--help`/`-h`; подкоманды появятся в T-101.
+//! Подкоманды: `schema --out <dir>` (T-101). `check`, `align`, `build` появятся в T-103…T-106.
+
+mod schema;
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 /// Код выхода при ошибке использования CLI (как у `clap`).
 const USAGE_ERROR: u8 = 2;
 
-const USAGE: &str = "usage: mptc [--version | --help]";
+const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>";
 
 /// Результат разбора аргументов командной строки.
 #[derive(Debug, PartialEq, Eq)]
 enum Action {
     Version,
     Help,
+    /// Записать JSON Schema формата курса в каталог.
+    Schema {
+        out: PathBuf,
+    },
 }
 
 /// Ошибка разбора аргументов.
 #[derive(Debug, PartialEq, Eq)]
 enum ArgsError {
     Missing,
+    MissingValue(&'static str),
     Unknown(String),
 }
 
@@ -28,6 +36,7 @@ impl std::fmt::Display for ArgsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Missing => write!(f, "mptc: missing argument\n{USAGE}"),
+            Self::MissingValue(flag) => write!(f, "mptc: {flag} requires a value\n{USAGE}"),
             Self::Unknown(arg) => write!(f, "mptc: unknown argument '{arg}'\n{USAGE}"),
         }
     }
@@ -43,12 +52,25 @@ fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, ArgsE
     let action = match first.to_str() {
         Some("--version" | "-V") => Action::Version,
         Some("--help" | "-h") => Action::Help,
+        Some("schema") => parse_schema_args(&mut args)?,
         _ => return Err(unknown(&first)),
     };
     match args.next() {
         None => Ok(action),
         Some(extra) => Err(unknown(&extra)),
     }
+}
+
+/// `schema --out <dir>`; ровно один флаг `--out`.
+fn parse_schema_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action, ArgsError> {
+    let flag = args.next().ok_or(ArgsError::MissingValue("--out"))?;
+    if flag.to_str() != Some("--out") {
+        return Err(unknown(&flag));
+    }
+    let out = args.next().ok_or(ArgsError::MissingValue("--out"))?;
+    Ok(Action::Schema {
+        out: PathBuf::from(out),
+    })
 }
 
 fn unknown(arg: &OsString) -> ArgsError {
@@ -70,6 +92,16 @@ fn main() -> ExitCode {
             println!("{}\n{USAGE}", version_line());
             ExitCode::SUCCESS
         }
+        Ok(Action::Schema { out }) => match schema::write_schemas(&out) {
+            Ok(written) => {
+                println!("mptc: wrote {written} schemas to {}", out.display());
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("mptc: {err}");
+                ExitCode::FAILURE
+            }
+        },
         Err(err) => {
             eprintln!("{err}");
             ExitCode::from(USAGE_ERROR)
@@ -108,5 +140,35 @@ mod tests {
             Err(ArgsError::Unknown("x".into()))
         );
         assert_eq!(parse_args(args(&[])), Err(ArgsError::Missing));
+    }
+
+    #[test]
+    fn parses_schema_out_dir() {
+        assert_eq!(
+            parse_args(args(&["schema", "--out", "schemas"])),
+            Ok(Action::Schema {
+                out: PathBuf::from("schemas")
+            })
+        );
+    }
+
+    #[test]
+    fn schema_requires_out_value() {
+        assert_eq!(
+            parse_args(args(&["schema"])),
+            Err(ArgsError::MissingValue("--out"))
+        );
+        assert_eq!(
+            parse_args(args(&["schema", "--out"])),
+            Err(ArgsError::MissingValue("--out"))
+        );
+        assert_eq!(
+            parse_args(args(&["schema", "--dir", "x"])),
+            Err(ArgsError::Unknown("--dir".into()))
+        );
+        assert_eq!(
+            parse_args(args(&["schema", "--out", "x", "y"])),
+            Err(ArgsError::Unknown("y".into()))
+        );
     }
 }

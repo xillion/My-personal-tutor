@@ -1,0 +1,1455 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CompiledLesson",
+  "description": "Скомпилированный урок.\n\n`quiz` содержит правильные ответы: фронтенду урок отдаётся без этого поля (CLAUDE.md,\nправило 6; T-301), упражнения — через сессию квиза в виде [`super::quiz::QuizItemView`].",
+  "type": "object",
+  "properties": {
+    "blocks": {
+      "description": "Блоки в порядке документа.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Block"
+      }
+    },
+    "id": {
+      "description": "Id урока.",
+      "type": "string"
+    },
+    "objectives": {
+      "description": "Цели урока (из frontmatter).",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "quiz": {
+      "description": "Упражнения урока из `quiz.yaml` — с ответами, только для Rust.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/QuizItem"
+      }
+    },
+    "title": {
+      "description": "Название.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "blocks"
+  ],
+  "$defs": {
+    "AudioRef": {
+      "description": "Аудио блока `reading` в пакете.",
+      "type": "object",
+      "properties": {
+        "duration": {
+          "description": "Длительность, секунды.",
+          "type": "number",
+          "format": "double"
+        },
+        "src": {
+          "description": "Путь в пакете (`media/<hash>.m4a`, ADR-12).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "src",
+        "duration"
+      ]
+    },
+    "Block": {
+      "description": "Блок урока — tagged union по `type`.",
+      "oneOf": [
+        {
+          "description": "Заголовок `#`…`######`.",
+          "type": "object",
+          "properties": {
+            "inlines": {
+              "description": "Содержимое.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            },
+            "level": {
+              "description": "Уровень 1–6.",
+              "type": "integer",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "heading"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "level",
+            "inlines"
+          ]
+        },
+        {
+          "description": "Абзац.",
+          "type": "object",
+          "properties": {
+            "inlines": {
+              "description": "Содержимое.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "paragraph"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "inlines"
+          ]
+        },
+        {
+          "description": "Список.",
+          "type": "object",
+          "properties": {
+            "items": {
+              "description": "Пункты; каждый — последовательность блоков.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Block"
+                }
+              }
+            },
+            "ordered": {
+              "description": "Нумерованный (`1.`) или маркированный (`-`).",
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "list"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ]
+        },
+        {
+          "description": "Таблица GFM.",
+          "type": "object",
+          "properties": {
+            "align": {
+              "description": "Выравнивание колонок; пусто — по умолчанию.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ColumnAlign"
+              }
+            },
+            "head": {
+              "description": "Ячейки строки заголовка.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Inline"
+                }
+              }
+            },
+            "rows": {
+              "description": "Строки тела: ячейки → инлайны.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Inline"
+                  }
+                }
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "table"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "head",
+            "rows"
+          ]
+        },
+        {
+          "description": "Картинка отдельным блоком.",
+          "type": "object",
+          "properties": {
+            "alt": {
+              "description": "Альтернативный текст.",
+              "type": "string"
+            },
+            "src": {
+              "description": "Путь в пакете (`media/<hash>.<ext>`).",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "image"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "src"
+          ]
+        },
+        {
+          "description": "Текст для чтения (`::: reading`): предложения из токенов, караоке при наличии аудио.",
+          "type": "object",
+          "properties": {
+            "audio": {
+              "description": "Аудио блока.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AudioRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lang": {
+              "description": "Язык текста, BCP-47.",
+              "type": "string"
+            },
+            "sentences": {
+              "description": "Предложения; id сквозные по всем `reading` урока (ADR-05).",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Sentence"
+              }
+            },
+            "shadowing": {
+              "description": "Режим shadowing: пауза после каждого предложения.",
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "reading"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "lang",
+            "sentences"
+          ]
+        },
+        {
+          "description": "Объяснение (`::: theory`).",
+          "type": "object",
+          "properties": {
+            "blocks": {
+              "description": "Вложенные блоки.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Block"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "theory"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "blocks"
+          ]
+        },
+        {
+          "description": "Выделенный блок (`::: callout`).",
+          "type": "object",
+          "properties": {
+            "blocks": {
+              "description": "Вложенные блоки.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Block"
+              }
+            },
+            "tone": {
+              "description": "Тон.",
+              "$ref": "#/$defs/CalloutTone"
+            },
+            "type": {
+              "type": "string",
+              "const": "callout"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tone",
+            "blocks"
+          ]
+        },
+        {
+          "description": "Блочная формула `$$…$$`.",
+          "type": "object",
+          "properties": {
+            "latex": {
+              "description": "LaTeX; кликабельные части — `\\htmlData{t=<entry_id>}{…}` (ADR-04).",
+              "type": "string"
+            },
+            "ref": {
+              "description": "Формула из словаря (`{f=…}` после `$$`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EntryRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "math_block"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "latex"
+          ]
+        },
+        {
+          "description": "Встроенные упражнения урока (`::: practice`).",
+          "type": "object",
+          "properties": {
+            "items": {
+              "description": "Id упражнений из `quiz` урока в порядке показа.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "practice"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ]
+        }
+      ]
+    },
+    "CalloutTone": {
+      "description": "Тон блока `callout`.",
+      "oneOf": [
+        {
+          "description": "Информация.",
+          "type": "string",
+          "const": "info"
+        },
+        {
+          "description": "Совет.",
+          "type": "string",
+          "const": "tip"
+        },
+        {
+          "description": "Предупреждение.",
+          "type": "string",
+          "const": "warn"
+        }
+      ]
+    },
+    "ColumnAlign": {
+      "description": "Выравнивание колонки таблицы.",
+      "oneOf": [
+        {
+          "description": "Без явного выравнивания.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "По левому краю.",
+          "type": "string",
+          "const": "left"
+        },
+        {
+          "description": "По центру.",
+          "type": "string",
+          "const": "center"
+        },
+        {
+          "description": "По правому краю.",
+          "type": "string",
+          "const": "right"
+        }
+      ]
+    },
+    "EntryKind": {
+      "description": "Тип элемента словаря (ADR-06). Значение `kind` в `lexicon/*.yaml` и в [`EntryRef`].",
+      "oneOf": [
+        {
+          "description": "Слово.",
+          "type": "string",
+          "const": "word"
+        },
+        {
+          "description": "Фраза или идиома (многословная единица).",
+          "type": "string",
+          "const": "phrase"
+        },
+        {
+          "description": "Термин.",
+          "type": "string",
+          "const": "term"
+        },
+        {
+          "description": "Формула.",
+          "type": "string",
+          "const": "formula"
+        },
+        {
+          "description": "Константа.",
+          "type": "string",
+          "const": "constant"
+        },
+        {
+          "description": "Закон.",
+          "type": "string",
+          "const": "law"
+        },
+        {
+          "description": "Определение.",
+          "type": "string",
+          "const": "definition"
+        }
+      ]
+    },
+    "EntryRef": {
+      "description": "Ссылка на элемент словаря в скомпилированном уроке: `{ \"kind\": \"word\", \"uid\": \"…/knight\" }`.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Тип элемента.",
+          "$ref": "#/$defs/EntryKind"
+        },
+        "uid": {
+          "description": "Глобальный UID `{course_id}/{entry_id}` (ADR-06).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "uid"
+      ]
+    },
+    "Highlight": {
+      "description": "Цвет подсветки — токен палитры приложения, не hex (ADR-04).",
+      "oneOf": [
+        {
+          "description": "Синий.",
+          "type": "string",
+          "const": "blue"
+        },
+        {
+          "description": "Зелёный.",
+          "type": "string",
+          "const": "green"
+        },
+        {
+          "description": "Оранжевый.",
+          "type": "string",
+          "const": "orange"
+        },
+        {
+          "description": "Фиолетовый.",
+          "type": "string",
+          "const": "purple"
+        },
+        {
+          "description": "Красный.",
+          "type": "string",
+          "const": "red"
+        },
+        {
+          "description": "Жёлтый.",
+          "type": "string",
+          "const": "yellow"
+        }
+      ]
+    },
+    "Inline": {
+      "description": "Инлайн — tagged union по `type`.",
+      "oneOf": [
+        {
+          "description": "Простой текст (вне `reading` слова не токенизируются).",
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "Текст.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "text"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "description": "Пробел между токенами `reading`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "space"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Знак препинания в `reading`.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "Знак(и).",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "punct"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "description": "Слово-токен `reading`, кликабельно.",
+          "type": "object",
+          "properties": {
+            "ref": {
+              "description": "Элемент словаря, найденный компилятором по нормализованной форме неразмеченного\nслова. У слов внутри спана с `w|p` ссылка — на спане.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EntryRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "t": {
+              "description": "Таймкод, если у блока есть аудио.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Timing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "text": {
+              "description": "Написание как в исходнике.",
+              "type": "string"
+            },
+            "tid": {
+              "description": "Стабильный id `s{N}.w{M}`, уникален в уроке (ADR-05).",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "word"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "tid",
+            "text"
+          ]
+        },
+        {
+          "description": "Размеченный фрагмент `[…]{…}`; спаны вкладываются.",
+          "type": "object",
+          "properties": {
+            "children": {
+              "description": "Содержимое.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            },
+            "hl": {
+              "description": "Цвет подсветки.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Highlight"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lang": {
+              "description": "Язык фрагмента, BCP-47.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "note": {
+              "description": "Всплывающая заметка автора.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ref": {
+              "description": "Ссылка `w|p|t|f` (не больше одной на спан).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EntryRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rule": {
+              "description": "Id правила из `lexicon.json` для подсветки букв.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "say": {
+              "description": "Текст для TTS, если отличается от написанного.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "description": "Начертание.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TextStyle"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "span"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "children"
+          ]
+        },
+        {
+          "description": "Строчная формула `$…$`.",
+          "type": "object",
+          "properties": {
+            "latex": {
+              "description": "LaTeX; кликабельные части — `\\htmlData{t=<entry_id>}{…}` (ADR-04).",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "math"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "latex"
+          ]
+        },
+        {
+          "description": "Код `` `…` ``.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "Текст.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "code"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "description": "Ссылка.",
+          "type": "object",
+          "properties": {
+            "children": {
+              "description": "Текст ссылки.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            },
+            "href": {
+              "description": "Адрес. Внешние адреса приложение не открывает без родителя (ADR-21, T-302).",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "link"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "href",
+            "children"
+          ]
+        },
+        {
+          "description": "Картинка внутри текста.",
+          "type": "object",
+          "properties": {
+            "alt": {
+              "description": "Альтернативный текст.",
+              "type": "string"
+            },
+            "src": {
+              "description": "Путь в пакете.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "image"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "src"
+          ]
+        },
+        {
+          "description": "Жёсткий перенос строки.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "break"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "Normalize": {
+      "description": "Нормализация ответа `type_answer` перед сравнением (ADR-14; семантика — T-401).",
+      "oneOf": [
+        {
+          "description": "Без учёта регистра.",
+          "type": "string",
+          "const": "case"
+        },
+        {
+          "description": "Обрезать края и схлопнуть пробелы внутри.",
+          "type": "string",
+          "const": "trim"
+        },
+        {
+          "description": "Типографские апострофы и кавычки → ASCII.",
+          "type": "string",
+          "const": "apostrophes"
+        },
+        {
+          "description": "`ё` → `е`.",
+          "type": "string",
+          "const": "yo"
+        }
+      ]
+    },
+    "QuizItem": {
+      "description": "Упражнение с правильным ответом — tagged union по `type`. Только для Rust.",
+      "oneOf": [
+        {
+          "description": "Один вариант.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "description": "Индекс верного варианта, с 0.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "explain": {
+              "description": "Пояснение после ответа.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка (показывается по запросу, до ответа).",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Варианты.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Id элемента словаря, который озвучивается к вопросу.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "single_choice"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "options",
+            "answer",
+            "targets"
+          ]
+        },
+        {
+          "description": "Несколько вариантов.",
+          "type": "object",
+          "properties": {
+            "answers": {
+              "description": "Индексы всех верных вариантов, с 0.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Варианты.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "multi_choice"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "options",
+            "answers",
+            "targets"
+          ]
+        },
+        {
+          "description": "Ввод текста.",
+          "type": "object",
+          "properties": {
+            "accept": {
+              "description": "Принимаемые ответы; первый показывается как правильный.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "normalize": {
+              "description": "Нормализация; по умолчанию — все правила.",
+              "type": "array",
+              "default": [
+                "case",
+                "trim",
+                "apostrophes",
+                "yo"
+              ],
+              "items": {
+                "$ref": "#/$defs/Normalize"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "type_answer"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "accept",
+            "targets"
+          ]
+        },
+        {
+          "description": "Сборка из плиток.",
+          "type": "object",
+          "properties": {
+            "distractors": {
+              "description": "Лишние плитки.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tokens": {
+              "description": "Правильная последовательность.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "assemble"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "tokens",
+            "targets"
+          ]
+        },
+        {
+          "description": "Пары.",
+          "type": "object",
+          "properties": {
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "pairs": {
+              "description": "Верные пары `[левое, правое]`.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "minItems": 2
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "match_pairs"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "pairs",
+            "targets"
+          ]
+        },
+        {
+          "description": "Число.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "description": "Верное значение.",
+              "type": "number",
+              "format": "double"
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tolerance": {
+              "description": "Допустимое абсолютное отклонение, ≥ 0.",
+              "type": "number",
+              "format": "double",
+              "default": 0.0
+            },
+            "type": {
+              "type": "string",
+              "const": "numeric"
+            },
+            "unit": {
+              "description": "Единица измерения, показывается рядом с полем ввода.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "answer",
+            "targets"
+          ]
+        },
+        {
+          "description": "На слух.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "description": "Индекс верного варианта, с 0.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Варианты.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Id элемента словаря, который звучит (обязательно).",
+              "type": "string"
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "listen_choose"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "prompt_audio",
+            "options",
+            "answer",
+            "targets"
+          ]
+        }
+      ]
+    },
+    "Sentence": {
+      "description": "Предложение блока `reading`.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Id `s{N}`, сквозной по уроку.",
+          "type": "string"
+        },
+        "inlines": {
+          "description": "Токены и спаны.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Inline"
+          }
+        },
+        "t": {
+          "description": "Таймкод предложения, если у блока есть аудио.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "inlines"
+      ]
+    },
+    "TextStyle": {
+      "description": "Начертание спана (`style=b,u`).",
+      "oneOf": [
+        {
+          "description": "Полужирный.",
+          "type": "string",
+          "const": "b"
+        },
+        {
+          "description": "Курсив.",
+          "type": "string",
+          "const": "i"
+        },
+        {
+          "description": "Подчёркнутый.",
+          "type": "string",
+          "const": "u"
+        },
+        {
+          "description": "Зачёркнутый.",
+          "type": "string",
+          "const": "s"
+        }
+      ]
+    },
+    "Timing": {
+      "description": "Таймкод `[start, end]` в секундах от начала аудио блока (ADR-05).",
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "number",
+          "format": "double"
+        }
+      ]
+    }
+  }
+}

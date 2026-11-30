@@ -1,0 +1,602 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Array_of_QuizItem",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/QuizItem"
+  },
+  "$defs": {
+    "Normalize": {
+      "description": "Нормализация ответа `type_answer` перед сравнением (ADR-14; семантика — T-401).",
+      "oneOf": [
+        {
+          "description": "Без учёта регистра.",
+          "type": "string",
+          "const": "case"
+        },
+        {
+          "description": "Обрезать края и схлопнуть пробелы внутри.",
+          "type": "string",
+          "const": "trim"
+        },
+        {
+          "description": "Типографские апострофы и кавычки → ASCII.",
+          "type": "string",
+          "const": "apostrophes"
+        },
+        {
+          "description": "`ё` → `е`.",
+          "type": "string",
+          "const": "yo"
+        }
+      ]
+    },
+    "QuizItem": {
+      "description": "Упражнение с правильным ответом — tagged union по `type`. Только для Rust.",
+      "oneOf": [
+        {
+          "description": "Один вариант.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "description": "Индекс верного варианта, с 0.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "explain": {
+              "description": "Пояснение после ответа.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка (показывается по запросу, до ответа).",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Варианты.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Id элемента словаря, который озвучивается к вопросу.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "single_choice"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "options",
+            "answer",
+            "targets"
+          ]
+        },
+        {
+          "description": "Несколько вариантов.",
+          "type": "object",
+          "properties": {
+            "answers": {
+              "description": "Индексы всех верных вариантов, с 0.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Варианты.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "multi_choice"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "options",
+            "answers",
+            "targets"
+          ]
+        },
+        {
+          "description": "Ввод текста.",
+          "type": "object",
+          "properties": {
+            "accept": {
+              "description": "Принимаемые ответы; первый показывается как правильный.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "normalize": {
+              "description": "Нормализация; по умолчанию — все правила.",
+              "type": "array",
+              "default": [
+                "case",
+                "trim",
+                "apostrophes",
+                "yo"
+              ],
+              "items": {
+                "$ref": "#/$defs/Normalize"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "type_answer"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "accept",
+            "targets"
+          ]
+        },
+        {
+          "description": "Сборка из плиток.",
+          "type": "object",
+          "properties": {
+            "distractors": {
+              "description": "Лишние плитки.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tokens": {
+              "description": "Правильная последовательность.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "assemble"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "tokens",
+            "targets"
+          ]
+        },
+        {
+          "description": "Пары.",
+          "type": "object",
+          "properties": {
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "pairs": {
+              "description": "Верные пары `[левое, правое]`.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "minItems": 2
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "match_pairs"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "pairs",
+            "targets"
+          ]
+        },
+        {
+          "description": "Число.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "description": "Верное значение.",
+              "type": "number",
+              "format": "double"
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Озвучка элемента словаря.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tolerance": {
+              "description": "Допустимое абсолютное отклонение, ≥ 0.",
+              "type": "number",
+              "format": "double",
+              "default": 0.0
+            },
+            "type": {
+              "type": "string",
+              "const": "numeric"
+            },
+            "unit": {
+              "description": "Единица измерения, показывается рядом с полем ввода.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "answer",
+            "targets"
+          ]
+        },
+        {
+          "description": "На слух.",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "description": "Индекс верного варианта, с 0.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "explain": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "hint": {
+              "description": "Подсказка.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id упражнения.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Варианты.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "prompt": {
+              "description": "Вопрос.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "prompt_audio": {
+              "description": "Id элемента словаря, который звучит (обязательно).",
+              "type": "string"
+            },
+            "targets": {
+              "description": "Id элементов словаря.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "listen_choose"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "id",
+            "prompt_audio",
+            "options",
+            "answer",
+            "targets"
+          ]
+        }
+      ]
+    }
+  }
+}

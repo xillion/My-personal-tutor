@@ -1,0 +1,588 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Array_of_LexiconEntry",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/LexiconEntry"
+  },
+  "$defs": {
+    "CardTemplate": {
+      "description": "Шаблон карточки SRS (ADR-07). Набор по умолчанию зависит от `kind` (T-401).",
+      "oneOf": [
+        {
+          "description": "Узнать: видишь слово — выбери перевод.",
+          "type": "string",
+          "const": "recognize"
+        },
+        {
+          "description": "Вспомнить: видишь перевод — введи или собери слово.",
+          "type": "string",
+          "const": "recall"
+        },
+        {
+          "description": "На слух: слышишь слово — выбери написание или перевод.",
+          "type": "string",
+          "const": "listen"
+        },
+        {
+          "description": "Формула → смысл.",
+          "type": "string",
+          "const": "formula_meaning"
+        },
+        {
+          "description": "Смысл → формула.",
+          "type": "string",
+          "const": "meaning_formula"
+        }
+      ]
+    },
+    "Example": {
+      "description": "Пример употребления.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "Текст примера на языке элемента.",
+          "type": "string"
+        },
+        "tr": {
+          "description": "Перевод.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ]
+    },
+    "LexiconEntry": {
+      "description": "Элемент словаря — tagged union по `kind` (ADR-06).",
+      "oneOf": [
+        {
+          "description": "Слово.",
+          "type": "object",
+          "properties": {
+            "aliases": {
+              "description": "Старые id.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "audio": {
+              "description": "Аудио слова (путь в курсе; в пакете — `media/…`). Нет — озвучка TTS.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cards": {
+              "description": "Шаблоны карточек; нет — по умолчанию для `kind`.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/CardTemplate"
+              }
+            },
+            "examples": {
+              "description": "Примеры.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Example"
+              }
+            },
+            "headword": {
+              "description": "Словарная форма.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Id в курсе; омонимы — с суффиксом значения (`lead-verb`).",
+              "type": "string"
+            },
+            "image": {
+              "description": "Картинка (путь в курсе; в пакете — `media/…`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ipa": {
+              "description": "Транскрипция IPA, со слешами (`/naɪt/`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "word"
+            },
+            "lang": {
+              "description": "Язык слова, BCP-47.",
+              "type": "string"
+            },
+            "pos": {
+              "description": "Часть речи (`noun`, `verb`…; открытый список).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rules": {
+              "description": "Id правил чтения из `rules.yaml`.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "translations": {
+              "description": "Переводы по языкам.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "lang",
+            "headword",
+            "translations"
+          ]
+        },
+        {
+          "description": "Фраза или идиома.",
+          "type": "object",
+          "properties": {
+            "aliases": {
+              "description": "Старые id.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "audio": {
+              "description": "Аудио фразы.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cards": {
+              "description": "Шаблоны карточек.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/CardTemplate"
+              }
+            },
+            "examples": {
+              "description": "Примеры.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Example"
+              }
+            },
+            "grammar": {
+              "description": "Грамматический комментарий.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "headword": {
+              "description": "Фраза целиком.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Id в курсе.",
+              "type": "string"
+            },
+            "image": {
+              "description": "Картинка.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "phrase"
+            },
+            "lang": {
+              "description": "Язык фразы, BCP-47.",
+              "type": "string"
+            },
+            "rules": {
+              "description": "Id правил из `rules.yaml`.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "translations": {
+              "description": "Переводы по языкам.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "lang",
+            "headword",
+            "translations"
+          ]
+        },
+        {
+          "description": "Термин.",
+          "type": "object",
+          "properties": {
+            "aliases": {
+              "description": "Старые id.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cards": {
+              "description": "Шаблоны карточек.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/CardTemplate"
+              }
+            },
+            "definition": {
+              "description": "Определение.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "headword": {
+              "description": "Название термина по языкам.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id в курсе.",
+              "type": "string"
+            },
+            "image": {
+              "description": "Картинка.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "term"
+            },
+            "symbol": {
+              "description": "Обозначение (`m`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unit": {
+              "description": "Единица измерения (`кг`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "headword",
+            "definition"
+          ]
+        },
+        {
+          "description": "Формула.",
+          "type": "object",
+          "properties": {
+            "aliases": {
+              "description": "Старые id.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cards": {
+              "description": "Шаблоны карточек.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/CardTemplate"
+              }
+            },
+            "definition": {
+              "description": "Пояснение.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "headword": {
+              "description": "Название формулы по языкам.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id в курсе.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "formula"
+            },
+            "latex": {
+              "description": "Формула, LaTeX (KaTeX).",
+              "type": "string"
+            },
+            "parts": {
+              "description": "Части формулы: обозначение в LaTeX → id элемента словаря.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "headword",
+            "latex"
+          ]
+        },
+        {
+          "description": "Константа.",
+          "type": "object",
+          "properties": {
+            "aliases": {
+              "description": "Старые id.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cards": {
+              "description": "Шаблоны карточек.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/CardTemplate"
+              }
+            },
+            "definition": {
+              "description": "Определение.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "headword": {
+              "description": "Название по языкам.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id в курсе.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "constant"
+            },
+            "symbol": {
+              "description": "Обозначение (`g`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unit": {
+              "description": "Единица измерения.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "description": "Значение так, как его показывать (`9,8`); строка, чтобы не терять запись автора.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "headword",
+            "value",
+            "definition"
+          ]
+        },
+        {
+          "description": "Закон.",
+          "type": "object",
+          "properties": {
+            "aliases": {
+              "description": "Старые id.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cards": {
+              "description": "Шаблоны карточек.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/CardTemplate"
+              }
+            },
+            "definition": {
+              "description": "Формулировка.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "headword": {
+              "description": "Название закона по языкам.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id в курсе.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "law"
+            },
+            "latex": {
+              "description": "Запись закона формулой, LaTeX.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parts": {
+              "description": "Части формулы: обозначение → id элемента словаря.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "headword",
+            "definition"
+          ]
+        },
+        {
+          "description": "Определение.",
+          "type": "object",
+          "properties": {
+            "aliases": {
+              "description": "Старые id.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "cards": {
+              "description": "Шаблоны карточек.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/CardTemplate"
+              }
+            },
+            "definition": {
+              "description": "Определение.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "headword": {
+              "description": "Определяемое понятие по языкам.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "id": {
+              "description": "Id в курсе.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "definition"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "headword",
+            "definition"
+          ]
+        }
+      ]
+    }
+  }
+}

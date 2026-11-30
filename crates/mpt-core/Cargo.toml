@@ -12,5 +12,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+schemars.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+serde-saphyr.workspace = true

@@ -69,10 +69,11 @@ test-js:
     pnpm test
 
 # Сгенерировать src/lib/ipc/bindings.ts и bindings.spikes.ts (tauri-specta; второй — спайк-команды
-# с feature `spikes`, bindings.ts он не трогает); JSON-схемы — с T-101 (`mptc schema`)
+# с feature `spikes`, bindings.ts он не трогает) и schemas/*.schema.json (schemars, `mptc schema`)
 gen:
     cargo run --locked -p mpt-app --bin gen_bindings
     cargo run --locked -p mpt-app --features spikes --bin gen_bindings
+    cargo run --locked -p mptc '--' schema --out schemas
 
 # Проверить, что сгенерированные файлы актуальны: после `just gen` в bindings*.ts и schemas/
 # нет изменений и новых неотслеживаемых файлов (`git status --porcelain`)
