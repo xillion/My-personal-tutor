@@ -341,6 +341,8 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 - CLI `mptc check <dir>` с человекочитаемым выводом и `--json`.
 
 Приёмка: набор «плохих» курсов в `crates/mptc/tests/fixtures/bad-*`, каждый даёт ожидаемый код ошибки.
+Заметка ревью T-101: `numeric.answer`/`tolerance` — отвергать `.nan`/`.inf` (YAML их допускает,
+serde — тоже); то же для `pass_ratio` (0–1) и таймкодов.
 
 ### [ ] T-104 Медиа-конвейер — `content-pipeline` · M
 Зависит от: T-103
@@ -453,6 +455,8 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
   нормализация, `numeric` с допуском (число — текстом, `2,5` и `2.5`).
 - `QuizItem → QuizItemView` с перемешиванием плиток и колонок по seed (ADR-25, п. 2); тест: в
   JSON вида нет `answer(s)`, `accept`, `targets`, `explain`, порядок `tokens` не совпадает с ответом.
+- Заметка ревью T-101: рассмотреть `Answer::MatchPairs` по индексам колонок вида, а не по
+  текстам (дубликаты текстов в колонке неоднозначны); изменение `Answer` — через `architect`.
 - Генерация `QuizItem` из карточки (`mpt-core::cards`) для шаблонов `recognize`, `recall`,
   `listen`, `formula_meaning`, `meaning_formula` (дистракторы — из того же курса и kind).
 

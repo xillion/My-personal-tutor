@@ -319,8 +319,10 @@ pub struct QuizItemView {
     pub id: String,
     /// Вопрос.
     pub prompt: Option<LocalizedText>,
-    /// Id элемента словаря для озвучки вопроса.
-    pub prompt_audio: Option<String>,
+    /// У вопроса есть озвучка. Id элемента (`prompt_audio`) во фронтенд не уходит: у
+    /// `listen_choose` он совпадает с верным вариантом. Звук запускает Rust по
+    /// `(session_id, item_id)` — команда сессии квиза (T-403, ADR-25 п. 2).
+    pub has_prompt_audio: bool,
     /// Подсказка.
     pub hint: Option<LocalizedText>,
     /// Часть, зависящая от типа.
@@ -365,7 +367,7 @@ pub enum QuizBodyView {
         /// Единица измерения.
         unit: Option<String>,
     },
-    /// Варианты; звук — `promptAudio`.
+    /// Варианты; звук — по `hasPromptAudio` через команду сессии.
     ListenChoose {
         /// Варианты.
         options: Vec<String>,

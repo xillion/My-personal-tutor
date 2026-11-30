@@ -336,24 +336,57 @@ fn compiled_lesson_rejects_unknown_block_and_inline_fields() {
     );
 }
 
+/// Все строки JSON-значения (рекурсивно).
+fn strings(v: &serde_json::Value, out: &mut Vec<String>) {
+    match v {
+        serde_json::Value::String(s) => out.push(s.clone()),
+        serde_json::Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+        serde_json::Value::Object(o) => o.values().for_each(|x| strings(x, out)),
+        _ => {}
+    }
+}
+
 #[test]
 fn quiz_item_view_carries_no_answers() {
+    // Вид для q6 из 02 §1.4: `prompt_audio: knife` совпадает с верным вариантом.
+    let items: Vec<QuizItem> = serde_saphyr::from_str(&example("yaml", "- id: q1")).expect("quiz");
+    let QuizItem::ListenChoose(q6) = &items[6] else {
+        panic!("listen_choose expected");
+    };
     let view = QuizItemView {
-        id: "q1".into(),
-        prompt: None,
-        prompt_audio: Some("knight".into()),
-        hint: None,
-        body: QuizBodyView::SingleChoice {
-            options: vec!["a".into(), "b".into()],
+        id: q6.id.clone(),
+        prompt: q6.prompt.clone(),
+        has_prompt_audio: true,
+        hint: q6.hint.clone(),
+        body: QuizBodyView::ListenChoose {
+            options: q6.options.clone(),
         },
     };
     let json = serde_json::to_value(&view).expect("to json");
-    assert_eq!(json["type"], "single_choice");
-    assert_eq!(json["promptAudio"], "knight");
+    assert_eq!(json["type"], "listen_choose");
+    assert_eq!(json["hasPromptAudio"], true);
     for forbidden in [
-        "answer", "answers", "accept", "targets", "explain", "tokens", "pairs",
+        "answer",
+        "answers",
+        "accept",
+        "targets",
+        "explain",
+        "tokens",
+        "pairs",
+        "promptAudio",
+        "prompt_audio",
     ] {
         assert!(json.get(forbidden).is_none(), "{forbidden} leaked: {json}");
+    }
+    // Ни одна строка вида, кроме самих вариантов, не равна варианту или id элемента.
+    let mut texts = Vec::new();
+    strings(&json, &mut texts);
+    let options_json = serde_json::to_value(&q6.options).expect("options");
+    let mut option_texts = Vec::new();
+    strings(&options_json, &mut option_texts);
+    for t in texts.iter().filter(|t| !option_texts.contains(t)) {
+        assert_ne!(t, &q6.prompt_audio, "audio entry id leaked: {json}");
+        assert!(!q6.targets.contains(t), "target leaked: {json}");
     }
     let back: QuizItemView = serde_json::from_value(json).expect("from json");
     assert_eq!(back, view);

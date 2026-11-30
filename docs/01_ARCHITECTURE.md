@@ -97,7 +97,7 @@ AudioPlayer (Svelte 5 class, .svelte.ts):
 ### 3.4 Изучение и повторение
 ```
 "Изучать" → cmd vocab_add(profile, uid) → создаются cards по шаблонам kind
-Повторение: cmd review_next(profile) → ReviewItem { card_id, quiz: QuizItem }
+Повторение: cmd review_next(profile) → ReviewItem { card_id, quiz: QuizItemView }
             cmd review_answer(card_id, answer, meta{duration_ms, hints, attempt})
               → core::check_answer → core::srs::rating_from_outcome → fsrs → update card, log
             ← AnswerResult { correct, expected, explanation } + nextDue в DTO повторения (T-402)
@@ -105,7 +105,7 @@ AudioPlayer (Svelte 5 class, .svelte.ts):
 
 ### 3.5 Квиз урока / экзамен
 ```
-cmd quiz_start(lesson | exam_id, seed) → QuizSession { items: QuizItem[] (без правильных ответов!) }
+cmd quiz_start(lesson | exam_id, seed) → QuizSession { items: QuizItemView[] (без правильных ответов!) }
 cmd quiz_answer(session_id, item_id, answer, meta) → AnswerResult
 cmd quiz_finish(session_id) → QuizSummary
 ```
