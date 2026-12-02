@@ -211,7 +211,9 @@ describe('ParentGate', () => {
     const keys = document.querySelectorAll('[data-testid^="parent-gate-key-"]');
     expect(keys).toHaveLength(12);
     for (const key of keys) expect(key).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('30');
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/\d/);
+    expect(screen.getByText('Можно снова через 30 с')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
 
     await vi.advanceTimersByTimeAsync(LOCKOUT_MS);
 
@@ -265,6 +267,19 @@ describe('ParentGate', () => {
 
     expect(gate.failures).toBe(1);
     expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('submits with Enter while focus stays on a digit key after a mouse click', async () => {
+    const user = userEvent.setup();
+    const gate = new ParentGateState({ random: seq(0.4, 0.5) });
+    renderGate(gate);
+
+    await user.click(screen.getByTestId('parent-gate-key-2'));
+    await user.click(screen.getByTestId('parent-gate-key-7'));
+    await user.click(screen.getByTestId('parent-gate-key-6'));
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByText('content')).toBeInTheDocument();
   });
 
   it('switches strings between ru and en', async () => {

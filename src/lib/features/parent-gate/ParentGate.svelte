@@ -20,16 +20,40 @@
   /** Последний результат submit — для строки обратной связи. */
   let feedback = $state<SubmitResult | null>(null);
 
+  let heading = $state<HTMLElement>();
+
   function submit(): void {
     feedback = gate.submit();
   }
 
-  const keyClass = [
+  function press(digit: number): void {
+    feedback = null;
+    gate.press(digit);
+  }
+
+  // Начало паузы делает кнопки disabled, а смена панели на содержимое и обратно удаляет
+  // их — фокус уходит в body. Возвращаем его на заголовок панели, чтобы Tab не начинался
+  // с начала страницы. Чужой фокус (например, ссылку навигации) не трогаем.
+  $effect(() => {
+    // Чтение lockedOut — подписка: эффект повторяется при начале и конце паузы.
+    const _lockedOut = gate.lockedOut;
+    if (gate.unlocked) return;
+    const active = document.activeElement;
+    // Отключённая кнопка в фокусе: одни движки переводят фокус в body, другие (jsdom,
+    // старый WebKit) оставляют его на ней — оба случая считаем потерей фокуса.
+    const lost =
+      active === null ||
+      active === document.body ||
+      (active instanceof HTMLButtonElement && active.disabled);
+    if (lost) heading?.focus();
+  });
+
+  const keyClass = $derived([
     'flex min-h-16 min-w-16 items-center justify-center rounded-control border border-border',
     'bg-surface-raised font-reading text-title font-bold text-ink hover:bg-surface',
     'disabled:cursor-not-allowed disabled:opacity-60',
     !motion.reduced && 'transition-colors duration-150',
-  ];
+  ]);
 
   // Таймеры: пока шлюз разблокирован или заблокирован, раз в секунду перечитываем часы —
   // это обратный отсчёт паузы и обнаружение конца паузы/разблокировки (первый тик, где
@@ -51,12 +75,15 @@
     const onKeydown = (event: KeyboardEvent): void => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target : null;
-      // Ввод в чужие поля не перехватываем; Enter на сфокусированной кнопке уже вызывает
-      // её onclick — второй submit() стёр бы сообщение «Неверно».
+      // Ввод в чужие поля не перехватываем.
       if (target?.closest('input, textarea, select, [contenteditable]')) return;
-      if (event.key === 'Enter' && target?.closest('button')) return;
+      // Enter на сфокусированной OK уже вызывает её onclick (второй submit() стёр бы
+      // «Неверно»). На другой клавише (фокус остался после клика мышью) Enter — это
+      // «отправить», а не повторное нажатие цифры.
+      if (event.key === 'Enter' && target?.closest('[data-gate-ok]')) return;
+      if (event.key === 'Enter' && target?.closest('button')) event.preventDefault();
       if (/^[0-9]$/.test(event.key)) {
-        gate.press(Number(event.key));
+        press(Number(event.key));
       } else if (event.key === 'Backspace') {
         gate.backspace();
       } else if (event.key === 'Enter') {
@@ -77,7 +104,9 @@
     aria-labelledby={`${id}-title`}
     class="mx-auto flex max-w-sm flex-col items-center gap-4 rounded-card border border-border bg-surface-raised p-6 font-reading text-ink"
   >
-    <h2 id={`${id}-title`} class="text-title font-bold">{m.parent_gate_title()}</h2>
+    <h2 id={`${id}-title`} bind:this={heading} tabindex="-1" class="text-title font-bold">
+      {m.parent_gate_title()}
+    </h2>
     <p class="text-center text-body text-ink-muted">{m.parent_gate_hint()}</p>
     <p class="text-4xl font-bold">
       {m.parent_gate_question({ a: gate.challenge.a, b: gate.challenge.b })}
@@ -100,7 +129,7 @@
           disabled={gate.lockedOut}
           data-testid="parent-gate-key-{digit}"
           onclick={() => {
-            gate.press(digit);
+            press(digit);
           }}
         >
           {digit}
@@ -124,7 +153,7 @@
         disabled={gate.lockedOut}
         data-testid="parent-gate-key-0"
         onclick={() => {
-          gate.press(0);
+          press(0);
         }}
       >
         0
@@ -134,6 +163,7 @@
         class={keyClass}
         disabled={gate.lockedOut}
         data-testid="parent-gate-key-ok"
+        data-gate-ok
         onclick={() => {
           submit();
         }}
@@ -143,9 +173,11 @@
     </div>
 
     {#if gate.lockedOut}
-      <p role="alert" class="text-center text-body font-bold text-danger">
-        {m.parent_gate_locked({ seconds: gate.lockRemainingSec })}
-      </p>
+      <!-- Сообщение — в alert один раз; секунды меняются каждую секунду и диктору не нужны. -->
+      <div class="text-center text-body font-bold text-danger">
+        <p role="alert">{m.parent_gate_locked()}</p>
+        <p aria-hidden="true">{m.parent_gate_countdown({ seconds: gate.lockRemainingSec })}</p>
+      </div>
     {:else if feedback === 'wrong'}
       <p role="alert" class="text-center text-body text-danger">{m.parent_gate_wrong()}</p>
     {/if}
