@@ -393,25 +393,32 @@ jobs:
           mkdir -p "$root" dist
           lp_fetch() {
             local api=https://api.launchpad.net/1.0/ubuntu/+archive/primary self urls url file
-            self=$(curl -fsS --retry 3 -G "$api" --data-urlencode ws.op=getPublishedSources \
+            self=$(curl --proto '=https' --proto-redir '=https' -fsS --retry 3 -G "$api" --data-urlencode ws.op=getPublishedSources \
               --data-urlencode "source_name=$1" --data-urlencode "version=$2" \
               --data-urlencode exact_match=true | jq -r '.entries[0].self_link // empty') || return 1
             [ -n "$self" ] || return 1
-            urls=$(curl -fsS --retry 3 "$self?ws.op=sourceFileUrls" | jq -r '.[]') || return 1
+            urls=$(curl --proto '=https' --proto-redir '=https' -fsS --retry 3 "$self?ws.op=sourceFileUrls" | jq -r '.[]') || return 1
             [ -n "$urls" ] || return 1
             while IFS= read -r url; do
               file=${url##*/}
               file=$(printf '%b' "${file//%/\\x}")
-              curl -fsSL --retry 3 -o "$3/$file" "$url" || return 1
+              # Имя из ответа API — только файл в каталоге пакета.
+              case $file in
+                */* | .* | '') echo "::error::$1=$2: unsafe file name from Launchpad: $file"; return 1 ;;
+              esac
+              curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$3/$file" "$url" || return 1
             done <<< "$urls"
           }
-          # Все файлы из Checksums-Sha256 `.dsc` на месте и совпадают.
+          # Все файлы из Checksums-Sha256 `.dsc` на месте и совпадают; печатает их число.
           verify_dsc() (
             cd "$1" || exit 1
             dsc=(*.dsc)
             if [ "${#dsc[@]}" -ne 1 ] || [ ! -f "${dsc[0]}" ]; then exit 1; fi
-            awk '/^Checksums-Sha256:/ { f = 1; next } /^[^ ]/ { f = 0 } f && NF == 3 { print $1 "  " $3 }' \
-              "${dsc[0]}" | sha256sum --check --strict --quiet
+            sums=$(awk '/^Checksums-Sha256:/ { f = 1; next } /^[^ ]/ { f = 0 } f && NF == 3 { print $1 "  " $3 }' \
+              "${dsc[0]}")
+            if [ -z "$sums" ]; then exit 1; fi
+            sha256sum --check --strict --quiet <<< "$sums" || exit 1
+            wc -l <<< "$sums"
           )
           awk -F'\t' '{ print ($3 != "" ? $3 : $1) "\t" ($4 != "" ? $4 : $2) }' \
             "$RUNNER_TEMP/appimage/appimage-packages.tsv" | sort -u > "$RUNNER_TEMP/sources.tsv"
@@ -420,15 +427,21 @@ jobs:
             # Каталог без эпохи (`7:6.1.1-3` → `6.1.1-3`): двоеточие не распаковывается на Windows.
             dir="$root/${src}_${ver#*:}"
             mkdir -p "$dir"
+            fallback=false
             if (cd "$dir" && apt-get source --download-only -qq "$src=$ver" > /dev/null); then
               :
             elif rm -rf "${dir:?}"/* && lp_fetch "$src" "$ver" "$dir"; then
               echo "::notice::$src=$ver is no longer in the Ubuntu archive index, taken from Launchpad"
+              fallback=true
             else
               failed+=("$src=$ver")
               continue
             fi
-            verify_dsc "$dir" || failed+=("$src=$ver (checksum mismatch)")
+            if ! verified=$(verify_dsc "$dir"); then
+              failed+=("$src=$ver (checksum mismatch)")
+            elif [ "$fallback" = true ]; then
+              echo "$src $ver: $verified files verified (sha256)"
+            fi
           done < "$RUNNER_TEMP/sources.tsv"
           if [ "${#failed[@]}" -ne 0 ]; then
             echo "::error::cannot download exact sources: ${failed[*]}"
