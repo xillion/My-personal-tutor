@@ -105,12 +105,13 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `lib/features/spikes/` | есть | Стенд T-004: разделы аудио, джиттер, TTS, перо, KaTeX, CSP; отчёт JSON |
 | `lib/features/reader/katex-trust.ts` | есть | Безопасный рендер формул KaTeX: разрешён только `\htmlData`; постоянный код для T-302 |
 | `lib/features/reader/` (остальное) | план T-302…T-304 | LessonRenderer, Popover карточки, AudioPlayer и караоке |
-| `lib/features/{library,vocab,quiz,review,settings,parent-gate}/` | план T-005.4…T-406 | Фичи MVP |
+| `lib/features/{library,vocab,quiz,review,settings}/` | план T-201…T-406 | Фичи MVP |
+| `lib/features/parent-gate/` | есть (T-005.4) | Родительский шлюз: `ParentGate.svelte`, `gate-state.svelte.ts` — пример на умножение, клавиатура, разблокировка на 10 мин, пауза 30 с после 3 ошибок |
 | `lib/features/{canvas,games}/` | план T-501, T-702 | Планшет и песочница игр |
 | `routes/+layout.ts` | есть | `ssr = false` (SPA) |
 | `routes/+layout.svelte` | есть | Корневой layout: стили, локаль, заголовок окна; `AppShell` для всех маршрутов, кроме `/dev` и `/dev/*` |
 | `routes/+page.svelte` | есть | Стартовая страница (временная), внутри оболочки; ни один пункт навигации не активен |
-| `routes/{courses,vocab,review,settings}/` | есть (T-005.2) | Разделы-заглушки с EmptyState; наполнение — T-301, T-401, T-402…; `/settings` закроется ParentGate в T-005.4 |
+| `routes/{courses,vocab,review,settings}/` | есть (T-005.2) | Разделы-заглушки с EmptyState; наполнение — T-301, T-401, T-402…; `/settings` закрыт ParentGate (T-005.4) |
 | `routes/dev/` | есть, только DEV | Проверка IPC: `app_ping`, `app_info` |
 | `routes/dev/spikes/` | есть, DEV или сборка спайков | Стенд платформенных спайков |
 | `test/` | есть | Настройка Vitest и хелперы mockIPC |

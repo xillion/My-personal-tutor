@@ -10,10 +10,16 @@ describe('section routes', () => {
     ['/courses', Courses, 'Курсы', 'Курсов пока нет'],
     ['/vocab', Vocab, 'Мои слова', 'Твой словарик пока пуст'],
     ['/review', Review, 'Повторение', 'Сейчас нечего повторять'],
-    ['/settings', Settings, 'Настройки', 'Настройки скоро появятся'],
   ])('%s shows its heading and an empty state', (_path, Page, heading, empty) => {
     render(Page);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(empty);
+  });
+
+  it('/settings shows its heading and hides the empty state behind the parent gate', () => {
+    render(Settings);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Настройки');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Только для взрослых');
+    expect(screen.queryByText('Настройки скоро появятся')).not.toBeInTheDocument();
   });
 });
