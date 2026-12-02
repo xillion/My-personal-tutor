@@ -220,7 +220,6 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          # shellcheck disable=SC2016 # ${Package} и др. — формат dpkg-query, не переменные shell
           dpkg-deb --field dist/*.deb Depends
           dpkg-deb --field dist/*.deb Depends | grep -q gstreamer1.0-libav
           # В пакет — только бинарь приложения (gen_bindings за feature `gen-bindings`).
@@ -246,6 +245,7 @@ jobs:
             if [ -z "$owners" ]; then echo "not from a package: $lib"; else echo "$owners" >> pkgs.txt; fi
           done < libs.txt
           test -s pkgs.txt
+          # shellcheck disable=SC2016 # ${Package} и др. — формат dpkg-query, не переменные shell
           sort -u pkgs.txt | xargs dpkg-query -W \
             -f='${Package}\t${Version}\t${source:Package}\t${source:Version}\n' \
             > "$GITHUB_WORKSPACE/licenses-out/appimage-packages.tsv"
