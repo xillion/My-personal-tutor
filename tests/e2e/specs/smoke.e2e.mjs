@@ -24,7 +24,7 @@ after(async () => {
 async function ping(message) {
   const { browser } = app;
   // `await`: в `execute()` элемент передаётся только найденным, а не цепочкой-обещанием.
-  const input = await browser.$('main form input');
+  const input = await browser.$('[data-testid="ping-form"] input');
   const output = await browser.$('[data-testid="ping-output"]');
   const before = await output.getText();
   // Поле очищается и заполняется через DOM с событием `input`: Element Clear в WebDriver его
@@ -37,7 +37,7 @@ async function ping(message) {
     input,
     message,
   );
-  await browser.$('main form button[type="submit"]').click();
+  await browser.$('[data-testid="ping-form"] button[type="submit"]').click();
   await browser.waitUntil(async () => {
     const text = await output.getText();
     return text !== '' && text !== before;

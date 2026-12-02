@@ -25,7 +25,7 @@
 
     <section aria-labelledby="dev-ping-title" class="flex flex-col gap-3">
       <h2 id="dev-ping-title" class="text-2xl font-bold">{m.dev_ping_title()}</h2>
-      <form class="flex flex-wrap items-end gap-3" {onsubmit}>
+      <form class="flex flex-wrap items-end gap-3" data-testid="ping-form" {onsubmit}>
         <label class="flex flex-col gap-1">
           {m.dev_ping_label()}
           <input

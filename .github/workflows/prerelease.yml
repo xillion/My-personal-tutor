@@ -185,6 +185,8 @@ jobs:
           mkdir -p dist
           # Ровно один файл по шаблону; в имени Tauri — версия из Cargo.toml (сверка с тегом).
           take() {
+            # $1 — шаблон имени: разбиение и glob здесь намеренные.
+            # shellcheck disable=SC2206
             local files=($1)
             if [ "${#files[@]}" -ne 1 ]; then
               echo "::error::expected one file for $1, found ${#files[@]}"
@@ -218,6 +220,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
+          # shellcheck disable=SC2016 # ${Package} и др. — формат dpkg-query, не переменные shell
           dpkg-deb --field dist/*.deb Depends
           dpkg-deb --field dist/*.deb Depends | grep -q gstreamer1.0-libav
           # В пакет — только бинарь приложения (gen_bindings за feature `gen-bindings`).
@@ -227,7 +230,8 @@ jobs:
             exit 1
           fi
           cd "$RUNNER_TEMP"
-          "$GITHUB_WORKSPACE"/dist/*.AppImage --appimage-extract > /dev/null
+          appimage=("$GITHUB_WORKSPACE"/dist/*.AppImage)
+          "${appimage[0]}" --appimage-extract > /dev/null
           for plugin in libgstlibav.so libgstisomp4.so libgstopus.so; do
             found=$(find squashfs-root -name "$plugin" | head -n 1)
             if [ -z "$found" ]; then echo "::error::$plugin is missing in the AppImage"; exit 1; fi
