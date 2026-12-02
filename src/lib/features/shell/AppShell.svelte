@@ -11,7 +11,14 @@
     pathname,
     children,
     layoutState = new LayoutState(),
-  }: { pathname: string; children: Snippet; layoutState?: LayoutState } = $props();
+    account,
+  }: {
+    pathname: string;
+    children: Snippet;
+    layoutState?: LayoutState;
+    /** Блок активного профиля в навигации (T-005.3); без него навигация только из пунктов. */
+    account?: Snippet;
+  } = $props();
 
   // Экземпляр раскладки задаётся один раз при создании оболочки (в тестах — с мок-matchMedia).
   // svelte-ignore state_referenced_locally
@@ -25,12 +32,12 @@
   data-testid="app-shell"
 >
   {#if layout.layout === 'side'}
-    <AppNav {pathname} layout="side" />
+    <AppNav {pathname} layout="side" {account} />
   {/if}
   <main class={['min-w-0 flex-1 p-6', layout.layout === 'bottom' && 'pb-28']}>
     {@render children()}
   </main>
   {#if layout.layout === 'bottom'}
-    <AppNav {pathname} layout="bottom" />
+    <AppNav {pathname} layout="bottom" {account} />
   {/if}
 </div>

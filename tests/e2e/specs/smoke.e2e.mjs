@@ -55,6 +55,26 @@ describe('app smoke', () => {
     assert.notEqual((await heading.getText()).trim(), '');
   });
 
+  it('enters the shell after creating or choosing a profile (T-005.3)', async () => {
+    const { browser } = app;
+    // Без выбранного профиля стартовая страница закрыта экраном выбора. В свежей песочнице
+    // профилей нет и сразу открыта форма; на Windows каталог данных общий (KI-024), и профиль
+    // может остаться от прошлого запуска — тогда выбираем его.
+    const form = browser.$('[data-testid="profile-create-form"]');
+    const option = browser.$('[data-testid="profile-option"]');
+    await browser.waitUntil(async () => (await form.isExisting()) || (await option.isExisting()), {
+      timeout: TIMEOUT_MS,
+      timeoutMsg: 'экран выбора профиля не появился',
+    });
+    if (await form.isExisting()) {
+      await form.$('input[name="displayName"]').setValue('E2E');
+      await form.$('button[type="submit"]').click();
+    } else {
+      await option.click();
+    }
+    await browser.$('[data-testid="app-shell"]').waitForExist({ timeout: TIMEOUT_MS });
+  });
+
   it('navigates to /dev from the start page link', async () => {
     const { browser } = app;
     const link = browser.$('a[href="/dev"]');

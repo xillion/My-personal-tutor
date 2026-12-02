@@ -2,7 +2,8 @@
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
   import '../app.css';
-  import AppShell from '#lib/features/shell/AppShell.svelte';
+  import SessionGate from '#lib/features/profile/SessionGate.svelte';
+  import { SessionState, setSessionContext } from '#lib/features/profile/session.svelte.js';
   import { isShellless } from '#lib/features/shell/nav.js';
   import { syncDocumentLocale } from '#lib/i18n/locale.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -11,6 +12,9 @@
 
   // SPA (ssr = false): код выполняется только в WebView, <html> уже существует.
   syncDocumentLocale();
+
+  // Сессия (T-005.3) общая для всех маршрутов; страницы получают её через `getSessionContext`.
+  const session = setSessionContext(new SessionState());
 </script>
 
 <svelte:head>
@@ -18,10 +22,10 @@
 </svelte:head>
 
 {#if isShellless(page.url.pathname)}
-  <!-- /dev, /dev/*: служебные страницы со своей вёрсткой, без навигации (T-005.2). -->
+  <!-- /dev, /dev/*: служебные страницы со своей вёрсткой, без навигации и гейта профиля. -->
   {@render children()}
 {:else}
-  <AppShell pathname={page.url.pathname}>
+  <SessionGate {session} pathname={page.url.pathname}>
     {@render children()}
-  </AppShell>
+  </SessionGate>
 {/if}

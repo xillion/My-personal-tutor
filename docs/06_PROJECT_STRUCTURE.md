@@ -99,12 +99,13 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `lib/ui/*` компоненты | есть (T-005.1) | Button, IconButton, Card, ProgressBar, EmptyState, Toast, Dialog, Sheet, Popover; `motion.svelte.ts`; `index.ts` |
 | `lib/i18n/locale.ts` | есть | Локаль ru/en: синхронизация `lang`/`dir` на `<html>`, смена языка |
 | `lib/paraglide/` | генерируется, не в git | Скомпилированные сообщения Paraglide |
-| `lib/features/shell/` | есть (T-005.2) | Оболочка: `AppShell` (nav + `<main>`), `AppNav` (ссылки с `aria-current`), `LayoutState` в `layout.svelte.ts` (`matchMedia` ≥ 900 px → боковая панель, иначе нижняя; context), `nav.ts` (пункты, активность), `NavIcon` (свои SVG) |
+| `lib/features/shell/` | есть (T-005.2) | Оболочка: `AppShell` (nav + `<main>`), `AppNav` (ссылки с `aria-current`), `LayoutState` в `layout.svelte.ts` (`matchMedia` ≥ 900 px → боковая панель, иначе нижняя; context), `nav.ts` (пункты, активность), `NavIcon` (свои SVG); необязательный сниппет `account` (блок профиля в навигации) |
+| `lib/features/profile/` | есть (T-005.3) | `SessionState` в `session.svelte.ts` (активный профиль, `uiLevel`, `data-ui-level` на `<html>`, `global`/`session.last_profile_id`; context), `ProfilePickerState` (список, предвыбор, создание, тексты ошибок `profile.invalid_name` по `details.reason`), `SessionGate` (выбор профиля до оболочки), `ProfilePicker`, `ProfileCreateForm`, `ProfileSwitch` (в навигации, читает `getLayoutState`), `Avatar` + `avatars.ts` (свои SVG, id = `profiles.avatar`, первый `fox`) |
 | `lib/features/dev/` | есть | Состояние страницы `/dev`; gate dev-маршрутов (`DEV` или `VITE_MPT_SPIKES`) |
 | `lib/features/spikes/` | есть | Стенд T-004: разделы аудио, джиттер, TTS, перо, KaTeX, CSP; отчёт JSON |
 | `lib/features/reader/katex-trust.ts` | есть | Безопасный рендер формул KaTeX: разрешён только `\htmlData`; постоянный код для T-302 |
 | `lib/features/reader/` (остальное) | план T-302…T-304 | LessonRenderer, Popover карточки, AudioPlayer и караоке |
-| `lib/features/{library,vocab,quiz,review,profile,settings,parent-gate}/` | план T-005.3…T-406 | Фичи MVP |
+| `lib/features/{library,vocab,quiz,review,settings,parent-gate}/` | план T-005.4…T-406 | Фичи MVP |
 | `lib/features/{canvas,games}/` | план T-501, T-702 | Планшет и песочница игр |
 | `routes/+layout.ts` | есть | `ssr = false` (SPA) |
 | `routes/+layout.svelte` | есть | Корневой layout: стили, локаль, заголовок окна; `AppShell` для всех маршрутов, кроме `/dev` и `/dev/*` |

@@ -288,6 +288,12 @@ impl AppState {
 - Svelte 5 runes. Состояние фичи — класс в `*.svelte.ts` (`class ReaderState { lesson = $state(...) }`),
   инстанс создаётся в компоненте-странице и передаётся через context.
 - Глобальное: `session` (активный профиль, уровень UI, parentUnlocked с таймаутом), `settings`.
+  `SessionState` (`lib/features/profile/session.svelte.ts`, T-005.3) создаёт корневой
+  `+layout.svelte` и кладёт в context (`getSessionContext`). Пока профиль не выбран, маршруты с
+  оболочкой показывают экран выбора (`SessionGate`); `/dev*` гейт не проходят. Последний
+  профиль — настройка `global` / `session.last_profile_id` (строка-id): при запуске он
+  предвыбран, но вход только явным выбором; архивный или удалённый id игнорируется. Уровень UI
+  активного профиля — атрибут `data-ui-level` на `<html>`.
 - Сетевых и файловых вызовов в компонентах нет — только методы state-классов, которые вызывают `lib/ipc`.
 
 ## 6. Дизайн-система для детей
