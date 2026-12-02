@@ -151,7 +151,8 @@ Workflow `.github/workflows/prerelease.yml` собирает установщи�
 | macOS (`macos-latest`) | `…-macos-universal.dmg` (ad-hoc подпись, без нотаризации; экспериментально) |
 
 Сборка на теге создаёт **черновик** GitHub Release с пометкой pre-release, установщиками,
-`SHA256SUMS.txt` и описанием из `.github/prerelease-notes.md`. Пока черновик не опубликован,
+`SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.txt` (лицензии сторонних компонентов, ADR-26) и описанием
+из `.github/prerelease-notes.md`. Версия `.deb` — `X.Y.Z~alpha.N` (порядок версий Debian). Пока черновик не опубликован,
 его видят только участники репозитория.
 
 ### Как выпустить предварительную версию (владелец)
@@ -159,7 +160,9 @@ Workflow `.github/workflows/prerelease.yml` собирает установщи�
 1. Поднять версию в двух местах одним коммитом в `main`: `[workspace.package] version` в
    `Cargo.toml` и `version` в `package.json` (например, `0.1.0-alpha.2`), затем
    `cargo update --workspace` (обновит `Cargo.lock`) и `just check`.
-2. Поставить тег на этот коммит и отправить его:
+   По желанию — пробный прогон из `main` (заодно прогревает кэш cargo для сборки тега):
+   `gh workflow run prerelease.yml --ref main -f channel=alpha`.
+2. Поставить тег на этот коммит `main` (тег вне `main` workflow отвергнет) и отправить его:
    ```bash
    git switch main && git pull --ff-only
    git tag -a v0.1.0-alpha.1 -m "My Personal Tutor 0.1.0-alpha.1"

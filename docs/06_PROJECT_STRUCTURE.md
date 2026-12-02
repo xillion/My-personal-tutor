@@ -134,6 +134,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `scripts/check-messages.mjs` | Полнота переводов во всех локалях |
 | `scripts/check-no-external-urls.mjs` | Офлайн-сборка: в `build/` нет внешних URL (ADR-21) |
 | `scripts/check-release-bundle.mjs` | Релизная сборка: в `build/` нет стенда спайков (страховка Vite-плагина `stubSpikesStandInRelease`) и разметки `/dev` (открыта только в `just build-e2e`); `--allow-spikes` (`pnpm check:alpha-bundle`) — стенд обязателен, `/dev` запрещён |
+| `scripts/third-party-notices.mjs` | `THIRD_PARTY_NOTICES.txt` предварительного релиза: пакеты Ubuntu в AppImage, Rust (`cargo-about`), npm, шрифты (ADR-26) |
+| `licenses/about.toml`, `licenses/rust.hbs` | Конфигурация и текстовый шаблон `cargo-about` для нотисов Rust-крейтов |
 | `scripts/release-meta.mjs` | Предварительные сборки (ADR-26): сверка тега с версией `Cargo.toml`/`package.json`, канал alpha/beta, описание релиза из `.github/prerelease-notes.md` |
 | `scripts/check-npm-licenses.mjs` | Лицензии prod-зависимостей npm по allowlist ADR-24 |
 | `scripts/prepare.mjs` | `pnpm install`: `svelte-kit sync` и компиляция Paraglide |

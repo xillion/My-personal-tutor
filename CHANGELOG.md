@@ -73,7 +73,10 @@
   (Ubuntu 24.04), universal `.dmg` (macOS, ad-hoc подпись) и создаёт черновик pre-release с
   `SHA256SUMS.txt` и инструкцией для тестировщиков; пробный прогон — `workflow_dispatch`.
   `scripts/release-meta.mjs` (тег = версия), `pnpm check:alpha-bundle`, оверлеи
-  `src-tauri/tauri.{dist,alpha}.conf.json`. Версия — `0.1.0-alpha.1`.
+  `src-tauri/tauri.{dist,alpha}.conf.json`. Версия — `0.1.0-alpha.1`. К релизу прикладывается
+  `THIRD_PARTY_NOTICES.txt` (пакеты Ubuntu в AppImage с версиями и ссылками на исходники,
+  Rust через `cargo-about`, npm, шрифты); `.deb` получает версию `X.Y.Z~alpha.N`; тег вне `main`
+  отвергается.
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения

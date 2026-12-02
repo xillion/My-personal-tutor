@@ -523,7 +523,9 @@ YAML/JSON-примеры.
      для стабильных версий, если понадобится.
    - Linux (`ubuntu-24.04`) — **AppImage** с `bundleMediaFramework` (плагины GStreamer раннера,
      включая `gstreamer1.0-libav` → `avdec_aac`, ADR-24) и **`.deb`** с зависимостями на
-     `gstreamer1.0-plugins-good`, `gstreamer1.0-libav` (+ `libspeechd2` в alpha). `ubuntu-22.04`
+     `gstreamer1.0-plugins-good`, `gstreamer1.0-libav` (+ `libspeechd2` в alpha). Версия `.deb` —
+     `X.Y.Z~alpha.N`: Debian считает `-alpha.1` ревизией (выше `X.Y.Z`), а Tauri версию пакета
+     отдельно не задаёт, поэтому workflow пересобирает `.deb` с исправленным полем `Version`. `ubuntu-22.04`
      отклонён: образ снимается с поддержки GitHub (brownout с 2026-09, удаление 2027-04). Цена —
      AppImage требует glibc 2.39+ (Ubuntu 24.04, Fedora 40, Debian 13 и новее); сборку в
      контейнере со старой glibc рассматривает T-408. `.rpm` не публикуется: собранный на Ubuntu,
@@ -540,7 +542,8 @@ YAML/JSON-примеры.
 3. **Версия — единый источник `[workspace.package] version` в `Cargo.toml`** (Tauri берёт её
    из `src-tauri/Cargo.toml`, в `tauri.conf.json` поля `version` нет). `package.json` дублирует
    её для npm. Job `meta` (`scripts/release-meta.mjs check`) до сборок проверяет: версии
-   совпадают, тег равен `v<версия>`, версия вида `X.Y.Z-(alpha|beta).N`. Имена установщиков из
+   совпадают, тег равен `v<версия>`, версия вида `X.Y.Z-(alpha|beta).N`, коммит тега входит в
+   `main`. Имена установщиков из
    bundle, содержащие версию, — вторая сверка. Версия ветки поднята до `0.1.0-alpha.1`.
 4. **Публикация — черновик GitHub Release с `prerelease: true`**: job `publish` создаёт его
    командой `gh release create --draft --prerelease --verify-tag` с установщиками и
@@ -548,11 +551,20 @@ YAML/JSON-примеры.
    `.github/prerelease-notes.md` (установка неподписанной сборки, стенд спайков, приватность,
    каталог данных), без личных данных. Имена файлов —
    `MyPersonalTutor-<версия>-<ОС>-<архитектура>.<ext>`.
+   **Лицензии (GPL-3.0 §4–6).** К релизу прикладывается `THIRD_PARTY_NOTICES.txt` (job
+   `notices`, `scripts/third-party-notices.mjs`): ссылка на исходники тега; пакеты Ubuntu,
+   давшие библиотеки AppImage (`dpkg -S` по каждой `.so`), с точными версиями, файлами
+   `copyright` и ссылками на исходник версии на Launchpad; Rust-крейты — `cargo-about` 0.9.3
+   (MIT/Apache-2.0, готовый бинарь с SHA-256; список лицензий — как `deny.toml`); npm
+   prod-пакеты — тексты лицензий из `node_modules`; шрифты (OFL). Описание релиза — раздел
+   «Лицензии и исходные тексты» с предложением предоставить исходники компонентов Ubuntu.
 5. **Свои шаги вместо `tauri-apps/tauri-action`.** Сборка — `pnpm tauri build` (как в `justfile`),
    релиз — `gh` из образа раннера. Так право записи (`contents: write`) есть только у job
    `publish`, и токен не передаётся стороннему action; остальные jobs — `contents: read`.
-   Секретов, кроме `GITHUB_TOKEN`, нет. Кэш cargo — отдельный ключ `prerelease-<канал>`,
-   сохраняется только из `main`; кэш pnpm — `setup-node`.
+   Публикация — только от push тега (`github.event_name`/`ref_type` и вывод `meta`).
+   Секретов, кроме `GITHUB_TOKEN`, нет. Кэш cargo — отдельный ключ `prerelease-<канал>`;
+   сохраняет его только ручной запуск из `main` (`gh workflow run prerelease.yml --ref main`),
+   сборка тега читает кэш default branch; кэш pnpm — `setup-node`.
 6. **Пробный прогон без публикации.** `workflow_dispatch` (вход `channel`: `auto`/`alpha`/`beta`)
    и push в `task/**`, меняющий файлы конвейера, выполняют те же сборки и проверки, установщики —
    артефакты запуска (14 дней); job `publish` выполняется только для тега.

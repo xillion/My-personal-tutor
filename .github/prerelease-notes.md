@@ -25,7 +25,9 @@ Beta-сборка — обычное приложение без отладоч�
 | Ubuntu 24.04+ / Debian 13+ | `MyPersonalTutor-{{version}}-linux-amd64.deb` |
 | macOS 11+ (Intel и Apple Silicon), **экспериментально** | `MyPersonalTutor-{{version}}-macos-universal.dmg` |
 
-Контрольные суммы — в `SHA256SUMS.txt` (`sha256sum -c SHA256SUMS.txt --ignore-missing`).
+Контрольные суммы — в `SHA256SUMS.txt`. Проверка: Linux —
+`sha256sum -c SHA256SUMS.txt --ignore-missing`; macOS — `shasum -a 256 <файл>`; Windows —
+`certutil -hashfile <файл> SHA256`; результат должен совпасть со строкой файла в `SHA256SUMS.txt`.
 
 Сборки **не подписаны** сертификатом разработчика, поэтому система предупредит о неизвестном
 издателе. Это ожидаемо для тестовой версии.
@@ -77,16 +79,28 @@ JSON содержит только технические результаты �
 Приложение работает без интернета и **ничего не отправляет**: нет телеметрии, аналитики, учётных
 записей и рекламы. Все данные хранятся только на этом компьютере:
 
-- Windows: `%APPDATA%\dev.rnd-center.mpt\`
-- Linux: `~/.local/share/dev.rnd-center.mpt/`
-- macOS: `~/Library/Application Support/dev.rnd-center.mpt/`
+- Windows: `%APPDATA%\dev.rnd-center.mpt\` и кэш WebView `%LOCALAPPDATA%\dev.rnd-center.mpt\`
+- Linux: `~/.local/share/dev.rnd-center.mpt/` и кэш `~/.cache/dev.rnd-center.mpt/`
+- macOS: `~/Library/Application Support/dev.rnd-center.mpt/` и кэши `~/Library/Caches/dev.rnd-center.mpt/`,
+  `~/Library/WebKit/dev.rnd-center.mpt/`
 
 Чтобы начать с чистого листа или если новая предварительная версия не запускается после старой,
-закройте приложение и удалите этот каталог.
+закройте приложение и удалите оба каталога своей системы.
 
 ## Сообщить о проблеме
 
 Создайте issue в этом репозитории: система и устройство, версия `{{version}}`, что делали, что
 ожидали и что произошло; скриншот, если есть. Не прикладывайте личные данные детей.
 
-Исходный код — GPL-3.0-or-later.
+## Лицензии и исходные тексты
+
+My Personal Tutor — свободная программа под GNU GPL версии 3 или более поздней
+(GPL-3.0-or-later). Исходный код именно этой версии — тег `v{{version}}` этого репозитория
+(архив «Source code» ниже в списке файлов).
+
+Установщики содержат сторонние компоненты со своими лицензиями (MIT, Apache-2.0, BSD, MPL-2.0,
+LGPL, GPL и др.): список, тексты лицензий и ссылки на исходники — в `THIRD_PARTY_NOTICES.txt`.
+AppImage дополнительно включает библиотеки Ubuntu 24.04 (WebKitGTK, GTK, GStreamer, gst-libav и
+FFmpeg); для каждого пакета там указана точная версия и ссылка на её исходный код в архиве Ubuntu
+(Launchpad). Если ссылка перестала работать, создайте issue — мы предоставим исходный код этих
+компонентов не менее трёх лет с даты выпуска этой сборки.
