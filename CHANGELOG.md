@@ -77,6 +77,12 @@
   `THIRD_PARTY_NOTICES.txt` (пакеты Ubuntu в AppImage с версиями и ссылками на исходники,
   Rust через `cargo-about`, npm, шрифты); `.deb` получает версию `X.Y.Z~alpha.N`; тег вне `main`
   отвергается.
+- Исходники пакетов Ubuntu из AppImage в каждом pre-release (T-409.1, ADR-26, KI-028): job
+  `sources` скачивает точные версии (`apt-get source`, запасной путь — Launchpad со сверкой
+  SHA-256 по `.dsc`) в `MyPersonalTutor-<версия>-linux-appimage-sources.tar` с `README.txt`;
+  архив — ассет черновика и строка `SHA256SUMS.txt`. Атрибуция библиотек — только по путям
+  `/usr/lib`, `/lib*` (раньше в список попадали `google-chrome-stable`/`microsoft-edge-stable`
+  раннера), страховочная проверка на пакеты браузеров.
 
 ### Fixed
 - Windows: тестовые бинари `mpt-app` падали с STATUS_ENTRYPOINT_NOT_FOUND — манифест приложения

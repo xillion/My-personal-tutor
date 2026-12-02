@@ -526,6 +526,19 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 Проверено: пробные прогоны alpha (run 46356769019) и beta (run 46356780116) зелёные на трёх ОС,
 артефакты скачаны. Job `publish` впервые выполнится на теге `v0.1.0-alpha.1`.
 
+### [x] T-409.1 Исходники GPL/LGPL-пакетов AppImage в pre-release — `architect` · S
+Зависит от: T-409
+Решение владельца 2026-12-02 (ADR-26, KI-028): к каждому pre-release — архив исходников пакетов
+Ubuntu, чьи библиотеки вшиты в AppImage; предложения «по запросу в течение трёх лет» нет.
+- Атрибуция `.so` → пакет только по путям `/usr/lib`, `/lib*`; пакеты `google-chrome*`/
+  `microsoft-edge*` в `appimage-packages.tsv` роняют сборку.
+- Job `sources`: deb-src, `apt-get source --download-only <src>=<ver>` (запасной путь — Launchpad),
+  несжатый `MyPersonalTutor-<версия>-linux-appimage-sources.tar` с `README.txt`; недоступная
+  версия или архив > 2 ГиБ роняют job. Ассет черновика + `SHA256SUMS.txt`, строка в описании релиза.
+
+Приёмка: actionlint и `pnpm test` зелёные; пробный прогон Prerelease на ветке зелёный, в TSV нет
+пакетов браузеров, артефакт `prerelease-<канал>-sources` скачивается, размер в логе job.
+
 ### [ ] T-408 Релизная сборка 0.1 — `architect` · S
 Зависит от: T-407, T-409
 - Подписанные сборки (по возможности), `tauri-plugin-updater` (выключен по умолчанию);

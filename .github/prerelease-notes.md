@@ -101,5 +101,7 @@ My Personal Tutor — свободная программа под GNU GPL ве�
 Установщики содержат сторонние компоненты со своими лицензиями (MIT, Apache-2.0, BSD, MPL-2.0,
 LGPL, GPL и др.): список, тексты лицензий и ссылки на исходники — в `THIRD_PARTY_NOTICES.txt`.
 AppImage дополнительно включает библиотеки Ubuntu 24.04 (WebKitGTK, GTK, GStreamer, gst-libav и
-FFmpeg); для каждого пакета там указана точная версия и ссылка на её исходный код в архиве Ubuntu
-(Launchpad).
+FFmpeg) под GPL, LGPL и другими лицензиями. Исходный код точных версий этих пакетов лежит рядом в
+файлах релиза: `MyPersonalTutor-{{version}}-linux-appimage-sources.tar` (внутри — `README.txt` со
+списком пакетов). Кроме того, для каждого пакета в `THIRD_PARTY_NOTICES.txt` указана ссылка на
+исходный код той же версии в архиве Ubuntu (Launchpad).

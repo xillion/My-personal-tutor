@@ -38,15 +38,23 @@ export function launchpadUrl(source, version) {
   return `https://launchpad.net/ubuntu/+source/${source}/${version}`;
 }
 
+/** Имя архива исходников пакетов Ubuntu из AppImage (ассет релиза, job `sources`). */
+export function sourcesArchiveName(version) {
+  return `MyPersonalTutor-${version}-linux-appimage-sources.tar`;
+}
+
 /**
  * @param {{ name: string, version: string, source: string, sourceVersion: string }[]} packages
+ * @param {string} appVersion версия приложения (имя архива исходников)
  * @returns {string}
  */
-export function packagesSection(packages) {
+export function packagesSection(packages, appVersion) {
   const lines = [
     'Пакеты Ubuntu 24.04 внутри AppImage (библиотеки WebKitGTK, GTK, GStreamer и плагины,',
     'включая gst-libav/FFmpeg). Лицензии — в /usr/share/doc/<пакет>/copyright каждого пакета',
-    'и на странице исходника; исходный код точной версии — по ссылке:',
+    'и на странице исходника. Исходный код точных версий всех этих пакетов лежит рядом с',
+    `установщиками в архиве ${sourcesArchiveName(appVersion)};`,
+    'он же доступен в архиве Ubuntu по ссылке:',
     '',
   ];
   for (const p of packages) {
@@ -105,7 +113,7 @@ function main() {
     RULE,
     'ЧАСТЬ 1. Системные библиотеки в AppImage (Linux)',
     RULE,
-    packagesSection(parsePackages(readFileSync(packages, 'utf8'))),
+    packagesSection(parsePackages(readFileSync(packages, 'utf8')), tag.replace(/^v/, '')),
     '',
     // Файлы /usr/share/doc/<пакет>/copyright этих пакетов с раннера сборки (необязательно).
     ...(flags['copyrights'] ? [readFileSync(flags['copyrights'], 'utf8').trim(), ''] : []),
