@@ -1,7 +1,8 @@
 <script lang="ts">
   import { m } from '#lib/paraglide/messages.js';
   import DevError from './DevError.svelte';
-  import { ProfilesState, UI_LEVELS } from './profiles-state.svelte.js';
+  import { UI_LEVELS } from '../profile/profile-picker-state.svelte.js';
+  import { ProfilesState } from './profiles-state.svelte.js';
   import { buttonClass, inputClass } from './styles.js';
   import type { UiLevelDto } from '#lib/ipc/client.js';
 

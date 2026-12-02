@@ -17,10 +17,10 @@
   const picker = new ProfilePickerState(session);
   void picker.load();
 
-  const card = [
+  const card = $derived([
     'flex min-h-touch w-full flex-col items-center gap-2 rounded-card border-4 bg-surface-raised p-4 text-body-lg font-bold text-ink hover:bg-surface',
     !motion.reduced && 'transition-colors duration-150',
-  ];
+  ]);
 
   function focusOnMount(node: HTMLElement): void {
     node.focus();
@@ -45,11 +45,12 @@
         aria-label={m.profile_picker_list()}
         class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4"
       >
-        {#each picker.profiles as profile (profile.id)}
+        {#each picker.profiles as profile, index (profile.id)}
           {@const preselected = profile.id === picker.preselectedId}
+          {@const focused = picker.preselectedId === null ? index === 0 : preselected}
           <li>
             <button
-              {@attach preselected ? focusOnMount : undefined}
+              {@attach focused ? focusOnMount : undefined}
               type="button"
               data-testid="profile-option"
               data-preselected={preselected ? 'true' : undefined}

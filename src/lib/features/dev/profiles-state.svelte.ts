@@ -8,8 +8,6 @@ import {
   type UiLevelDto,
 } from '#lib/ipc/client.js';
 
-export const UI_LEVELS: readonly UiLevelDto[] = ['junior', 'middle', 'senior'];
-
 /** Список активных профилей, создание, переименование и архивация. */
 export class ProfilesState {
   profiles = $state<ProfileDto[]>([]);

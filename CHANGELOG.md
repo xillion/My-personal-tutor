@@ -59,6 +59,11 @@
 - Оболочка и навигация (T-005.2): маршруты `/courses`, `/vocab`, `/review`, `/settings` с EmptyState;
   боковая панель при ширине ≥ 900 px, нижняя — уже (`matchMedia`, `LayoutState`); активный пункт —
   `aria-current="page"`; свои SVG-иконки с подписями; `/dev` и `/dev/*` остаются без оболочки. (T-005.2)
+- Профили и сессия (T-005.3): `SessionState` в context (активный профиль, уровень UI,
+  `data-ui-level` на `<html>`); маршруты с оболочкой закрыты экраном выбора профиля, последний
+  профиль (`global`/`session.last_profile_id`) предвыбран; форма создания (имя, аватар, возраст)
+  с дружелюбными ошибками `profile.invalid_name`; свой набор из 10 SVG-аватаров (`fox` по
+  умолчанию); переключатель профиля в навигации. Смоук E2E создаёт профиль перед `/dev`. (T-005.3)
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

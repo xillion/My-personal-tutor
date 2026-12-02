@@ -2,6 +2,7 @@ import { clearMocks } from '@tauri-apps/api/mocks';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { motion } from '#lib/ui/index.js';
 import { mockProfileBackend, profile } from '../../../test/profile-backend.js';
 import { AVATARS, DEFAULT_AVATAR_ID, avatarById } from './avatars.js';
 import ProfilePicker from './ProfilePicker.svelte';
@@ -15,7 +16,10 @@ function renderPicker() {
   return session;
 }
 
+const ANIMATION = /\b(transition|animate|duration)/;
+
 afterEach(() => {
+  motion.set('system');
   clearMocks();
   document.documentElement.removeAttribute('data-ui-level');
 });
@@ -47,6 +51,36 @@ describe('ProfilePicker start', () => {
     const [only] = await screen.findAllByTestId('profile-option');
     expect(only).not.toHaveAttribute('data-preselected');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('focuses the first profile when nothing is preselected', async () => {
+    mockProfileBackend({ profiles: [profile('a', 'Аня'), profile('b', 'Боря')] });
+    renderPicker();
+
+    const [first] = await screen.findAllByTestId('profile-option');
+    expect(first).toHaveFocus();
+  });
+
+  it('drops transition classes when animations are turned off on an open screen', async () => {
+    mockProfileBackend({ profiles: [profile('a', 'Аня')] });
+    const user = userEvent.setup();
+    renderPicker();
+
+    const [card] = await screen.findAllByTestId('profile-option');
+    expect(card?.className).toMatch(ANIMATION);
+    motion.set('reduced');
+    await waitFor(() => {
+      expect(card?.className).not.toMatch(ANIMATION);
+    });
+
+    motion.set('system');
+    await user.click(screen.getByTestId('profile-add'));
+    const [option] = screen.getAllByTestId('avatar-option');
+    expect(option?.className).toMatch(ANIMATION);
+    motion.set('reduced');
+    await waitFor(() => {
+      expect(option?.className).not.toMatch(ANIMATION);
+    });
   });
 
   it('opens the create form right away when there are no profiles', async () => {

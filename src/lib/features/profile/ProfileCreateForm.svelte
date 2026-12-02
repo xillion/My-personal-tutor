@@ -24,11 +24,11 @@
   const errorText = $derived(picker.createError ? profileErrorText(picker.createError) : '');
 
   /** Карточка-вариант радиогруппы: рамка у выбранного, кольцо фокуса у сфокусированного. */
-  const option = [
+  const option = $derived([
     'flex min-h-touch min-w-touch cursor-pointer items-center justify-center rounded-card border-4 border-transparent bg-surface-raised',
     'has-checked:border-accent has-focus-visible:outline-solid has-focus-visible:outline-[length:var(--focus-width)] has-focus-visible:outline-focus has-focus-visible:outline-offset-2',
     !motion.reduced && 'transition-colors duration-150',
-  ];
+  ]);
 
   function onsubmit(event: SubmitEvent): void {
     event.preventDefault();
@@ -45,6 +45,8 @@
 
   <div class="flex flex-col gap-2">
     <label for={`${id}-name`} class="text-body-lg font-bold">{m.profile_create_name()}</label>
+    <!-- `maxlength` считает единицы UTF-16, а Rust — символы (`char`): имя из эмодзи
+         обрезается раньше 40 символов. Точную проверку делает Rust (KI-029). -->
     <input
       {@attach focusOnMount}
       id={`${id}-name`}
