@@ -431,10 +431,6 @@ mod tests {
     use super::*;
     use crate::model::LessonFrontmatter;
 
-    fn p(line: u32, col: u32) -> Pos {
-        Pos { line, col }
-    }
-
     /// Сканирует `source` целиком как тело (без frontmatter).
     fn scan(source: &str) -> (Vec<Section>, Vec<Diagnostic>) {
         let idx = LineIndex::new(source);
