@@ -106,6 +106,9 @@ fn course_yaml_example_roundtrips() {
     assert_eq!(course.version, "1.0.0");
     assert_eq!(course.age, [8, 11]);
     assert_eq!(course.lessons.len(), 2);
+    let tts = course.tts.expect("example has tts");
+    assert_eq!(tts.voices["en"], "en_GB-alba-medium");
+    assert_eq!(tts.rate_percent, Some(90));
 }
 
 #[test]
@@ -238,6 +241,7 @@ fn manifest_json_example_is_canonical() {
     assert_eq!(m.lessons[0].file, "lessons/knight.json");
     assert_eq!(m.exams[0].kind, ExamKind::Minor);
     assert_eq!(m.signature, None);
+    assert_eq!(m.tts_voices[0].license, "CC-BY-4.0");
 }
 
 #[test]

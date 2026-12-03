@@ -66,6 +66,17 @@
         "type": "string"
       }
     },
+    "tts": {
+      "description": "Синтез речи при сборке (ADR-29); нет поля — компилятор ничего не озвучивает.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TtsConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "ui_lang": {
       "description": "Язык пояснений, BCP-47.",
       "type": "string"
@@ -87,5 +98,34 @@
     "age",
     "license",
     "lessons"
-  ]
+  ],
+  "$defs": {
+    "TtsConfig": {
+      "description": "`tts` в `course.yaml`: какими голосами компилятор озвучивает `reading` без `audio` и слова\nи фразы словаря без `audio`.",
+      "type": "object",
+      "properties": {
+        "rate_percent": {
+          "description": "Темп речи, проценты от обычного ([`TTS_RATE_PERCENT_RANGE`]); нет поля — 100.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "voices": {
+          "description": "Язык (BCP-47) → id голоса из [`TTS_VOICES`]. Текст на языке `en-GB` озвучивается\nголосом ключа `en-GB`, если он есть, иначе — ключа первичного подтега (`en`).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "voices"
+      ]
+    }
+  }
 }

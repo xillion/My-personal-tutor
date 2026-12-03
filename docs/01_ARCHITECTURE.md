@@ -19,7 +19,7 @@
 │  ├─ mpt-storage/               # rusqlite, migrations/, repo/
 │  ├─ mpt-importer/              # unzip, verify, install, update
 │  ├─ mpt-services/              # tts/, llm/, secrets/, cache/ (feature-gated)
-│  └─ mptc/                      # CLI: check | build | align | watch
+│  └─ mptc/                      # CLI: check | media | tts | build | watch; align — после MVP
 ├─ src-tauri/
 │  ├─ src/commands/{app,library,reader,vocab,quiz,review,profile,settings,tts,games}.rs
 │  ├─ src/state.rs               # AppState: db, paths, providers
@@ -31,10 +31,11 @@
 │  ├─ lib/ui/                    # дизайн-система: Button, Card, Sheet, Popover, tokens.css
 │  ├─ lib/features/
 │  │  ├─ library/  reader/  player/  vocab/  quiz/  review/
-│  │  ├─ profile/  settings/  parent-gate/
+│  │  ├─ profile/  settings/  parent-gate/  author/ (ADR-30)
 │  │  ├─ canvas/   (Фаза 5)     games/ (Фаза 7)
 │  ├─ lib/i18n/                  # Paraglide messages
 │  └─ routes/                    # +layout.ts: export const ssr = false
+├─ tools/mptc-tts/               # Python-помощник синтеза Piper для mptc (ADR-29), не в приложении
 ├─ courses/                      # исходники эталонных курсов
 │  ├─ sample-en/  sample-math/
 ├─ games/                        # исходники мини-игр (отдельные Vite-проекты)
@@ -250,6 +251,9 @@ impl AppState {
   `frame-src` расширяется для `mptgame:` только в Фазе 7.
 - В `tauri dev` на десктопе CSP не применяется (WebView грузит `devUrl` напрямую). Проверки CSP
   (спайки T-004, E2E T-007) выполняются на сборке `tauri build --debug`, а не только в dev.
+- **Изменяется ADR-30:** `/dev/ui` и стенд `/dev/spikes` переезжают в меню «Для авторов»
+  (`/author/ui` — T-008, `/author/platform` — T-004.5) и есть во всех сборках за ролью «Автор
+  курсов»; feature `spikes` и `VITE_MPT_SPIKES` удаляет T-004.5. Ниже — состояние до этих задач.
 - Dev-маршруты (`/dev`, `/dev/spikes`, `/dev/ui`) доступны только при `import.meta.env.DEV`;
   исключения — `/dev` и `/dev/ui` в E2E-сборке (ниже) и `/dev/spikes` в сборке `just build-spikes` (`VITE_MPT_SPIKES=1`,
   `src/lib/features/dev/gate.ts`), чтобы проверять спайки под настоящей CSP; в `pnpm build` — 404,
@@ -312,7 +316,7 @@ impl AppState {
 | Трейт | Desktop MVP | Позже |
 |-------|-------------|-------|
 | `SecretStore` | `keyring` | mobile secure storage plugin |
-| `TtsProvider` | course audio, `tts` (system) | cloud + cache |
+| `TtsProvider` | course audio (синтез Piper при сборке, ADR-29) | cloud, `tts` (system) + cache (T-604) |
 | `LlmProvider` | — | OpenAI-compatible, Anthropic, Ollama |
 | `Clock` | system | fake в тестах (SRS, сессии) |
 

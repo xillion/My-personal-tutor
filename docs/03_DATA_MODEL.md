@@ -174,6 +174,8 @@ StorageError, SystemClock}`. Решения, зафиксированные `arc
   Значение — `serde_json::Value`, хранится компактной строкой в `value_json`, ≤ 64 КиБ;
   битый JSON при чтении → `Corrupt`. `set` — upsert; для профильного scope профиль должен
   существовать (архивный допустим), иначе `NotFound`. `delete` отсутствующей записи — `Ok(false)`.
+  Известные ключи `global`: `session.last_profile_id` (T-005.3), `app.role` — `"student"` |
+  `"author"`, нет записи или иное значение — `"student"` (ADR-30, T-008; без миграции).
 - **Открытие:** `Db::open` не создаёт каталог. Сразу после `busy_timeout` 5000 мс
   (`Connection::busy_timeout`) читается `user_version`: > `SCHEMA_VERSION` → `SchemaTooNew`,
   файл не меняется побайтно (поэтому проверка — до WAL, который переписывает заголовок). Затем

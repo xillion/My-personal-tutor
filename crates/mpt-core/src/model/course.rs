@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::common::LocalizedText;
 use super::exam::ExamKind;
+use super::tts::{TtsConfig, TtsVoiceCredit};
 
 /// Версия формата курса, которую пишет компилятор и читает приложение (§4).
 pub const FORMAT_VERSION: u32 = 1;
@@ -42,6 +43,9 @@ pub struct CourseSource {
     /// Файлы экзаменов относительно корня курса.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exams: Vec<String>,
+    /// Синтез речи при сборке (ADR-29); нет поля — компилятор ничего не озвучивает.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tts: Option<TtsConfig>,
 }
 
 /// YAML frontmatter `lesson.md`.
@@ -82,6 +86,9 @@ pub struct Manifest {
     pub authors: Vec<String>,
     /// Лицензия контента, SPDX.
     pub license: String,
+    /// Голоса, которыми компилятор озвучил контент (ADR-29), — атрибуция по их лицензиям.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tts_voices: Vec<TtsVoiceCredit>,
     /// Уроки в порядке прохождения.
     pub lessons: Vec<LessonRef>,
     /// Экзамены.

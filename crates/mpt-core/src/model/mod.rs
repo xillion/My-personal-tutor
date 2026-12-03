@@ -1,7 +1,7 @@
 //! Публичные доменные типы. Изменение — только через `architect` (CLAUDE.md, правило 4).
 //!
 //! Формат курса (`docs/02_COURSE_FORMAT.md`): исходники и пакет `.mpt` — модули `course`,
-//! `lexicon`, `lesson`, `quiz`, `exam`; JSON Schema — `schema`. Имена полей формата —
+//! `lexicon`, `lesson`, `quiz`, `exam`, `tts`; JSON Schema — `schema`. Имена полей формата —
 //! snake_case, как в документе. Все типы формата строгие (`deny_unknown_fields`), в том числе
 //! типы пакета: новое поле требует поднять `min_app_version` (§4, ADR-25).
 //!
@@ -15,6 +15,7 @@ pub mod lexicon;
 pub mod profile;
 pub mod quiz;
 pub mod schema;
+pub mod tts;
 
 pub use common::{CardTemplate, EntryKind, EntryRef, LocalizedList, LocalizedText, Timing};
 pub use course::{
@@ -33,4 +34,8 @@ pub use quiz::{
     Answer, AnswerResult, AssembleItem, ListenChooseItem, MatchPairsItem, MultiChoiceItem,
     Normalize, NumericItem, QuizBodyView, QuizItem, QuizItemView, QuizType, SingleChoiceItem,
     TypeAnswerItem,
+};
+pub use tts::{
+    DEFAULT_TTS_RATE_PERCENT, TTS_RATE_PERCENT_RANGE, TTS_VOICES, TtsConfig, TtsVoice,
+    TtsVoiceCredit, tts_voice,
 };

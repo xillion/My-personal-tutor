@@ -45,7 +45,7 @@ courses/sample-en/
 │     ├─ lesson.md
 │     ├─ quiz.yaml
 │     ├─ timings.override.yaml # необязательно, ручные правки таймкодов
-│     ├─ audio/story.wav       # любой формат, компилятор перекодирует
+│     ├─ audio/story.wav       # записанное аудио: в формате есть, до T-105 не собирается (ADR-29)
 │     └─ images/castle.png
 ├─ exams/unit-1.yaml
 ├─ templates/                  # шаблоны распознавателя (Фаза 5)
@@ -70,9 +70,32 @@ lessons:
   - lessons/02-castle
 exams:
   - exams/unit-1.yaml
+tts:                              # синтез речи при сборке (ADR-29)
+  voices: { en: en_GB-alba-medium, ru: ru_RU-dmitri-medium }
+  rate_percent: 90                # темп, % от обычного (50–200), по умолчанию 100
 ```
 
-Необязательные поля: `authors`, `exams` (по умолчанию пусты). `age` — ровно два числа.
+Необязательные поля: `authors`, `exams` (по умолчанию пусты), `tts`. `age` — ровно два числа.
+
+#### Озвучка синтезом (`tts`, ADR-29)
+
+Компилятор озвучивает голосом Piper (на машине автора, §2.3) каждый блок `reading` без
+`audio` и каждое слово/фразу словаря (`word`, `phrase`) без `audio`. Голос выбирается по языку
+текста (`lang` блока или элемента): сначала точный ключ `voices`, затем первичный подтег
+(`en-GB` → `en`). Таймкоды слов берутся из выравнивания фонем Piper, поэтому у озвученного
+`reading` есть караоке. Нет голоса для языка — текст не озвучивается (предупреждение), кроме
+элемента из `prompt_audio`: ему звук обязателен (ошибка).
+
+Разрешённые голоса (`mpt_core::model::TTS_VOICES`; голос не из списка — ошибка):
+
+| Голос | Язык | Лицензия | Атрибуция |
+|-------|------|----------|-----------|
+| `en_GB-alba-medium` | en-GB | CC-BY-4.0 | обязательна, пишется в `manifest.json` |
+| `ru_RU-dmitri-medium` | ru-RU | CC0-1.0 | не требуется |
+
+Не допускаются: `en_US-lessac` (лицензия Blizzard 2013), `ru_RU-irina` (лицензия неизвестна) и
+любые голоса с неизвестной или некоммерческой лицензией. Список расширяется правкой
+`TTS_VOICES` после проверки `MODEL_CARD` голоса.
 
 ### 1.2 `lesson.md`
 
@@ -89,7 +112,7 @@ objectives: [silent-kn, future-simple]
 
 Буквы [kn]{rule=silent-kn} в начале слова читаются как /n/.
 
-::: reading {audio=audio/story.wav lang=en}
+::: reading {lang=en}
 The [knight]{w=knight hl=blue} drew his [sword]{w=sword} and said:
 "[I will never give up]{p=never-give-up style=i}!"
 :::
@@ -127,7 +150,7 @@ $$ {f=kinetic-energy}
 | `hl` | цвет палитры: `blue` `green` `orange` `purple` `red` `yellow` | `{hl=blue}` |
 | `style` | набор из `b` `i` `u` `s` через запятую | `{style=b,u}` |
 | `lang` | язык фрагмента (BCP-47) | `{lang=de}` |
-| `say` | текст для TTS, если отличается от написанного | `{say="Mister"}` |
+| `say` | что произносит синтез вместо написанного (слова спана делят его звучание) | `{say="Mister"}` |
 | `note` | всплывающая заметка автора | `{note="ударение на 1-й слог"}` |
 
 Правила: ключ `w|p|t|f` — не больше одного на спан; вложенные спаны допустимы (фраза внутри
@@ -138,7 +161,7 @@ $$ {f=kinetic-energy}
 
 | Блок | Атрибуты | Назначение |
 |------|----------|-----------|
-| `reading` | `audio`, `lang`, `shadowing=true\|false` | текст для чтения; токенизация по предложениям; караоке при наличии `audio` |
+| `reading` | `audio`, `lang`, `shadowing=true\|false` | текст для чтения; токенизация по предложениям; без `audio` — озвучка синтезом при сборке и караоке (ADR-29); `audio` (записанное) до T-105 — ошибка `reading.recorded_audio` |
 | `theory` | — | объяснение |
 | `callout` | `tone=info\|tip\|warn` | выделенный блок |
 | `practice` | `quiz`, `items=q1,q2` | встраивание упражнений урока |
@@ -171,7 +194,7 @@ $$ {f=kinetic-energy}
   ipa: /naɪt/
   translations: { ru: [рыцарь] }
   rules: [silent-kn]
-  audio: audio/words/knight.wav       # необязательно; иначе TTS; путь от корня курса
+  audio: audio/words/knight.wav       # необязательно; иначе синтез при сборке (ADR-29); путь от корня курса
   image: images/knight.png            # необязательно
   examples:
     - { text: "The knight is brave.", tr: { ru: "Рыцарь храбрый." } }
@@ -360,13 +383,16 @@ overrides:
 | Команда | Что делает |
 |---------|-----------|
 | `mptc check <dir> [--json]` | парсинг + валидация (§2.1), вывод `file:line:col: severity: code: message` или JSON (§2.2), код выхода ≠ 0 при ошибках |
+| `mptc tts <dir>` | синтезирует озвучку (§2.3) в кэш `.mptc-cache/tts`, печатает покрытие таймкодами по урокам (T-108) |
+| `mptc tts --say <текст> --voice <id> -o <база>` | отладочный синтез одной фразы: `<база>.m4a` + `<база>.json` (слова и таймкоды); так сделана озвучка стенда проверок (T-004.5) |
 | `mptc media <dir>` | перекодирует аудио и изображения в `media/<sha256[0..16]>.<ext>` (ffmpeg), кэш `.mptc-cache/media`, печатает длительность аудио |
-| `mptc align <dir> [--aligner whisperx]` | для каждого `reading` с `audio` вызывает внешний выравниватель, сопоставляет слова с токенами, пишет `.mptc-cache/timings/*.json`, печатает покрытие |
-| `mptc build <dir> -o out.mpt` | check → перекодирование медиа (ffmpeg) → сборка AST → пакет |
+| `mptc align <dir> [--aligner whisperx]` | **после MVP (T-105)**, для записанного аудио: для каждого `reading` с `audio` вызывает внешний выравниватель, сопоставляет слова с токенами, пишет `.mptc-cache/timings/*.json`, печатает покрытие |
+| `mptc build <dir> -o out.mpt` | check → синтез и таймкоды (`tts`) → перекодирование медиа (ffmpeg) → сборка AST → пакет |
 | `mptc watch <dir>` | пересборка при изменениях (для dev-режима приложения) |
 
-Внешние зависимости компилятора (не приложения): `ffmpeg`; для `align` — `whisperx` или
-`stable-ts` (команда задаётся в `mptc.toml` или флагом). Тесты компилятора используют фиктивный
+Внешние зависимости компилятора (не приложения): `ffmpeg`; для озвучки — Python 3 с
+`piper-tts[alignment]` и файлы голосов (§2.3); после MVP для `align` — `whisperx` или
+`stable-ts` (команда задаётся флагом или переменной окружения). Тесты компилятора используют фиктивный
 выравниватель (скрипт, отдающий заранее записанный JSON).
 
 ### 2.1 Проверки `mptc check` (ADR-28)
@@ -407,14 +433,20 @@ overrides:
 | `timings.invalid` | не `0 ≤ start ≤ end` |
 | `timings.unknown_tid` | `tid` правки нет среди слов `reading` урока |
 | `timings.duplicate_tid` | `tid` повторяется в `timings.override.yaml` |
+| `reading.recorded_audio` | у `reading` есть `audio`: записанное аудио без таймкодов не собирается до T-105 (ADR-29); уберите `audio` — блок озвучит синтез |
+| `tts.unknown_voice` | голос в `tts.voices` не из `TTS_VOICES` |
+| `tts.voice_lang_mismatch` | первичный подтег ключа `voices` ≠ первичному подтегу языка голоса |
+| `tts.invalid_rate` | `rate_percent` вне 50–200 |
+| `tts.prompt_audio_silent` | элемент из `prompt_audio` без `audio`, и для его языка нет голоса |
+| ⚠ `tts.no_voice` | `reading` без `audio` или `word`/`phrase` без `audio` на языке без голоса — останется без звука (одно на язык) |
 | ⚠ `markup.word_not_in_lexicon`, `markup.ambiguous_word` | слово `reading` без записи или с несколькими (ADR-27) |
 | ⚠ `lexicon.unused_entry` | на элемент не ссылаются уроки (включая найденные слова `reading`), `targets`, `prompt_audio`, `objectives`, `parts` |
 
 Каскад: при ошибке в `course.yaml` проверка останавливается; при ошибке разбора словаря не
 выдаются ошибки ссылок на словарь и предупреждения о словах; при ошибке `quiz.yaml` урока — его
 ошибки `practice`; при ошибке любого урока или `quiz.yaml` — `lexicon.unused_entry`.
-Покрытие таймкодами `reading` с `audio` — `mptc align`/`build` (T-105), декодируемость медиа —
-T-104.
+Коды `reading.*` и `tts.*` добавляет T-108.2. Покрытие таймкодами — `mptc tts`/`build`
+(T-108), декодируемость медиа — T-104.
 
 ### 2.2 Вывод `mptc check`
 
@@ -449,6 +481,31 @@ courses/sample-en/lessons/01-knight/quiz.yaml:12:3: error: quiz.answer_out_of_ra
 0 — ошибок нет, 1 — есть ошибки (или `<dir>` не каталог: сообщение в stderr, JSON не
 печатается), 2 — ошибка аргументов.
 
+### 2.3 Озвучка синтезом (`mptc tts`, ADR-29)
+
+- **Внешний помощник.** `mptc` запускает Python-помощник `tools/mptc-tts/mptc_tts.py`
+  (встроен в бинарь `mptc` и копируется в `.mptc-cache/tts/`) через `std::process::Command`
+  без оболочки: `<python> -I <helper> --model <voice.onnx>`; запрос — JSON в stdin, ответ — JSON
+  в stdout, WAV — в файлы из запроса. Python — `MPTC_PYTHON` (иначе `python3`, затем `python`
+  из `PATH`); каталог голосов (`<id>.onnx` + `<id>.onnx.json`) — `MPTC_TTS_VOICES`. Версия
+  `piper-tts` закреплена в `tools/mptc-tts/requirements.txt`, помощник отказывается работать с
+  другой. Голоса скачивает автор (`tools/mptc-tts/fetch_voices.py`, SHA-256 из
+  `tools/mptc-tts/voices.lock`); компилятор в сеть не ходит.
+- **Что озвучивается.** Блок `reading` — одним файлом: предложения по очереди с паузой 400 мс;
+  текст предложения — склейка его инлайнов, спан с `say` произносится как `say`. Слово/фраза
+  словаря — `headword`. Темп — `length_scale = 100 / rate_percent`.
+- **Таймкоды.** Piper отдаёт по каждой фонеме число сэмплов (шаг 256 сэмплов, ~11,6 мс при
+  22 050 Гц). Каждое слово-токен (`tid`) фонемизируется отдельно, и последовательность фонем
+  слов выравнивается с потоком фонем предложения (diff, как для выравнивания по символам);
+  несовпавшие слова интерполируются по соседям (ADR-05). `Sentence.t` — от начала первого до
+  конца последнего слова. Покрытие ниже 95% — ошибка сборки. Слова спана с `say` делят его
+  интервал пропорционально длине. Ручные правки — `timings.override.yaml`.
+- **Кэш.** `.mptc-cache/tts/<sha256>.{wav,json}`, ключ — версия протокола помощника,
+  SHA-256 помощника, версия `piper-tts`, id и SHA-256 файла голоса, темп, пауза и тексты.
+  Синтез Piper недетерминирован (шум в модели, разные `onnxruntime`), поэтому побайтная
+  воспроизводимость сборки (T-106) — при тёплом кэше. Дальше WAV идёт в медиа-конвейер T-104
+  (`.m4a`, кэш `.mptc-cache/media`).
+
 ---
 
 ## 3. Скомпилированный пакет `.mpt`
@@ -477,6 +534,7 @@ course.mpt (zip)
   "ui_lang": "ru",
   "age": [8, 11],
   "license": "CC-BY-4.0",
+  "tts_voices": [{ "id": "en_GB-alba-medium", "license": "CC-BY-4.0", "attribution": "Synthesized speech: Piper voice en_GB-alba-medium (…), CC BY 4.0" }],
   "lessons": [{ "id": "knight", "title": { "ru": "Храбрый рыцарь" }, "file": "lessons/knight.json" }],
   "exams": [{ "id": "unit-1", "kind": "minor", "file": "exams/unit-1.json" }],
   "compiler": { "name": "mptc", "version": "0.1.0" },
@@ -490,7 +548,9 @@ course.mpt (zip)
 
 `built_at` — RFC 3339 UTC; для побайтно воспроизводимой сборки (T-106) берётся из
 `SOURCE_DATE_EPOCH`, а не из часов. `files` — SHA-256 всех файлов пакета, кроме манифеста.
-`signature` зарезервировано (ADR-18). `authors` и `exams` необязательны.
+`signature` зарезервировано (ADR-18). `authors`, `exams` и `tts_voices` необязательны.
+`tts_voices` — голоса, которыми компилятор озвучил хоть что-то в пакете, с лицензией и
+атрибуцией из `TTS_VOICES` (ADR-29); приложение показывает атрибуцию на экране курса.
 
 ### 3.1a `lexicon.json`
 

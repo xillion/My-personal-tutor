@@ -96,6 +96,13 @@
         "type": "string"
       }
     },
+    "tts_voices": {
+      "description": "Голоса, которыми компилятор озвучил контент (ADR-29), — атрибуция по их лицензиям.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TtsVoiceCredit"
+      }
+    },
     "ui_lang": {
       "description": "Язык пояснений, BCP-47.",
       "type": "string"
@@ -207,6 +214,29 @@
         "id",
         "title",
         "file"
+      ]
+    },
+    "TtsVoiceCredit": {
+      "description": "Голос, которым озвучен контент пакета, — для экрана «О курсе» и соблюдения лицензии\nголоса (CC BY требует атрибуции).",
+      "type": "object",
+      "properties": {
+        "attribution": {
+          "description": "Атрибуция; нет поля — лицензия её не требует.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Id голоса Piper.",
+          "type": "string"
+        },
+        "license": {
+          "description": "Лицензия голоса, SPDX.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "license"
       ]
     }
   }
