@@ -214,14 +214,17 @@ jobs:
       - name: Install npm dependencies
         run: pnpm install --frozen-lockfile
 
+      # Лимит шага: при сбое сессии WebDriver прогон может не завершиться (KI-031).
       - name: just e2e (Linux, Xvfb)
         if: runner.os == 'Linux'
+        timeout-minutes: 20
         run: xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24' just e2e
 
       # Порт отладки WebView2 включает оверлей src-tauri/tauri.e2e.conf.json (KI-025, §4a
       # docs/01_ARCHITECTURE.md): msedgedriver-овский WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS wry не читает.
       - name: just e2e (Windows)
         if: runner.os == 'Windows'
+        timeout-minutes: 20
         run: just e2e
 
       - name: Show msedgedriver log

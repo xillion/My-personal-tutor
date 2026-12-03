@@ -45,6 +45,10 @@ async function assertCreateFormTargets() {
 describe('touch targets and navigation (T-005.4)', () => {
   it('profile screen: create form or picker on start', async () => {
     const { browser } = app;
+    // Как в смоуке: сначала окно и заголовок экрана. Поиск элементов сразу после старта сессии
+    // на WebKitGTK 2.52 (ubuntu-24.04) однажды завис на 120 с (run 47030596461).
+    assert.equal((await browser.getWindowHandles()).length, 1);
+    await browser.$('h1').waitForDisplayed({ timeout: TIMEOUT_MS });
     // Свежая песочница — форма; на Windows профиль может остаться от прошлого прогона (KI-024).
     if ((await waitForProfileScreen(browser)) === 'create') await assertCreateFormTargets();
     else await assertTouchTargets(browser, '[data-testid="profile-option"]');
@@ -74,7 +78,14 @@ describe('touch targets and navigation (T-005.4)', () => {
     // Отмена есть, когда профили уже существуют: submit + cancel.
     await assertTouchTargets(browser, `${FORM} button`, { count: 2 });
     await browser.$(`${FORM} button[type="button"]`).click();
-    await browser.$('[data-testid="profile-option"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() => document.querySelector('[data-testid="profile-option"]') !== null),
+      {
+        timeout: TIMEOUT_MS,
+        timeoutMsg: 'после «Отмена» не вернулся список профилей',
+      },
+    );
     await enterShell(browser);
   });
 
