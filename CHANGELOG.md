@@ -73,7 +73,8 @@
   переключателя профиля, 12 клавиш ParentGate, кнопок Button/IconButton на `/dev/ui`; клик по
   `a[href="/vocab"]` → `/vocab` и `aria-current="page"` только на нём. Витрина `/dev/ui` открыта
   в E2E-сборке (`VITE_MPT_E2E=1`), её разметку в релизе ловит `check:release-bundle`; общий
-  хелпер входа в оболочку `tests/e2e/helpers/profile.mjs`. Все элементы ≥ 48 px. (T-005.4)
+  хелпер входа в оболочку `tests/e2e/helpers/profile.mjs`; шаги E2E в CI ограничены 20 мин.
+  Все элементы ≥ 48 px. Особенности WebKitGTK 2.52 в CI — KI-031, KI-032; ручной пункт E-03. (T-005.4)
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

@@ -33,3 +33,15 @@ VITE_MPT_E2E=1 pnpm tauri build --debug --no-bundle   # как just build-e2e, �
 | 1 | Установить драйверы по `tests/e2e/README.md` (Fedora: `webkitgtk6.0`, `xorg-x11-server-Xvfb`) | `WebKitWebDriver --version` и `tauri-driver --help` работают |
 | 2 | `xvfb-run --auto-servernum just e2e` (или `just e2e` на рабочем столе) | Сборка и 6 тестов `node:test`: `pass 6`, `fail 0`, код выхода 0 |
 | 3 | После прогона: `ls ~/.local/share/dev.rnd-center.mpt` | Каталог не создан и не изменён прогоном (данные шли во временный каталог) |
+
+## E-03 Зоны нажатия и «Назад» формы профиля мышью (T-005.4)
+
+macOS (нет `tauri-driver`) и Ubuntu 24.04 (KI-032: WebDriver-клик по «Назад» там не срабатывает).
+Сборка — как в E-01; на Ubuntu можно `just build-e2e`.
+
+| # | Шаги | Ожидаемый результат |
+|---|------|---------------------|
+| 1 | Создать профиль, нажать переключатель профиля в навигации, затем «Новый профиль» | Открыта форма создания с кнопками «Готово» и «Назад» |
+| 2 | Нажать «Назад» **мышью** | Форма закрывается, виден список профилей (Ubuntu 24.04: если нет — записать в KI-032 как S2) |
+| 3 | Выбрать профиль, открыть «Мои слова» в навигации | Адрес `/vocab`, пункт «Мои слова» выделен |
+| 4 | Web Inspector (macOS: Develop → окно приложения): `document.querySelectorAll('nav a, [data-testid^="parent-gate-key-"]')` на `/settings`, у каждого `getBoundingClientRect()` | Ширина и высота каждого элемента ≥ 48 px |
