@@ -422,7 +422,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 `de-CH-1901` / `x-foo`, `en-a-bbb`, `e`; пути с `..`, `\`, `http:`); каждый код `quiz.*`,
 `value.not_finite` (`.nan`, `.inf` из YAML), `exam.*`, `timings.invalid`; `proptest`: нет паники.
 
-#### [ ] T-103.3 Проверка курса целиком — `dsh` · M
+#### [x] T-103.3 Проверка курса целиком — `dsh` · M
 Зависит от: T-103.2
 - `validate::course::check`: загрузка YAML со `Spanned`, `parse_lesson` уроков, уникальность id,
   ссылки, переводы `ui_lang`, медиа, экзамены (glob, `pick`), правки таймкодов, неиспользуемые

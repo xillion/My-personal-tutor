@@ -6,9 +6,6 @@
 //! стабильным кодом. Ошибки разметки урока приходят из [`crate::markup::parse_lesson`] как
 //! [`CourseDiagnosticKind::Markup`] с кодами `markup.*`/`yaml.invalid`.
 
-// Внутренние функции — заглушки до T-103.2/T-103.3; снимает T-103.3.
-#![allow(dead_code)]
-
 mod course;
 mod items;
 mod syntax;
