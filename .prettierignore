@@ -27,3 +27,6 @@ licenses/*.hbs
 *.rs
 .claude/
 .serena/
+
+# Фикстуры парсера: позиции line:col в снапшотах зависят от точных байтов
+crates/mpt-core/tests/golden/
