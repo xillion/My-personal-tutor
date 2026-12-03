@@ -57,7 +57,7 @@ pub(crate) fn build_reading(
                 }
             }
             "lang" => {
-                if is_lang(&attr.value) {
+                if crate::validate::is_well_formed_lang(&attr.value) {
                     lang = attr.value.clone();
                 } else {
                     cx.diags.push(cx.idx.diag(
@@ -426,14 +426,6 @@ fn is_external(src: &str) -> bool {
                     .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'.' | b'-'))
         })
     })
-}
-
-/// Язык фрагмента: непустой BCP-47-подобный тег (`[A-Za-z0-9-]`).
-fn is_lang(value: &str) -> bool {
-    !value.is_empty()
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 #[cfg(test)]
@@ -896,6 +888,20 @@ The [knight]{w=knight hl=blue} drew his [sword]{w=sword} and said:\n\
     fn invalid_shadowing_is_error() {
         let body = "::: reading {shadowing=maybe}\nHello.\n:::\n";
         assert_eq!(errors(body), vec![("markup.invalid_attr_value", 5, 14)]);
+    }
+
+    #[test]
+    fn lang_must_be_well_formed_bcp47() {
+        assert_eq!(
+            errors("::: reading {lang=en_US}\nHello.\n:::\n"),
+            vec![("markup.invalid_attr_value", 5, 14)]
+        );
+        assert_eq!(
+            errors("[x]{lang=x-foo}\n"),
+            vec![("markup.invalid_attr_value", 5, 5)]
+        );
+        let (lang, ..) = reading("::: reading {lang=zh-Hant-TW}\nHello.\n:::\n").expect("reading");
+        assert_eq!(lang, "zh-Hant-TW");
     }
 
     #[test]

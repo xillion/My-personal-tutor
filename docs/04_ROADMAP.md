@@ -412,7 +412,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 
 Приёмка: `just check` зелёный; заглушки тестами не вызываются.
 
-#### [ ] T-103.2 Синтаксис значений и проверки элементов — `dsh` · M
+#### [x] T-103.2 Синтаксис значений и проверки элементов — `dsh` · M
 Зависит от: T-103.1
 - `validate::syntax` (BCP-47, id, id курса, semver, `resolve_path`, `glob_match`, `media_kind`),
   `validate::items` (`check_quiz_item`, `check_exam_values`, `check_timing`); атрибут `lang` в

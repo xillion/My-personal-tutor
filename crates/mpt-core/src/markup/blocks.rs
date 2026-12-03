@@ -1149,7 +1149,7 @@ impl<'a, 'c> Walker<'a, 'c> {
                     ),
                 },
                 "lang" => {
-                    if is_lang(&attr.value) {
+                    if crate::validate::is_well_formed_lang(&attr.value) {
                         out.lang = Some(attr.value.clone());
                     } else {
                         self.report(
@@ -1565,13 +1565,6 @@ fn parse_style(value: &str) -> Result<Vec<TextStyle>, ()> {
         }
     }
     Ok(out)
-}
-
-fn is_lang(value: &str) -> bool {
-    !value.is_empty()
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 fn map_align(align: &Alignment) -> ColumnAlign {

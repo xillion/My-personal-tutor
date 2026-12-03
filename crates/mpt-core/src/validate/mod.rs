@@ -18,8 +18,6 @@ use std::fmt;
 
 use crate::markup::{DiagnosticKind, Pos, Severity};
 
-// Проверка атрибута `lang` в `markup` (ADR-28 п. 4); подключает T-103.2.
-#[allow(unused_imports)]
 pub(crate) use self::syntax::is_well_formed_lang;
 use crate::model::EntryKind;
 
