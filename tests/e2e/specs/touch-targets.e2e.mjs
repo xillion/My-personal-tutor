@@ -77,15 +77,40 @@ describe('touch targets and navigation (T-005.4)', () => {
     await assertCreateFormTargets();
     // Отмена есть, когда профили уже существуют: submit + cancel.
     await assertTouchTargets(browser, `${FORM} button`, { count: 2 });
-    await browser.$(`${FORM} button[type="button"]`).click();
-    await browser.waitUntil(
-      async () =>
-        browser.execute(() => document.querySelector('[data-testid="profile-option"]') !== null),
-      {
-        timeout: TIMEOUT_MS,
-        timeoutMsg: 'после «Отмена» не вернулся список профилей',
-      },
-    );
+    const cancel = await browser.$(`${FORM} button[type="button"]`);
+    // Состояние для сообщения об ошибке: что лежит в точке клика (KI-031, WebKitGTK 2.52).
+    const probe = () =>
+      browser.execute((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return JSON.stringify({
+          rect: [r.x, r.y, r.width, r.height].map(Math.round),
+          viewport: [innerWidth, innerHeight],
+          scrollY,
+          hitIsCancel: hit === el || el.contains(hit),
+          hit: hit?.outerHTML.slice(0, 80) ?? null,
+        });
+      }, cancel);
+    const beforeClick = await probe();
+    await cancel.click();
+    await browser
+      .waitUntil(
+        async () =>
+          browser.execute(() => document.querySelector('[data-testid="profile-option"]') !== null),
+        { timeout: TIMEOUT_MS },
+      )
+      .catch(async () => {
+        const after = await browser.execute(() =>
+          JSON.stringify({
+            form: document.querySelector('[data-testid="profile-create-form"]') !== null,
+            active: document.activeElement?.outerHTML.slice(0, 80) ?? null,
+            scrollY,
+          }),
+        );
+        assert.fail(
+          `после «Отмена» не вернулся список профилей; до клика ${beforeClick}; после ${after}`,
+        );
+      });
     await enterShell(browser);
   });
 
