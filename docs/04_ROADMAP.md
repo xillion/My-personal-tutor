@@ -326,7 +326,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 Приёмка: `just gen` генерирует схемы; тесты round-trip (serde) для примеров из `02_COURSE_FORMAT.md`.
 Итог: решения — ADR-25; specta в `mpt-core` не добавлен (DTO — в `src-tauri`), YAML — `serde-saphyr`.
 
-### [ ] T-102 Парсер разметки и токенизатор — `rust-core` · L
+### [~] T-102 Парсер разметки и токенизатор — `rust-core` · L (разбита на T-102.1–T-102.6)
 Зависит от: T-101
 - Markdown: `pulldown-cmark` (GFM-таблицы, math) + собственный разбор `[..]{..}` и `::: kind {..}`.
 - Токенизатор: `unicode-segmentation` + правила апострофов/дефисов/чисел по языку; разбиение на предложения.
@@ -335,6 +335,63 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 
 Приёмка: golden-снапшоты для уроков эталонных курсов; тесты токенизатора из `05_TESTING.md`;
 `proptest`: на произвольном вводе парсер не паникует.
+План `architect` 2026-12-03: правила разбора — ADR-27; реализация — `dsh` по L3-спецификациям
+(по одной на подзадачу), ревью и приёмка — по процессу `/task`. Эталонных курсов ещё нет (T-107),
+поэтому golden-снапшоты T-102.6 — на фикстурах в духе `sample-en`/`sample-math`; T-107
+добавляет снапшоты настоящих уроков.
+
+#### [x] T-102.1 Контракт `markup` и `tokenize` — `architect` · S
+Зависит от: T-101
+- Публичные типы и сигнатуры `mpt-core::markup` (`parse_lesson`, `LessonContext`,
+  `ParsedLesson`, `MediaUse`, `Diagnostic`/`DiagnosticKind` с кодами, `Pos`, `parse_yaml`) и
+  `mpt-core::tokenize` (`tokenize`, `Token`, `normalize`, `Piece`, `sentence_ends`); внутренние
+  модули со заглушками `todo!()`; конвейер `parse_lesson`; `LineIndex` и `parse_yaml` реализованы.
+- `Sentence.paragraph` (ADR-27 п. 7), ADR-27, зависимости `pulldown-cmark`,
+  `unicode-segmentation`, dev — `insta`, `proptest`.
+
+Приёмка: `just check` зелёный; заглушки тестами не вызываются.
+
+#### [ ] T-102.2 Токенизатор — `dsh` · M
+Зависит от: T-102.1
+- `tokenize`, `normalize`, `sentence_ends` по ADR-27 п. 6–7.
+
+Приёмка: тесты из `05_TESTING.md` (апострофы `don't`, `I'm`, `rock’n’roll`; дефисы; `3.14`,
+`1,000`; «» и ""; кириллица + латиница; эмодзи); сокращения `Mr.`, `т.е.`, инициалы; `proptest`:
+склейка токенов = вход, токены смежны и непусты, нет двух `space`/`punct` подряд, нет паники.
+
+#### [ ] T-102.3 Исходник: frontmatter, секции, атрибуты — `dsh` · M
+Зависит от: T-102.1
+- `source::split_frontmatter`, `source::scan_sections`, `attrs::parse_attrs` (ADR-27 п. 3–4).
+
+Приёмка: табличные тесты на каждый код ошибки этих функций с ожидаемой позицией `line:col`
+(незакрытый и вложенный контейнер, лишний `:::`, `game`, кавычки и `\"`, повтор ключа, `{}`,
+нет `}`); `\r\n` и BOM; `proptest`: нет паники.
+
+#### [ ] T-102.4 Markdown → блоки, спаны, словарь — `dsh` · M
+Зависит от: T-102.2, T-102.3
+- `lexindex::LexIndex`, `blocks::{parse_markdown, parse_paragraphs, lower_container}`:
+  подмножество Markdown, спаны и выделения, `math_block` с `{f=…}`, `\htmlData{t=…}`,
+  `theory`/`callout`/`practice`, медиа (ADR-27 п. 1–4).
+
+Приёмка: тесты на каждый блок и инлайн модели (кроме `reading`), на каждую ошибку
+`markup.*` этих модулей с позицией; `\[` — текст; спан в ячейке таблицы.
+
+#### [ ] T-102.5 `reading`: предложения, `tid`, поиск слов — `dsh` · M
+Зависит от: T-102.4
+- `reading::build_reading` (ADR-27 п. 5–7), снятие `#![allow(dead_code)]` в `markup/mod.rs`.
+
+Приёмка: `tid` сквозные по двум `reading`; `paragraph`; спан не делит предложение; слова в
+спане с `w|p` без ссылки; предупреждения о словах — одно на форму; `markup.span_splits_word`;
+`parse_lesson` на примере §1.2 формата даёт ожидаемый AST.
+
+#### [ ] T-102.6 Golden-снапшоты и свойства `parse_lesson` — `dsh` · S
+Зависит от: T-102.5
+- `crates/mpt-core/tests/golden/` — 3 фикстуры (`en-story`, `math-energy`, `errors`) и
+  снапшоты `insta` (`assert_json_snapshot!`, файлы `.snap` в git); `proptest` для `parse_lesson`.
+
+Приёмка: снапшоты стабильны (`cargo test` без `INSTA_UPDATE`); `proptest`: `parse_lesson` не
+паникует на произвольной строке и на строках из алфавита разметки (`[]{}:$*\n` + слова); при
+`Ok` все `tid` уникальны, `N` идут подряд с 0, `M` в каждом предложении — подряд с 0.
 
 ### [ ] T-103 Валидатор и `mptc check` — `content-pipeline` · M
 Зависит от: T-102

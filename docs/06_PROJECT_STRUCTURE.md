@@ -41,7 +41,9 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mpt-core/src/clock.rs` | есть (T-003) | `Clock` (`now_ms`), `FixedClock` для тестов |
 | `mpt-core/src/model/` | есть (T-003, T-101) | `profile`; формат курса (`02_COURSE_FORMAT.md`, ADR-25): `common`, `course` (`CourseSource`, `Manifest`), `lexicon`, `lesson` (`CompiledLesson`, `Block`, `Inline`), `quiz` (`QuizItem`, `QuizItemView`, `Answer`, `AnswerResult`), `exam`; `schema` — список JSON Schema. `serde` + `schemars`, без `specta` |
 | `mpt-core/tests/course_format_examples.rs` | есть (T-101) | Round-trip всех YAML/JSON-примеров из `02_COURSE_FORMAT.md` (читает документ), отказ на неизвестных полях |
-| `mpt-core/src/markup/`, `tokenize/` | план T-102 | Парсер разметки урока → AST; токенизатор со стабильными ID токенов (ADR-04, ADR-05) |
+| `mpt-core/src/markup/` | контракт T-102.1, реализация T-102.3–T-102.5 | `parse_lesson` (`lesson.md` → `CompiledLesson` + медиа + диагностики `line:col`), `parse_yaml`; внутри: `diag` (`Pos`, `Diagnostic`, `LineIndex`), `source` (frontmatter, секции `:::`), `attrs`, `inline` (`RawInline`), `lexindex`, `blocks`, `reading` (ADR-04, ADR-27) |
+| `mpt-core/src/tokenize/` | контракт T-102.1, реализация T-102.2 | `tokenize`, `normalize`, `sentence_ends` — слова UAX #29 + правила ADR-27 (ADR-05) |
+| `mpt-core/tests/golden/` | план T-102.6 | Golden-снапшоты `insta`: `lesson.md` → AST JSON |
 | `mpt-core/src/validate/` | план T-103 | Валидация курса: ссылки, ID, медиа, коды ошибок |
 | `mpt-core/src/quiz/` | план T-401, T-403 | Проверка ответов, сессии квизов и экзаменов (ADR-14) |
 | `mpt-core/src/srs/` | план T-402 | Интервальное повторение FSRS, оценка из результата упражнения (ADR-08) |

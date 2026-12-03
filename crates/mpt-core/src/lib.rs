@@ -5,7 +5,9 @@
 //! (`docs/01_ARCHITECTURE.md` §2). Весь код детерминирован.
 
 pub mod clock;
+pub mod markup;
 pub mod model;
+pub mod tokenize;
 
 /// Версия крейта `mpt-core` (совпадает с версией workspace).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

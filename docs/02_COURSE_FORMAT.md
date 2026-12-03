@@ -144,6 +144,20 @@ $$ {f=kinetic-energy}
 | `practice` | `quiz`, `items=q1,q2` | встраивание упражнений урока |
 | `game` | `id`, `params` | запуск мини-игры — Фаза 7, в формат v1 не входит |
 
+#### Ограничения разметки v1 (ADR-27)
+
+- Markdown: заголовки, абзацы, списки, таблицы GFM, картинки, ссылки, `` `код` ``, `*курсив*`,
+  `**жирный**`, `~~зачёркнутый~~` (становятся `span` со `style`), `$…$`, `$$…$$`. Цитаты, блоки
+  кода, `---` и HTML — ошибка. Медиа — только относительные пути.
+- `$$…$$` — отдельным абзацем (после неё допустим `{f=…}`).
+- Контейнеры — с начала строки и только на верхнем уровне (не вкладываются). У `callout` без
+  `tone` — `info`; у `practice` без `items` — все упражнения урока, тело пустое.
+- В `reading` — только абзацы текста; спан покрывает целые слова (подсветка букв — через
+  `rule` на слове: `[knight]{w=knight rule=silent-kn}`). Абзацы сохраняются флагом
+  `paragraph` у предложения.
+- Правила слов и предложений токенизатора (`don't`, `well-known`, `3.14`, `Mr.`) — ADR-27,
+  п. 6–7.
+
 ### 1.3 Lexicon
 
 `lexicon/words.yaml`:
@@ -513,7 +527,7 @@ course.mpt (zip)
 | `list` | **items** (каждый пункт — список блоков), `ordered` |
 | `table` | **head** (ячейки → инлайны), **rows** (строки → ячейки → инлайны), `align` (`none` `left` `center` `right` по колонкам) |
 | `image` | **src**, `alt` |
-| `reading` | **lang**, **sentences** (`{ id, t?, inlines }`), `audio` (`{ src, duration }`), `shadowing` |
+| `reading` | **lang**, **sentences** (`{ id, t?, paragraph?, inlines }`; `paragraph: true` — предложение начинает новый абзац, ADR-27), `audio` (`{ src, duration }`), `shadowing` |
 | `theory` | **blocks** |
 | `callout` | **tone** (`info` `tip` `warn`), **blocks** |
 | `math_block` | **latex**, `ref` |

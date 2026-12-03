@@ -209,7 +209,12 @@ pub struct Sentence {
     /// Таймкод предложения, если у блока есть аудио.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub t: Option<Timing>,
-    /// Токены и спаны.
+    /// Предложение начинает новый абзац текста `reading` (кроме первого предложения блока, у
+    /// которого флаг всегда `false`). ADR-27.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub paragraph: bool,
+    /// Токены и спаны: не начинаются и не заканчиваются `space` (пробел между предложениями
+    /// добавляет рендерер).
     pub inlines: Vec<Inline>,
 }
 
