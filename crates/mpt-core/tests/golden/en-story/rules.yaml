@@ -1,0 +1,5 @@
+- id: silent-kn
+  title: { ru: "Немая K" }
+  pattern: '^kn'
+  explanation: { ru: "Буква k перед n в начале слова не читается." }
+  examples: [knight, knife]

@@ -1,0 +1,7 @@
+- id: m1
+  type: numeric
+  prompt: { ru: "Чему равна кинетическая энергия?" }
+  answer: 25
+  tolerance: 0.1
+  unit: Дж
+  targets: [kinetic-energy]

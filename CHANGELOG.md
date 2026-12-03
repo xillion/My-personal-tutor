@@ -75,6 +75,13 @@
   в E2E-сборке (`VITE_MPT_E2E=1`), её разметку в релизе ловит `check:release-bundle`; общий
   хелпер входа в оболочку `tests/e2e/helpers/profile.mjs`; шаги E2E в CI ограничены 20 мин.
   Все элементы ≥ 48 px. Особенности WebKitGTK 2.52 в CI — KI-031, KI-032; ручной пункт E-03. (T-005.4)
+- Парсер разметки урока и токенизатор (T-102, ADR-27): `mpt-core::markup::parse_lesson` —
+  frontmatter, контейнеры `:::` (theory, callout, practice, reading), Markdown-подмножество (заголовки,
+  абзацы, списки, таблицы, картинки, формулы), спаны `[…]{w|p|t|f|rule|hl|style|lang|say|note}`,
+  `\htmlData{t=…}`; `reading` — предложения, сквозные `tid`, поиск слов в словаре с предупреждениями;
+  `mpt-core::tokenize` по UAX #29. Ошибки с `line:col`, без паники на любом вводе (proptest),
+  линейное время (50 000 спанов в абзаце). Golden-снапшоты `insta`. Зависимости: `pulldown-cmark`
+  0.13.6 (MIT, без default features), `unicode-segmentation` 1.13.3; dev: `insta`, `proptest`. (T-102)
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

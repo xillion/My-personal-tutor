@@ -1102,13 +1102,16 @@ impl<'a, 'c> Walker<'a, 'c> {
 
     fn resolve_span_attrs(&mut self, attrs: &[Attr]) -> SpanAttrs {
         let mut out = SpanAttrs::default();
+        // Второй `w|p|t|f` — ошибка, даже если первый не разрешился (ADR-27 п. 4).
+        let mut has_ref = false;
         for attr in attrs {
             match attr.key.as_str() {
                 "w" | "p" | "t" | "f" => {
-                    if out.entry.is_some() {
+                    if has_ref {
                         self.report(attr.offset, DiagnosticKind::MultipleEntryRefs);
                         continue;
                     }
+                    has_ref = true;
                     if let Some(entry) = self.resolve_entry(&attr.key, &attr.value, attr.offset) {
                         out.entry = Some(entry);
                     }
@@ -1964,6 +1967,17 @@ mod tests {
                     Inline::Text { text: ".".into() },
                 ],
             }]
+        );
+    }
+
+    #[test]
+    fn second_ref_is_reported_even_if_first_is_unresolved() {
+        assert_eq!(
+            errors("[x]{w=nope p=never-give-up}\n"),
+            vec![
+                ("markup.unknown_entry", 5, 5),
+                ("markup.multiple_refs", 5, 12)
+            ]
         );
     }
 

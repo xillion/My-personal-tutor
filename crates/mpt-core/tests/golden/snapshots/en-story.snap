@@ -1,0 +1,817 @@
+---
+source: crates/mpt-core/tests/golden.rs
+expression: value
+---
+{
+  "lesson": {
+    "blocks": [
+      {
+        "inlines": [
+          {
+            "text": "Правило: немая K",
+            "type": "text"
+          }
+        ],
+        "level": 2,
+        "type": "heading"
+      },
+      {
+        "inlines": [
+          {
+            "text": "Буквы ",
+            "type": "text"
+          },
+          {
+            "children": [
+              {
+                "text": "kn",
+                "type": "text"
+              }
+            ],
+            "rule": "silent-kn",
+            "type": "span"
+          },
+          {
+            "text": " в начале слова читаются как /n/.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "blocks": [
+          {
+            "inlines": [
+              {
+                "text": "Слушай ",
+                "type": "text"
+              },
+              {
+                "children": [
+                  {
+                    "text": "kn",
+                    "type": "text"
+                  }
+                ],
+                "rule": "silent-kn",
+                "type": "span"
+              },
+              {
+                "text": " в начале слова и запоминай слова.",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              [
+                {
+                  "inlines": [
+                    {
+                      "children": [
+                        {
+                          "text": "knight",
+                          "type": "text"
+                        }
+                      ],
+                      "ref": {
+                        "kind": "word",
+                        "uid": "org.example.golden/knight"
+                      },
+                      "type": "span"
+                    },
+                    {
+                      "text": " — рыцарь",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "paragraph"
+                }
+              ],
+              [
+                {
+                  "inlines": [
+                    {
+                      "children": [
+                        {
+                          "text": "knife",
+                          "type": "text"
+                        }
+                      ],
+                      "ref": {
+                        "kind": "word",
+                        "uid": "org.example.golden/knife"
+                      },
+                      "type": "span"
+                    },
+                    {
+                      "text": " — нож",
+                      "type": "text"
+                    }
+                  ],
+                  "type": "paragraph"
+                }
+              ]
+            ],
+            "type": "list"
+          },
+          {
+            "head": [
+              [
+                {
+                  "text": "Слово",
+                  "type": "text"
+                }
+              ],
+              [
+                {
+                  "text": "Перевод",
+                  "type": "text"
+                }
+              ]
+            ],
+            "rows": [
+              [
+                [
+                  {
+                    "children": [
+                      {
+                        "text": "knife",
+                        "type": "text"
+                      }
+                    ],
+                    "ref": {
+                      "kind": "word",
+                      "uid": "org.example.golden/knife"
+                    },
+                    "type": "span"
+                  }
+                ],
+                [
+                  {
+                    "text": "нож",
+                    "type": "text"
+                  }
+                ]
+              ],
+              [
+                [
+                  {
+                    "children": [
+                      {
+                        "text": "sword",
+                        "type": "text"
+                      }
+                    ],
+                    "ref": {
+                      "kind": "word",
+                      "uid": "org.example.golden/sword"
+                    },
+                    "type": "span"
+                  }
+                ],
+                [
+                  {
+                    "text": "меч",
+                    "type": "text"
+                  }
+                ]
+              ]
+            ],
+            "type": "table"
+          }
+        ],
+        "type": "theory"
+      },
+      {
+        "audio": {
+          "duration": 0.0,
+          "src": "audio/story.wav"
+        },
+        "lang": "en",
+        "sentences": [
+          {
+            "id": "s0",
+            "inlines": [
+              {
+                "text": "The",
+                "tid": "s0.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "children": [
+                  {
+                    "text": "knight",
+                    "tid": "s0.w1",
+                    "type": "word"
+                  }
+                ],
+                "hl": "blue",
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/knight"
+                },
+                "type": "span"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "was",
+                "tid": "s0.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/brave"
+                },
+                "text": "brave",
+                "tid": "s0.w3",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s1",
+            "inlines": [
+              {
+                "text": "He",
+                "tid": "s1.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "said",
+                "tid": "s1.w1",
+                "type": "word"
+              },
+              {
+                "text": ",",
+                "type": "punct"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "\"",
+                "type": "punct"
+              },
+              {
+                "text": "I",
+                "tid": "s1.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "don't",
+                "tid": "s1.w3",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "fear",
+                "tid": "s1.w4",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "the",
+                "tid": "s1.w5",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "dark",
+                "tid": "s1.w6",
+                "type": "word"
+              },
+              {
+                "text": "!\"",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s2",
+            "inlines": [
+              {
+                "text": "Mr",
+                "tid": "s2.w0",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "Smith",
+                "tid": "s2.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "smiled",
+                "tid": "s2.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "at",
+                "tid": "s2.w3",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "him",
+                "tid": "s2.w4",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s3",
+            "inlines": [
+              {
+                "text": "The",
+                "tid": "s3.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/well-known"
+                },
+                "text": "well-known",
+                "tid": "s3.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/hero"
+                },
+                "text": "hero",
+                "tid": "s3.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "read",
+                "tid": "s3.w3",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "3",
+                "tid": "s3.w4",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "children": [
+                  {
+                    "text": "books",
+                    "tid": "s3.w5",
+                    "type": "word"
+                  }
+                ],
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/book"
+                },
+                "type": "span"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s4",
+            "inlines": [
+              {
+                "text": "\"",
+                "type": "punct"
+              },
+              {
+                "text": "I'm",
+                "tid": "s4.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "proud",
+                "tid": "s4.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "of",
+                "tid": "s4.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "you",
+                "tid": "s4.w3",
+                "type": "word"
+              },
+              {
+                "text": ",\"",
+                "type": "punct"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "said",
+                "tid": "s4.w4",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "Mr",
+                "tid": "s4.w5",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "Smith",
+                "tid": "s4.w6",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ],
+            "paragraph": true
+          },
+          {
+            "id": "s5",
+            "inlines": [
+              {
+                "text": "\"",
+                "type": "punct"
+              },
+              {
+                "text": "A",
+                "tid": "s5.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/hero"
+                },
+                "text": "hero",
+                "tid": "s5.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "must",
+                "tid": "s5.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "children": [
+                  {
+                    "text": "never",
+                    "tid": "s5.w3",
+                    "type": "word"
+                  },
+                  {
+                    "type": "space"
+                  },
+                  {
+                    "text": "give",
+                    "tid": "s5.w4",
+                    "type": "word"
+                  },
+                  {
+                    "type": "space"
+                  },
+                  {
+                    "text": "up",
+                    "tid": "s5.w5",
+                    "type": "word"
+                  }
+                ],
+                "note": "stay strong",
+                "ref": {
+                  "kind": "phrase",
+                  "uid": "org.example.golden/never-give-up"
+                },
+                "say": "never give up",
+                "style": [
+                  "i"
+                ],
+                "type": "span"
+              },
+              {
+                "text": ".\"",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s6",
+            "inlines": [
+              {
+                "text": "The",
+                "tid": "s6.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "children": [
+                  {
+                    "text": "knight",
+                    "tid": "s6.w1",
+                    "type": "word"
+                  }
+                ],
+                "hl": "blue",
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/knight"
+                },
+                "type": "span"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "promised",
+                "tid": "s6.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "to",
+                "tid": "s6.w3",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "keep",
+                "tid": "s6.w4",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "going",
+                "tid": "s6.w5",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          }
+        ],
+        "type": "reading"
+      },
+      {
+        "blocks": [
+          {
+            "inlines": [
+              {
+                "text": "Читай вслух и слушай аудио.",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "tone": "tip",
+        "type": "callout"
+      },
+      {
+        "alt": "Рыцарь",
+        "src": "images/knight.png",
+        "type": "image"
+      },
+      {
+        "lang": "en",
+        "sentences": [
+          {
+            "id": "s7",
+            "inlines": [
+              {
+                "text": "The",
+                "tid": "s7.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "children": [
+                  {
+                    "text": "knight",
+                    "tid": "s7.w1",
+                    "type": "word"
+                  }
+                ],
+                "hl": "purple",
+                "ref": {
+                  "kind": "word",
+                  "uid": "org.example.golden/knight"
+                },
+                "type": "span"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "went",
+                "tid": "s7.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "home",
+                "tid": "s7.w3",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s8",
+            "inlines": [
+              {
+                "text": "He",
+                "tid": "s8.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "was",
+                "tid": "s8.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "happy",
+                "tid": "s8.w2",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          }
+        ],
+        "type": "reading"
+      },
+      {
+        "items": [
+          "q1",
+          "q2"
+        ],
+        "type": "practice"
+      }
+    ],
+    "id": "knight",
+    "objectives": [
+      "silent-kn",
+      "future-simple"
+    ],
+    "title": {
+      "ru": "Храбрый рыцарь"
+    }
+  },
+  "media": [
+    {
+      "kind": "audio",
+      "path": "audio/story.wav",
+      "pos": "23:14"
+    },
+    {
+      "kind": "image",
+      "path": "images/knight.png",
+      "pos": "33:1"
+    }
+  ],
+  "warnings": [
+    "24:1: markup.word_not_in_lexicon: word `the` is not in the lexicon",
+    "24:32: markup.word_not_in_lexicon: word `was` is not in the lexicon",
+    "24:43: markup.word_not_in_lexicon: word `he` is not in the lexicon",
+    "24:46: markup.word_not_in_lexicon: word `said` is not in the lexicon",
+    "24:53: markup.word_not_in_lexicon: word `i` is not in the lexicon",
+    "24:55: markup.word_not_in_lexicon: word `don't` is not in the lexicon",
+    "24:61: markup.word_not_in_lexicon: word `fear` is not in the lexicon",
+    "24:70: markup.word_not_in_lexicon: word `dark` is not in the lexicon",
+    "24:77: markup.word_not_in_lexicon: word `mr` is not in the lexicon",
+    "24:81: markup.word_not_in_lexicon: word `smith` is not in the lexicon",
+    "24:87: markup.word_not_in_lexicon: word `smiled` is not in the lexicon",
+    "24:94: markup.word_not_in_lexicon: word `at` is not in the lexicon",
+    "24:97: markup.word_not_in_lexicon: word `him` is not in the lexicon",
+    "24:122: markup.word_not_in_lexicon: word `read` is not in the lexicon",
+    "26:2: markup.word_not_in_lexicon: word `i'm` is not in the lexicon",
+    "26:6: markup.word_not_in_lexicon: word `proud` is not in the lexicon",
+    "26:12: markup.word_not_in_lexicon: word `of` is not in the lexicon",
+    "26:15: markup.word_not_in_lexicon: word `you` is not in the lexicon",
+    "26:38: markup.word_not_in_lexicon: word `a` is not in the lexicon",
+    "26:45: markup.word_not_in_lexicon: word `must` is not in the lexicon",
+    "26:163: markup.word_not_in_lexicon: word `promised` is not in the lexicon",
+    "26:172: markup.word_not_in_lexicon: word `to` is not in the lexicon",
+    "26:175: markup.word_not_in_lexicon: word `keep` is not in the lexicon",
+    "26:180: markup.word_not_in_lexicon: word `going` is not in the lexicon",
+    "36:34: markup.word_not_in_lexicon: word `went` is not in the lexicon",
+    "36:39: markup.word_not_in_lexicon: word `home` is not in the lexicon",
+    "36:52: markup.word_not_in_lexicon: word `happy` is not in the lexicon"
+  ]
+}

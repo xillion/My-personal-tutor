@@ -1,0 +1,417 @@
+---
+source: crates/mpt-core/tests/golden.rs
+expression: value
+---
+{
+  "lesson": {
+    "blocks": [
+      {
+        "inlines": [
+          {
+            "text": "Энергия движения",
+            "type": "text"
+          }
+        ],
+        "level": 2,
+        "type": "heading"
+      },
+      {
+        "inlines": [
+          {
+            "text": "Тело массы ",
+            "type": "text"
+          },
+          {
+            "latex": "m",
+            "type": "math"
+          },
+          {
+            "text": " и скорости ",
+            "type": "text"
+          },
+          {
+            "latex": "v",
+            "type": "math"
+          },
+          {
+            "text": " обладает кинетической энергией.",
+            "type": "text"
+          }
+        ],
+        "type": "paragraph"
+      },
+      {
+        "blocks": [
+          {
+            "inlines": [
+              {
+                "text": "Кинетическая энергия: ",
+                "type": "text"
+              },
+              {
+                "latex": "E_k = \\frac{\\htmlData{t=mass}{m}\\,\\htmlData{t=velocity}{v}^2}{2}",
+                "type": "math"
+              },
+              {
+                "text": ", где ",
+                "type": "text"
+              },
+              {
+                "children": [
+                  {
+                    "text": "масса",
+                    "type": "text"
+                  }
+                ],
+                "ref": {
+                  "kind": "term",
+                  "uid": "org.example.golden/mass"
+                },
+                "type": "span"
+              },
+              {
+                "text": " измеряется в килограммах.",
+                "type": "text"
+              }
+            ],
+            "type": "paragraph"
+          }
+        ],
+        "type": "theory"
+      },
+      {
+        "latex": "E_k = \\frac{m v^2}{2}",
+        "ref": {
+          "kind": "formula",
+          "uid": "org.example.golden/kinetic-energy"
+        },
+        "type": "math_block"
+      },
+      {
+        "lang": "ru",
+        "sentences": [
+          {
+            "id": "s0",
+            "inlines": [
+              {
+                "text": "Кинетическая",
+                "tid": "s0.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "энергия",
+                "tid": "s0.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "зависит",
+                "tid": "s0.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "от",
+                "tid": "s0.w3",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "массы",
+                "tid": "s0.w4",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "и",
+                "tid": "s0.w5",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "скорости",
+                "tid": "s0.w6",
+                "type": "word"
+              },
+              {
+                "text": ",",
+                "type": "punct"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "т.е",
+                "tid": "s0.w7",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "от",
+                "tid": "s0.w8",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "двух",
+                "tid": "s0.w9",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "величин",
+                "tid": "s0.w10",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s1",
+            "inlines": [
+              {
+                "text": "Например",
+                "tid": "s1.w0",
+                "type": "word"
+              },
+              {
+                "text": ",",
+                "type": "punct"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "при",
+                "tid": "s1.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "массе",
+                "tid": "s1.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "2",
+                "tid": "s1.w3",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "кг",
+                "tid": "s1.w4",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "и",
+                "tid": "s1.w5",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "скорости",
+                "tid": "s1.w6",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "3",
+                "tid": "s1.w7",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "м",
+                "tid": "s1.w8",
+                "type": "word"
+              },
+              {
+                "text": "/",
+                "type": "punct"
+              },
+              {
+                "text": "с",
+                "tid": "s1.w9",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "энергия",
+                "tid": "s1.w10",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "равна",
+                "tid": "s1.w11",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "9",
+                "tid": "s1.w12",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "Дж",
+                "tid": "s1.w13",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          },
+          {
+            "id": "s2",
+            "inlines": [
+              {
+                "text": "Число",
+                "tid": "s2.w0",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "3,14",
+                "tid": "s2.w1",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "часто",
+                "tid": "s2.w2",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "используют",
+                "tid": "s2.w3",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "в",
+                "tid": "s2.w4",
+                "type": "word"
+              },
+              {
+                "type": "space"
+              },
+              {
+                "text": "расчётах",
+                "tid": "s2.w5",
+                "type": "word"
+              },
+              {
+                "text": ".",
+                "type": "punct"
+              }
+            ]
+          }
+        ],
+        "type": "reading"
+      },
+      {
+        "items": [
+          "m1"
+        ],
+        "type": "practice"
+      }
+    ],
+    "id": "kinetic-energy-lesson",
+    "objectives": [
+      "kinetic-energy",
+      "mass"
+    ],
+    "title": {
+      "ru": "Кинетическая энергия"
+    }
+  },
+  "media": [],
+  "warnings": [
+    "21:1: markup.word_not_in_lexicon: word `кинетическая` is not in the lexicon",
+    "21:14: markup.word_not_in_lexicon: word `энергия` is not in the lexicon",
+    "21:22: markup.word_not_in_lexicon: word `зависит` is not in the lexicon",
+    "21:30: markup.word_not_in_lexicon: word `от` is not in the lexicon",
+    "21:33: markup.word_not_in_lexicon: word `массы` is not in the lexicon",
+    "21:39: markup.word_not_in_lexicon: word `и` is not in the lexicon",
+    "21:41: markup.word_not_in_lexicon: word `скорости` is not in the lexicon",
+    "21:51: markup.word_not_in_lexicon: word `т.е` is not in the lexicon",
+    "21:59: markup.word_not_in_lexicon: word `двух` is not in the lexicon",
+    "21:64: markup.word_not_in_lexicon: word `величин` is not in the lexicon",
+    "21:73: markup.word_not_in_lexicon: word `например` is not in the lexicon",
+    "21:83: markup.word_not_in_lexicon: word `при` is not in the lexicon",
+    "21:87: markup.word_not_in_lexicon: word `массе` is not in the lexicon",
+    "21:95: markup.word_not_in_lexicon: word `кг` is not in the lexicon",
+    "21:111: markup.word_not_in_lexicon: word `м` is not in the lexicon",
+    "21:113: markup.word_not_in_lexicon: word `с` is not in the lexicon",
+    "21:123: markup.word_not_in_lexicon: word `равна` is not in the lexicon",
+    "21:131: markup.word_not_in_lexicon: word `дж` is not in the lexicon",
+    "21:135: markup.word_not_in_lexicon: word `число` is not in the lexicon",
+    "21:146: markup.word_not_in_lexicon: word `часто` is not in the lexicon",
+    "21:152: markup.word_not_in_lexicon: word `используют` is not in the lexicon",
+    "21:163: markup.word_not_in_lexicon: word `в` is not in the lexicon",
+    "21:165: markup.word_not_in_lexicon: word `расчетах` is not in the lexicon"
+  ]
+}

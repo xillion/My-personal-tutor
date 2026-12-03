@@ -1,0 +1,17 @@
+---
+source: crates/mpt-core/tests/golden.rs
+expression: text
+---
+8:8: markup.ref_kind_mismatch: `w=mass` refers to a Term entry
+10:5: markup.unknown_entry: unknown lexicon entry `nope`
+12:14: markup.multiple_refs: a span can have at most one of `w`, `p`, `t`, `f`
+14:5: markup.unknown_rule: unknown rule `nope`
+16:5: markup.unknown_attr: unknown attribute `bogus`
+18:5: markup.invalid_attr_value: invalid value `pink` for attribute `hl`
+20:1: markup.unsupported: unsupported markdown: blockquote
+22:6: markup.display_math_inline: display math `$$…$$` must be a paragraph of its own
+24:1: markup.external_media: media path must be relative to the lesson: `https://example.com/bad.png`
+27:1: markup.span_splits_word: in `reading` a span must cover whole words
+30:15: markup.unknown_quiz_item: unknown quiz item `q9`
+33:5: markup.unknown_container: unknown container `game`
+37:1: markup.unclosed_container: container `reading` is not closed with `:::`

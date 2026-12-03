@@ -326,7 +326,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 Приёмка: `just gen` генерирует схемы; тесты round-trip (serde) для примеров из `02_COURSE_FORMAT.md`.
 Итог: решения — ADR-25; specta в `mpt-core` не добавлен (DTO — в `src-tauri`), YAML — `serde-saphyr`.
 
-### [~] T-102 Парсер разметки и токенизатор — `rust-core` · L (разбита на T-102.1–T-102.6)
+### [x] T-102 Парсер разметки и токенизатор — `rust-core` · L (разбита на T-102.1–T-102.6)
 Зависит от: T-101
 - Markdown: `pulldown-cmark` (GFM-таблицы, math) + собственный разбор `[..]{..}` и `::: kind {..}`.
 - Токенизатор: `unicode-segmentation` + правила апострофов/дефисов/чисел по языку; разбиение на предложения.
@@ -384,7 +384,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 спане с `w|p` без ссылки; предупреждения о словах — одно на форму; `markup.span_splits_word`;
 `parse_lesson` на примере §1.2 формата даёт ожидаемый AST.
 
-#### [ ] T-102.6 Golden-снапшоты и свойства `parse_lesson` — `dsh` · S
+#### [x] T-102.6 Golden-снапшоты и свойства `parse_lesson` — `dsh` · S
 Зависит от: T-102.5
 - `crates/mpt-core/tests/golden/` — 3 фикстуры (`en-story`, `math-energy`, `errors`) и
   снапшоты `insta` (`assert_json_snapshot!`, файлы `.snap` в git); `proptest` для `parse_lesson`.

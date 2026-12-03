@@ -1,0 +1,25 @@
+- id: mass
+  kind: term
+  headword: { ru: масса }
+  symbol: m
+  unit: кг
+  definition: { ru: "Мера инертности тела." }
+- id: velocity
+  kind: term
+  headword: { ru: скорость }
+  symbol: v
+  unit: м/с
+  definition: { ru: "Быстрота изменения положения тела." }
+- id: kinetic-energy
+  kind: formula
+  headword: { ru: "кинетическая энергия" }
+  latex: 'E_k = \frac{m v^2}{2}'
+  parts: { m: mass, v: velocity }
+  definition: { ru: "Энергия движения тела." }
+- id: free-fall-acceleration
+  kind: constant
+  headword: { ru: "ускорение свободного падения" }
+  symbol: g
+  value: "9,8"
+  unit: м/с²
+  definition: { ru: "Ускорение падающего тела без сопротивления воздуха." }

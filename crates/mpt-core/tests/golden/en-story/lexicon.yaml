@@ -1,0 +1,56 @@
+- id: knight
+  kind: word
+  lang: en
+  headword: knight
+  pos: noun
+  ipa: /naɪt/
+  translations: { ru: [рыцарь] }
+  rules: [silent-kn]
+- id: knife
+  kind: word
+  lang: en
+  headword: knife
+  pos: noun
+  translations: { ru: [нож] }
+  rules: [silent-kn]
+- id: sword
+  kind: word
+  lang: en
+  headword: sword
+  pos: noun
+  translations: { ru: [меч] }
+- id: book
+  kind: word
+  lang: en
+  headword: book
+  pos: noun
+  translations: { ru: [книга] }
+- id: hero
+  kind: word
+  lang: en
+  headword: hero
+  pos: noun
+  translations: { ru: [герой] }
+- id: brave
+  kind: word
+  lang: en
+  headword: brave
+  pos: adjective
+  translations: { ru: [храбрый] }
+- id: well-known
+  kind: word
+  lang: en
+  headword: well-known
+  pos: adjective
+  translations: { ru: [известный] }
+- id: promise
+  kind: word
+  lang: en
+  headword: promise
+  pos: verb
+  translations: { ru: [обещать] }
+- id: never-give-up
+  kind: phrase
+  lang: en
+  headword: "never give up"
+  translations: { ru: ["никогда не сдаваться"] }

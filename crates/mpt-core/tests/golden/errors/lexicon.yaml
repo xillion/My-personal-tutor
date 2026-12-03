@@ -1,0 +1,29 @@
+- id: knight
+  kind: word
+  lang: en
+  headword: knight
+  translations: { ru: [рыцарь] }
+- id: k
+  kind: word
+  lang: en
+  headword: K
+  translations: { ru: [буква K] }
+- id: night
+  kind: word
+  lang: en
+  headword: night
+  translations: { ru: [ночь] }
+- id: came
+  kind: word
+  lang: en
+  headword: came
+  translations: { ru: [пришёл] }
+- id: mass
+  kind: term
+  headword: { ru: масса }
+  definition: { ru: "Мера инертности." }
+- id: never-give-up
+  kind: phrase
+  lang: en
+  headword: "never give up"
+  translations: { ru: ["не сдаваться"] }
