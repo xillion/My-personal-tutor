@@ -78,7 +78,7 @@ describe('touch targets and navigation (T-005.4)', () => {
     // Отмена есть, когда профили уже существуют: submit + cancel.
     await assertTouchTargets(browser, `${FORM} button`, { count: 2 });
     const cancel = await browser.$(`${FORM} button[type="button"]`);
-    // Состояние для сообщения об ошибке: что лежит в точке клика (KI-031, WebKitGTK 2.52).
+    // Состояние для сообщения об ошибке: что лежит в точке кнопки (KI-032, WebKitGTK 2.52).
     const probe = () =>
       browser.execute((el) => {
         const r = el.getBoundingClientRect();
@@ -92,7 +92,10 @@ describe('touch targets and navigation (T-005.4)', () => {
         });
       }, cancel);
     const beforeClick = await probe();
-    await cancel.click();
+    // Клавиатура, а не клик: на WebKitGTK 2.52 (ubuntu-24.04) клик WebDriver по «Отмена»
+    // фокусирует кнопку, но форма не закрывается (KI-032); локально (2.54) клик работает.
+    await browser.execute((el) => el.focus(), cancel);
+    await browser.keys('Enter');
     await browser
       .waitUntil(
         async () =>
