@@ -2,7 +2,7 @@
 #
 # - Тег `vX.Y.Z-alpha.N` / `vX.Y.Z-beta.N` → сборка на трёх ОС → черновик GitHub Release
 #   с `prerelease: true`; публикует его владелец вручную после просмотра.
-# - `workflow_dispatch` и push в `task/**` с изменением файлов конвейера — пробный прогон
+# - `workflow_dispatch` — пробный прогон (до MVP автозапуска на ветках нет)
 #   (dry-run): те же сборки и проверки, установщики только в артефактах запуска, без Release.
 # Actions зафиксированы полным SHA коммита (комментарий — версия тега), как в ci.yml.
 name: Prerelease
@@ -10,18 +10,6 @@ name: Prerelease
 on:
   push:
     tags: ['v*.*.*-alpha.*', 'v*.*.*-beta.*']
-    # Фильтр путей действует только на ветки: для тегов GitHub его не применяет.
-    branches: ['task/**']
-    paths:
-      - .github/workflows/prerelease.yml
-      - .github/prerelease-notes.md
-      - scripts/release-meta.mjs
-      - scripts/check-release-bundle.mjs
-      - scripts/third-party-notices.mjs
-      - licenses/**
-      - src-tauri/tauri.conf.json
-      - src-tauri/tauri.dist.conf.json
-      - src-tauri/tauri.alpha.conf.json
   workflow_dispatch:
     inputs:
       channel:

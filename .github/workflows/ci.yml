@@ -4,10 +4,9 @@
 name: CI
 
 on:
-  push:
-    # До MVP задачи идут через ветки task/* без PR (слияние fast-forward в main).
-    branches: [main, 'task/**']
-  pull_request:
+  # До MVP CI не запускается автоматически (решение владельца 2026-12-03: проверки — локальный
+  # `just check`, E2E — `just e2e` при изменениях UI). Ручной запуск: `gh workflow run CI --ref <ветка>`.
+  # После MVP вернуть push/pull_request и защиту main (обсудить полный цикл CI/CD).
   workflow_dispatch:
 
 concurrency:
