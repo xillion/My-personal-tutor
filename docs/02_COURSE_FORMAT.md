@@ -360,6 +360,7 @@ overrides:
 | Команда | Что делает |
 |---------|-----------|
 | `mptc check <dir> [--json]` | парсинг + валидация (§2.1), вывод `file:line:col: severity: code: message` или JSON (§2.2), код выхода ≠ 0 при ошибках |
+| `mptc media <dir>` | перекодирует аудио и изображения в `media/<sha256[0..16]>.<ext>` (ffmpeg), кэш `.mptc-cache/media`, печатает длительность аудио |
 | `mptc align <dir> [--aligner whisperx]` | для каждого `reading` с `audio` вызывает внешний выравниватель, сопоставляет слова с токенами, пишет `.mptc-cache/timings/*.json`, печатает покрытие |
 | `mptc build <dir> -o out.mpt` | check → перекодирование медиа (ffmpeg) → сборка AST → пакет |
 | `mptc watch <dir>` | пересборка при изменениях (для dev-режима приложения) |

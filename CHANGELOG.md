@@ -88,6 +88,12 @@
   `ui_lang`, таймкоды; предупреждение `lexicon.unused_entry`. Вывод `file:line:col: severity: code:
   message` или JSON (§2.2), код выхода 1 при ошибках. Каталог читается без перехода по симлинкам,
   с лимитами глубины, числа и размера файлов. 24 фикстуры `crates/mptc/tests/fixtures/`. (T-103)
+- Медиа-конвейер `mptc media <dir>` (T-104, ADR-12): ffmpeg — аудио в AAC `.m4a` моно 64 kbps с
+  нормализацией EBU R128 (−16 LUFS) и длительностью через ffprobe; jpg/webp → webp, png → png
+  (до 1600 px), svg копируется. Кэш `.mptc-cache/media` по SHA-256 исходника и рецепта: повторная
+  сборка не вызывает ffmpeg и работает без него; имена в пакете — `<sha256[0..16]>.<ext>`
+  результата. `MPTC_FFMPEG`/`MPTC_FFPROBE`, понятная ошибка без ffmpeg. Зависимость `sha2` 0.10
+  (MIT/Apache-2.0, уже была в дереве транзитивно). (T-104)
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

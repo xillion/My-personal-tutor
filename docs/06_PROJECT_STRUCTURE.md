@@ -56,6 +56,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `crates/mptc/` | есть: `--version`, `--help`, `schema --out <dir>` (T-101), `check` (T-103) | CLI-компилятор курсов: `check` (T-103), `build` (T-106), `align` (T-105) |
 | `mptc/src/schema.rs` | есть (T-101) | `mptc schema`: пишет `schemas/*.schema.json`, удаляет устаревшие |
 | `mptc/src/check.rs` | есть (T-103) | `mptc check <dir> [--json]`: снимок каталога → `check_course` → вывод (§2.2 формата) |
+| `mptc/src/media.rs` | есть (T-104) | ffmpeg-конвейер медиа, кэш `.mptc-cache/media` |
 | `mptc/tests/cli.rs` | есть | Интеграционные тесты бинаря: коды выхода, не-UTF-8 аргументы |
 | `mptc/tests/fixtures/` | есть (T-103) | Курсы `good-minimal`, `warn-unused`, `bad-*` — по одному коду ошибки на курс |
 

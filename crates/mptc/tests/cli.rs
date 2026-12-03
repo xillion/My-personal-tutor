@@ -239,3 +239,96 @@ fn missing_directory_is_cli_error() {
     let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
     assert!(stderr.contains("not a directory"), "stderr: {stderr}");
 }
+
+#[cfg(unix)]
+#[test]
+fn media_transcodes_then_reuses_the_cache() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+
+    let dir = std::env::temp_dir().join(format!("mptc-cli-media-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("audio")).expect("create course dirs");
+    std::fs::write(dir.join("audio/story.wav"), b"wav-bytes").expect("write wav");
+    std::fs::write(dir.join("logo.svg"), b"<svg/>").expect("write svg");
+
+    let ffmpeg = dir.join("fake-ffmpeg.sh");
+    std::fs::write(
+        &ffmpeg,
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"-version\" ]; then exit 0; fi\n\
+         input=\nlast=\nprev=\n\
+         for arg in \"$@\"; do\n\
+         \x20 if [ \"$prev\" = \"-i\" ]; then input=\"$arg\"; fi\n\
+         \x20 prev=\"$arg\"\n\
+         \x20 last=\"$arg\"\n\
+         done\n\
+         printf 'fake:' > \"$last\"\n\
+         cat \"$input\" >> \"$last\"\n",
+    )
+    .expect("write fake ffmpeg");
+    let ffprobe = dir.join("fake-ffprobe.sh");
+    std::fs::write(&ffprobe, "#!/bin/sh\nprintf '12.5\\n'\n").expect("write fake ffprobe");
+    for script in [&ffmpeg, &ffprobe] {
+        let mut permissions = std::fs::metadata(script)
+            .expect("script metadata")
+            .permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(script, permissions).expect("chmod script");
+    }
+
+    let run = |binary: &Path, probe: &Path| -> Output {
+        mptc()
+            .arg("media")
+            .arg(&dir)
+            .env("MPTC_FFMPEG", binary)
+            .env("MPTC_FFPROBE", probe)
+            .output()
+            .expect("run mptc")
+    };
+
+    let first = run(&ffmpeg, &ffprobe);
+    assert_eq!(
+        first.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let stdout = String::from_utf8(first.stdout).expect("utf-8 stdout");
+    assert_eq!(stdout.lines().count(), 2, "stdout: {stdout}");
+    assert!(stdout.contains("audio/story.wav -> media/"), "{stdout}");
+    assert!(stdout.contains("(12.50 s)"), "{stdout}");
+    assert!(stdout.contains("logo.svg -> media/"), "{stdout}");
+    assert_eq!(
+        String::from_utf8(first.stderr).expect("utf-8 stderr"),
+        "mptc: 2 files, 2 transcoded, 0 cached, 0 errors\n"
+    );
+
+    let second = run(&ffmpeg, &ffprobe);
+    assert_eq!(
+        second.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+    let stdout = String::from_utf8(second.stdout).expect("utf-8 stdout");
+    assert_eq!(stdout.lines().count(), 2, "stdout: {stdout}");
+    assert!(
+        stdout.lines().all(|line| line.ends_with(" [cached]")),
+        "stdout: {stdout}"
+    );
+    assert_eq!(
+        String::from_utf8(second.stderr).expect("utf-8 stderr"),
+        "mptc: 2 files, 0 transcoded, 2 cached, 0 errors\n"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn media_without_directory_is_usage_error() {
+    let out = mptc().arg("media").output().expect("run mptc");
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
+    assert!(stderr.contains("mptc media <dir>"), "stderr: {stderr}");
+}

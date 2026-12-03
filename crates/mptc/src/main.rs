@@ -1,9 +1,10 @@
 //! `mptc` — CLI-компилятор курсов My Personal Tutor.
 //!
-//! Подкоманды: `schema --out <dir>` (T-101), `check <dir> [--json]` (T-103). `align`, `build`
-//! появятся в T-105, T-106.
+//! Подкоманды: `schema --out <dir>` (T-101), `check <dir> [--json]` (T-103),
+//! `media <dir>` (T-104). `align`, `build` появятся в T-105, T-106.
 
 mod check;
+mod media;
 mod schema;
 
 use std::ffi::OsString;
@@ -13,7 +14,7 @@ use std::process::ExitCode;
 /// Код выхода при ошибке использования CLI (как у `clap`).
 const USAGE_ERROR: u8 = 2;
 
-const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>\n       mptc check <dir> [--json]";
+const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>\n       mptc check <dir> [--json]\n       mptc media <dir>";
 
 /// Результат разбора аргументов командной строки.
 #[derive(Debug, PartialEq, Eq)]
@@ -28,6 +29,10 @@ enum Action {
     Check {
         dir: PathBuf,
         json: bool,
+    },
+    /// Перекодировать медиа курса в контент-адресуемый кэш.
+    Media {
+        dir: PathBuf,
     },
 }
 
@@ -61,6 +66,7 @@ fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, ArgsE
         Some("--help" | "-h") => Action::Help,
         Some("schema") => parse_schema_args(&mut args)?,
         Some("check") => parse_check_args(&mut args)?,
+        Some("media") => parse_media_args(&mut args)?,
         _ => return Err(unknown(&first)),
     };
     match args.next() {
@@ -102,6 +108,22 @@ fn parse_check_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action,
     Ok(Action::Check { dir, json })
 }
 
+/// `media <dir>`; ровно один позиционный аргумент, флагов нет.
+fn parse_media_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action, ArgsError> {
+    let mut dir = None;
+    for arg in args {
+        if arg.to_string_lossy().starts_with('-') {
+            return Err(unknown(&arg));
+        }
+        if dir.is_some() {
+            return Err(unknown(&arg));
+        }
+        dir = Some(PathBuf::from(arg));
+    }
+    let dir = dir.ok_or(ArgsError::Missing)?;
+    Ok(Action::Media { dir })
+}
+
 fn unknown(arg: &OsString) -> ArgsError {
     ArgsError::Unknown(arg.to_string_lossy().into_owned())
 }
@@ -132,6 +154,7 @@ fn main() -> ExitCode {
             }
         },
         Ok(Action::Check { dir, json }) => check::run(&dir, json),
+        Ok(Action::Media { dir }) => media::run(&dir),
         Err(err) => {
             eprintln!("{err}");
             ExitCode::from(USAGE_ERROR)
@@ -217,6 +240,25 @@ mod tests {
         assert_eq!(
             parse_args(args(&["check", "x", "--verbose"])),
             Err(ArgsError::Unknown("--verbose".into()))
+        );
+    }
+
+    #[test]
+    fn media_requires_exactly_one_directory() {
+        assert_eq!(
+            parse_args(args(&["media", "x"])),
+            Ok(Action::Media {
+                dir: PathBuf::from("x")
+            })
+        );
+        assert_eq!(parse_args(args(&["media"])), Err(ArgsError::Missing));
+        assert_eq!(
+            parse_args(args(&["media", "x", "y"])),
+            Err(ArgsError::Unknown("y".into()))
+        );
+        assert_eq!(
+            parse_args(args(&["media", "x", "--json"])),
+            Err(ArgsError::Unknown("--json".into()))
         );
     }
 

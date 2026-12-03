@@ -26,6 +26,9 @@ specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 specta-typescript = "=0.0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# SHA-256 контент-адресуемых медиа в `mptc` (T-104, ADR-12/ADR-18); 0.10 — та же версия,
+# что уже в `Cargo.lock` для импортёра. Hex-кодирование — вручную, без `hex`.
+sha2 = "0.10"
 # JSON Schema формата курса из типов `mpt-core::model` (ADR-03, ADR-23: 1.x).
 schemars = "1.2.3"
 # YAML исходников курса (ADR-25): без unsafe-паник, лимиты на вход; serde_yaml снят с поддержки.
