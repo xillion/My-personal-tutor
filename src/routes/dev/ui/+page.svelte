@@ -37,7 +37,8 @@
   const section = 'flex flex-col gap-3 rounded-card border border-border bg-surface p-4';
 </script>
 
-{#if import.meta.env.DEV}
+<!-- Условие — литералы сборки, а не devPageEnabled(): так в релизе разметка вырезается целиком. -->
+{#if import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1'}
   <main class="mx-auto flex max-w-4xl flex-col gap-8 p-6 font-reading text-ink">
     <h1 class="text-4xl font-bold">{m.dev_ui_title()}</h1>
 
@@ -87,7 +88,7 @@
       </div>
     </section>
 
-    <section class={section}>
+    <section class={section} data-testid="dev-ui-buttons">
       <h2 class={sectionTitle}>{m.dev_ui_buttons()}</h2>
       <div class="flex flex-wrap items-center gap-3">
         <Button onclick={() => undefined}>{m.dev_ui_button_primary()}</Button>
@@ -99,7 +100,7 @@
       </div>
     </section>
 
-    <section class={section}>
+    <section class={section} data-testid="dev-ui-icon-buttons">
       <h2 class={sectionTitle}>{m.dev_ui_icon_buttons()}</h2>
       <div class="flex flex-wrap items-center gap-3">
         <IconButton label={m.dev_ui_icon_search()} variant="primary">

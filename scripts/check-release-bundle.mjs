@@ -17,8 +17,11 @@ import { pathToFileURL } from 'node:url';
 
 /** Маркеры стенда спайков: имена команд `spike_*` и компонент стенда. */
 export const SPIKES_MARKERS = ['spike_', 'SpikesStand'];
-/** `ping-output` — `data-testid` вывода `app_ping` на `/dev`, по нему его находит смоук E2E. */
-export const DEV_PAGE_MARKERS = ['ping-output'];
+/**
+ * `ping-output` — `data-testid` вывода `app_ping` на `/dev` (смоук E2E), `dev-ui-buttons` —
+ * секция кнопок витрины `/dev/ui` (touch-targets E2E, T-005.4).
+ */
+export const DEV_PAGE_MARKERS = ['ping-output', 'dev-ui-buttons'];
 export const FORBIDDEN_MARKERS = [...SPIKES_MARKERS, ...DEV_PAGE_MARKERS];
 /** Маркер, который обязан быть в alpha-сборке: без него стенд молча выпал бы из неё. */
 export const REQUIRED_SPIKES_MARKER = 'spike_';

@@ -1,12 +1,13 @@
 // Доступ к dev-маршрутам (docs/01_ARCHITECTURE.md §4a).
 //
-// `/dev` — `vite dev` / `tauri dev` и debug-сборка `just build-e2e` (`VITE_MPT_E2E=1`, T-007):
-// смоук E2E жмёт `app_ping` на `/dev` под настоящей CSP, без dev-сервера. `/dev/spikes` — ещё и
+// `/dev` и `/dev/ui` — `vite dev` / `tauri dev` и debug-сборка `just build-e2e` (`VITE_MPT_E2E=1`,
+// T-007): смоук E2E жмёт `app_ping` на `/dev` под настоящей CSP, без dev-сервера, а
+// touch-targets меряет кнопки витрины `/dev/ui` (T-005.4). `/dev/spikes` — ещё и
 // в debug-сборке `just build-spikes` (`VITE_MPT_SPIKES=1`): в `tauri dev` CSP не применяется,
 // а спайкам нужна настоящая CSP и прогон на Windows без dev-сервера. В обычном `pnpm build` оба
 // маршрута — 404, а разметка `/dev` в build/ не попадает (`pnpm check:release-bundle`).
 
-/** Доступна ли страница `/dev`. */
+/** Доступны ли страницы `/dev` и `/dev/ui`. */
 export function devPageEnabled(): boolean {
   return import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1';
 }

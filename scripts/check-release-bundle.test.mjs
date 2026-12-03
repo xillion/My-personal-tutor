@@ -17,6 +17,10 @@ describe('findMarkers', () => {
     ]);
   });
 
+  it('reports the /dev/ui showcase markup (open only in the E2E build)', () => {
+    expect(findMarkers('<section data-testid="dev-ui-buttons">')).toEqual(['dev-ui-buttons']);
+  });
+
   it('accepts release code without stand markers', () => {
     expect(findMarkers('invoke("app_ping"); const spikesPageEnabled = !1;')).toEqual([]);
   });
@@ -46,6 +50,7 @@ describe('FORBIDDEN_MARKERS stay in sync with the sources they guard', () => {
   it('every marker still occurs in the guarded source files', () => {
     const sources = [
       read('src/routes/dev/+page.svelte'),
+      read('src/routes/dev/ui/+page.svelte'),
       read('src/routes/dev/spikes/+page.svelte'),
       read('src/lib/ipc/bindings.spikes.ts'),
     ].join('\n');

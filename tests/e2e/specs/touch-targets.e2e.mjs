@@ -1,0 +1,123 @@
+// Зоны нажатия ≥ 48×48 px в реальном WebView и переход по навигации (T-005.4).
+// Экран профилей (выбор и создание), пункты навигации, клавиши ParentGate на `/settings`,
+// кнопки витрины `/dev/ui` (открыта в E2E-сборке, `VITE_MPT_E2E=1`). Селекторы — data-testid
+// и href, не текст UI. Окно 1024×768 — боковая навигация (нижняя — при ширине < 900 px).
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import { enterShell, waitForProfileScreen } from '../helpers/profile.mjs';
+import { assertTouchTargets } from '../helpers/touch.mjs';
+import { startApp, TIMEOUT_MS } from '../support/app.mjs';
+
+/** @type {import('../support/app.mjs').RunningApp} */
+let app;
+
+before(async () => {
+  app = await startApp();
+});
+
+after(async () => {
+  await app?.stop();
+});
+
+const FORM = '[data-testid="profile-create-form"]';
+
+/**
+ * Ждёт, пока `location.pathname` не станет `path`.
+ * @param {string} path
+ */
+async function waitForPath(path) {
+  const { browser } = app;
+  await browser.waitUntil(async () => (await browser.execute(() => location.pathname)) === path, {
+    timeout: TIMEOUT_MS,
+    timeoutMsg: `не открылся маршрут ${path}`,
+  });
+}
+
+/** Проверяет форму создания профиля: аватарки, уровни, поле имени и кнопки. */
+async function assertCreateFormTargets() {
+  const { browser } = app;
+  await assertTouchTargets(browser, '[data-testid="avatar-option"]');
+  await assertTouchTargets(browser, `${FORM} fieldset label`);
+  await assertTouchTargets(browser, `${FORM} input[name="displayName"]`, { count: 1 });
+  await assertTouchTargets(browser, `${FORM} button`);
+}
+
+describe('touch targets and navigation (T-005.4)', () => {
+  it('profile screen: create form or picker on start', async () => {
+    const { browser } = app;
+    // Свежая песочница — форма; на Windows профиль может остаться от прошлого прогона (KI-024).
+    if ((await waitForProfileScreen(browser)) === 'create') await assertCreateFormTargets();
+    else await assertTouchTargets(browser, '[data-testid="profile-option"]');
+    await enterShell(browser);
+  });
+
+  it('navigation items and the profile switch', async () => {
+    const { browser } = app;
+    const boxes = await assertTouchTargets(browser, 'nav a');
+    assert.ok(boxes.length >= 4, `пунктов навигации ${boxes.length}`);
+    await assertTouchTargets(browser, '[data-testid="profile-switch"]', { count: 1 });
+  });
+
+  it('profile picker: avatars of profiles and the add button', async () => {
+    const { browser } = app;
+    await browser.$('[data-testid="profile-switch"]').click();
+    await browser.$('[data-testid="profile-option"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+    await assertTouchTargets(browser, '[data-testid="profile-option"]');
+    await assertTouchTargets(browser, '[data-testid="profile-add"]', { count: 1 });
+  });
+
+  it('profile create form opened from the picker (with cancel)', async () => {
+    const { browser } = app;
+    await browser.$('[data-testid="profile-add"]').click();
+    await browser.$(FORM).waitForDisplayed({ timeout: TIMEOUT_MS });
+    await assertCreateFormTargets();
+    // Отмена есть, когда профили уже существуют: submit + cancel.
+    await assertTouchTargets(browser, `${FORM} button`, { count: 2 });
+    await browser.$(`${FORM} button[type="button"]`).click();
+    await browser.$('[data-testid="profile-option"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+    await enterShell(browser);
+  });
+
+  it('clicking a[href="/vocab"] opens /vocab and marks the item aria-current', async () => {
+    const { browser } = app;
+    const link = browser.$('nav a[href="/vocab"]');
+    await link.waitForClickable({ timeout: TIMEOUT_MS });
+    await link.click();
+    await waitForPath('/vocab');
+    await browser.waitUntil(async () => (await link.getAttribute('aria-current')) === 'page', {
+      timeout: TIMEOUT_MS,
+      timeoutMsg: 'у a[href="/vocab"] нет aria-current="page"',
+    });
+    const current = await browser.execute(() =>
+      Array.from(document.querySelectorAll('nav a[aria-current]')).map((a) =>
+        a.getAttribute('href'),
+      ),
+    );
+    assert.deepEqual(current, ['/vocab']);
+  });
+
+  it('/settings: 12 ParentGate keys', async () => {
+    const { browser } = app;
+    await browser.$('nav a[href="/settings"]').click();
+    await waitForPath('/settings');
+    await browser.$('[data-testid="parent-gate-key-0"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+    await assertTouchTargets(browser, '[data-testid^="parent-gate-key-"]', { count: 12 });
+  });
+
+  it('/dev/ui: Button and IconButton examples', async () => {
+    const { browser } = app;
+    // Ссылки на витрину в UI нет: клик по временной ссылке — клиентский переход SvelteKit,
+    // без перезагрузки страницы (URL схемы приложения на Linux и Windows разные).
+    await browser.execute(() => {
+      const a = document.createElement('a');
+      a.href = '/dev/ui';
+      document.body.append(a);
+      a.click();
+      a.remove();
+    });
+    await waitForPath('/dev/ui');
+    await browser.$('[data-testid="dev-ui-buttons"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+    await assertTouchTargets(browser, '[data-testid="dev-ui-buttons"] button', { count: 6 });
+    await assertTouchTargets(browser, '[data-testid="dev-ui-icon-buttons"] button', { count: 5 });
+  });
+});

@@ -6,7 +6,10 @@
 ```
 tests/e2e/
 ├─ support/app.mjs      запуск tauri-driver и сессии WebDriver, песочница данных (Linux)
-└─ specs/*.e2e.mjs      сценарии; сейчас — smoke.e2e.mjs (окно, /dev, app_ping)
+├─ helpers/profile.mjs  вход в оболочку: создать профиль или выбрать существующий (KI-024)
+├─ helpers/touch.mjs    проверка зон нажатия ≥ 48×48 px (getBoundingClientRect, допуск 0.5 px)
+└─ specs/*.e2e.mjs      сценарии: smoke.e2e.mjs (окно, /dev, app_ping),
+                        touch-targets.e2e.mjs (зоны нажатия, навигация, ParentGate, /dev/ui)
 ```
 
 | ОС | Нативный драйвер | Статус |
@@ -18,9 +21,9 @@ tests/e2e/
 ## Сборка для E2E
 
 `just e2e` = `just build-e2e` (`tauri build --debug --no-bundle` с `VITE_MPT_E2E=1`) +
-`pnpm test:e2e`. Флаг открывает страницу `/dev` вне `vite dev`, чтобы смоук проверял IPC под
-настоящей CSP (`docs/01_ARCHITECTURE.md` §4a). Спайк-команд в этой сборке нет; в обычном
-`pnpm build` страница `/dev` отвечает 404, а её разметки нет в `build/` (`pnpm check:release-bundle`).
+`pnpm test:e2e`. Флаг открывает страницы `/dev` и `/dev/ui` вне `vite dev`, чтобы смоук проверял IPC под
+настоящей CSP, а touch-targets мерил кнопки витрины (`docs/01_ARCHITECTURE.md` §4a). Спайк-команд в этой сборке нет; в обычном
+`pnpm build` эти страницы отвечают 404, а их разметки нет в `build/` (`pnpm check:release-bundle`).
 
 Бинарь — `target/debug/my-personal-tutor[.exe]`; `just build-spikes` пишет тот же файл, поэтому
 `just e2e` всегда пересобирает. Прогон уже собранного бинаря: `pnpm test:e2e`.
@@ -92,6 +95,8 @@ xvfb-run --auto-servernum just e2e   # Linux без дисплея — как в
 
 ## Правила для новых сценариев
 
+- Шаг «войти в оболочку» — `enterShell()` из `helpers/profile.mjs`: на Windows профиль может
+  остаться от прошлого прогона (KI-024).
 - Синхронизация только ожиданием условий (`waitForDisplayed`, `waitUntil`), без `sleep`.
 - Селекторы — `href`, роли, `data-testid`; не текст UI (он зависит от локали).
 - Поле ввода с `bind:value` заполнять через `browser.execute` с событием `input` (см.
