@@ -56,13 +56,29 @@ fn locate_tool(tool: &'static str, env: &str) -> Result<PathBuf, MediaError> {
 
 /// Проверка `<bin> -version`: запускается и завершается с кодом 0.
 fn tool_is_available(bin: &Path) -> bool {
-    Command::new(bin)
+    let mut command = Command::new(bin);
+    command
         .arg("-version")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+        .stderr(Stdio::null());
+    run_output(&mut command).is_ok_and(|output| output.status.success())
+}
+
+/// `Command::output` с повтором при `ETXTBSY`: исполняемый файл, только что записанный
+/// (скрипт-заглушка в тестах, свежая установка), может быть ещё открыт на запись в дочернем
+/// процессе, порождённом другим потоком между `write` и `close`.
+fn run_output(command: &mut Command) -> std::io::Result<std::process::Output> {
+    let mut attempt = 0;
+    loop {
+        match command.output() {
+            Err(err) if err.kind() == std::io::ErrorKind::ExecutableFileBusy && attempt < 20 => {
+                attempt += 1;
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            other => return other,
+        }
+    }
 }
 
 /// Рецепт перекодирования. Id — часть ключа кэша: изменил рецепт — измени id.
@@ -409,7 +425,7 @@ fn run_ffmpeg(tools: &Tools, recipe: Recipe, src: &Path, out: &Path) -> Result<(
     }
     command.arg(out);
 
-    let output = command.output().map_err(|source| MediaError::Io {
+    let output = run_output(&mut command).map_err(|source| MediaError::Io {
         path: tools.ffmpeg.clone(),
         source,
     })?;
@@ -426,7 +442,8 @@ fn run_ffmpeg(tools: &Tools, recipe: Recipe, src: &Path, out: &Path) -> Result<(
 
 /// Длительность аудио из `ffprobe`; должна быть конечной и > 0.
 fn probe_duration(tools: &Tools, path: &Path) -> Result<f64, MediaError> {
-    let output = Command::new(&tools.ffprobe)
+    let mut command = Command::new(&tools.ffprobe);
+    command
         .args([
             "-v",
             "error",
@@ -435,12 +452,11 @@ fn probe_duration(tools: &Tools, path: &Path) -> Result<f64, MediaError> {
             "-of",
             "default=noprint_wrappers=1:nokey=1",
         ])
-        .arg(path)
-        .output()
-        .map_err(|source| MediaError::Io {
-            path: tools.ffprobe.clone(),
-            source,
-        })?;
+        .arg(path);
+    let output = run_output(&mut command).map_err(|source| MediaError::Io {
+        path: tools.ffprobe.clone(),
+        source,
+    })?;
     if !output.status.success() {
         return Err(MediaError::Tool {
             path: tools.ffprobe.clone(),
