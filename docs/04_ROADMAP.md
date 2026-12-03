@@ -351,7 +351,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 
 Приёмка: `just check` зелёный; заглушки тестами не вызываются.
 
-#### [ ] T-102.2 Токенизатор — `dsh` · M
+#### [x] T-102.2 Токенизатор — `dsh` · M
 Зависит от: T-102.1
 - `tokenize`, `normalize`, `sentence_ends` по ADR-27 п. 6–7.
 
@@ -359,7 +359,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 `1,000`; «» и ""; кириллица + латиница; эмодзи); сокращения `Mr.`, `т.е.`, инициалы; `proptest`:
 склейка токенов = вход, токены смежны и непусты, нет двух `space`/`punct` подряд, нет паники.
 
-#### [ ] T-102.3 Исходник: frontmatter, секции, атрибуты — `dsh` · M
+#### [x] T-102.3 Исходник: frontmatter, секции, атрибуты — `dsh` · M
 Зависит от: T-102.1
 - `source::split_frontmatter`, `source::scan_sections`, `attrs::parse_attrs` (ADR-27 п. 3–4).
 
