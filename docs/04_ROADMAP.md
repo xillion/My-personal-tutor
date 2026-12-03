@@ -367,7 +367,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 (незакрытый и вложенный контейнер, лишний `:::`, `game`, кавычки и `\"`, повтор ключа, `{}`,
 нет `}`); `\r\n` и BOM; `proptest`: нет паники.
 
-#### [ ] T-102.4 Markdown → блоки, спаны, словарь — `dsh` · M
+#### [x] T-102.4 Markdown → блоки, спаны, словарь — `dsh` · M
 Зависит от: T-102.2, T-102.3
 - `lexindex::LexIndex`, `blocks::{parse_markdown, parse_paragraphs, lower_container}`:
   подмножество Markdown, спаны и выделения, `math_block` с `{f=…}`, `\htmlData{t=…}`,
