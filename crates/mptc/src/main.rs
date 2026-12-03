@@ -6,6 +6,7 @@
 mod check;
 mod media;
 mod schema;
+mod tts;
 
 use std::ffi::OsString;
 use std::path::PathBuf;

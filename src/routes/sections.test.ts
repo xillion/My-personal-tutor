@@ -19,7 +19,11 @@ describe('section routes', () => {
   it('/settings shows its heading and hides the empty state behind the parent gate', () => {
     render(Settings);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Настройки');
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Только для взрослых');
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Только для взрослых' }),
+    ).toBeInTheDocument();
+    // Режим автора — вне родительского шлюза: выключать его можно без шлюза (ADR-30).
+    expect(screen.getByRole('heading', { level: 2, name: 'Режим автора' })).toBeInTheDocument();
     expect(screen.queryByText('Настройки скоро появятся')).not.toBeInTheDocument();
   });
 });

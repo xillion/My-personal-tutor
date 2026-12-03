@@ -1,7 +1,9 @@
-// Зоны нажатия ≥ 48×48 px в реальном WebView и переход по навигации (T-005.4).
+// Зоны нажатия ≥ 48×48 px в реальном WebView и переход по навигации (T-005.4, T-008).
 // Экран профилей (выбор и создание), пункты навигации, клавиши ParentGate на `/settings`,
-// кнопки витрины `/dev/ui` (открыта в E2E-сборке, `VITE_MPT_E2E=1`). Селекторы — data-testid
-// и href, не текст UI. Окно 1024×768 — боковая навигация (нижняя — при ширине < 900 px).
+// режим автора (пункт меню `/author` и витрина `/author/ui`). Витрина есть во всех сборках,
+// но открывается ролью: тест включает `app.role` через `settings_set` (ADR-30) и в конце
+// возвращает `student`. Селекторы — data-testid и href, не текст UI. Окно 1024×768 — боковая
+// навигация (нижняя — при ширине < 900 px).
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { enterShell, waitForProfileScreen } from '../helpers/profile.mjs';
@@ -143,20 +145,47 @@ describe('touch targets and navigation (T-005.4)', () => {
     await assertTouchTargets(browser, '[data-testid^="parent-gate-key-"]', { count: 12 });
   });
 
-  it('/dev/ui: Button and IconButton examples', async () => {
+  it('author mode: nav item and /author/ui showcase', async () => {
     const { browser } = app;
-    // Ссылки на витрину в UI нет: клик по временной ссылке — клиентский переход SvelteKit,
-    // без перезагрузки страницы (URL схемы приложения на Linux и Windows разные).
-    await browser.execute(() => {
-      const a = document.createElement('a');
-      a.href = '/dev/ui';
-      document.body.append(a);
-      a.click();
-      a.remove();
-    });
-    await waitForPath('/dev/ui');
-    await browser.$('[data-testid="dev-ui-buttons"]').waitForDisplayed({ timeout: TIMEOUT_MS });
-    await assertTouchTargets(browser, '[data-testid="dev-ui-buttons"] button', { count: 6 });
-    await assertTouchTargets(browser, '[data-testid="dev-ui-icon-buttons"] button', { count: 5 });
+    // Тестовый доступ к настройке: ESLint-правило IPC покрывает только `src/`.
+    const setRole = (role) =>
+      browser.execute(
+        (value) =>
+          window.__TAURI_INTERNALS__.invoke('settings_set', {
+            scope: 'global',
+            key: 'app.role',
+            value,
+          }),
+        role,
+      );
+    await setRole('author');
+    try {
+      // Ссылки на `/author` до включения роли нет: временная ссылка — клиентский переход
+      // SvelteKit, без перезагрузки (URL схемы приложения на Linux и Windows разные).
+      await browser.execute(() => {
+        const a = document.createElement('a');
+        a.href = '/author';
+        document.body.append(a);
+        a.click();
+        a.remove();
+      });
+      // `load()` маршрута перечитывает настройку, поэтому пункт появляется после перехода.
+      await waitForPath('/author');
+      await browser.$('nav a[href="/author"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+      await assertTouchTargets(browser, 'nav a[href="/author"]', { count: 1 });
+
+      const tool = browser.$('a[href="/author/ui"]');
+      await tool.waitForClickable({ timeout: TIMEOUT_MS });
+      await tool.click();
+      await waitForPath('/author/ui');
+      await browser.$('[data-testid="showcase-buttons"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+      await assertTouchTargets(browser, '[data-testid="showcase-buttons"] button', { count: 6 });
+      await assertTouchTargets(browser, '[data-testid="showcase-icon-buttons"] button', {
+        count: 5,
+      });
+    } finally {
+      // E2E-каталог данных на Windows может пережить прогон (KI-024) — не оставляем автора.
+      await setRole('student');
+    }
   });
 });

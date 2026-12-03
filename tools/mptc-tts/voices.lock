@@ -1,0 +1,5 @@
+# Голоса Piper для mptc (ADR-29). Формат:
+# <voice-id> <sha256 <id>.onnx> <sha256 <id>.onnx.json> <download base URL>
+# Скачать и проверить: python3 -I fetch_voices.py --dir <dir> [voice-id ...]
+ru_RU-dmitri-medium 9ed9941bac7373f2ec1be36627e0e71a349a59ca5522d4363fd50701db05193a c3741c9c1558fc38e902fd80d39155c32a7d019d7d17e3a43eac66b7bd3fbe09 https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/
+en_GB-alba-medium 1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7 ed4b1f015a8aae5eb26d4bdeed7b712c660f5698a0dd954aa6df9c8be60b900b https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/

@@ -20,6 +20,9 @@ project.inlang/cache/
 # Сборки курсов и кэш компилятора
 dist/
 .mptc-cache/
+# Python-окружение помощника Piper и скачанные голоса (T-108.1)
+.venv-tts/
+.mptc-voices/
 
 # Локальные настройки Claude Code (не коммитятся)
 .claude/settings.local.json

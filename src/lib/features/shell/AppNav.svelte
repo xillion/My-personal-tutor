@@ -3,8 +3,9 @@
   import { resolve } from '$app/paths';
   import { motion } from '#lib/ui/index.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { appRole } from '#lib/features/author/role.svelte.js';
   import type { NavLayout } from './layout.svelte.js';
-  import { NAV_ITEMS, isActive } from './nav.js';
+  import { isActive, navItems } from './nav.js';
   import NavIcon from './NavIcon.svelte';
 
   /**
@@ -16,6 +17,9 @@
     layout,
     account,
   }: { pathname: string; layout: NavLayout; account?: Snippet | undefined } = $props();
+
+  // Синглтон роли: `isAuthor` — `$state` внутри класса, поэтому меню перерисовывается.
+  const items = $derived(navItems(appRole.isAuthor));
 </script>
 
 <nav
@@ -32,7 +36,7 @@
     <div class="mb-3 border-b border-border pb-3">{@render account()}</div>
   {/if}
   <ul class={layout === 'side' ? 'flex flex-col gap-2' : 'flex justify-around gap-1'}>
-    {#each NAV_ITEMS as item (item.id)}
+    {#each items as item (item.id)}
       {@const active = isActive(item.path, pathname)}
       <li class={layout === 'bottom' ? 'flex-1' : undefined}>
         <a

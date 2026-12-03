@@ -1,6 +1,7 @@
 <script lang="ts">
   import { EmptyState } from '#lib/ui/index.js';
   import { m } from '#lib/paraglide/messages.js';
+  import AuthorModeSetting from '#lib/features/author/AuthorModeSetting.svelte';
   import ParentGate from '#lib/features/parent-gate/ParentGate.svelte';
   import NavIcon from '#lib/features/shell/NavIcon.svelte';
 </script>
@@ -11,3 +12,7 @@
     {#snippet icon()}<NavIcon id="settings" />{/snippet}
   </EmptyState>
 </ParentGate>
+<!-- Включение роли шлюз спрашивает само, выключение — без шлюза (ADR-30). -->
+<div class="mt-6">
+  <AuthorModeSetting />
+</div>

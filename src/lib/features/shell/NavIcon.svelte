@@ -28,6 +28,10 @@
     <path d="M20 12a8 8 0 0 1-14 5.3" />
     <path d="M4 12a8 8 0 0 1 14-5.3" />
     <path d="M18 3v3.7h-3.7M6 21v-3.7h3.7" />
+  {:else if id === 'author'}
+    <path d="M4 20l4.5-1 10-10-3.5-3.5-10 10Z" />
+    <path d="M13.5 7.5l3.5 3.5" />
+    <path d="M3 21h5" />
   {:else}
     <circle cx="12" cy="12" r="3" />
     <path

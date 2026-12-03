@@ -94,6 +94,11 @@
   сборка не вызывает ffmpeg и работает без него; имена в пакете — `<sha256[0..16]>.<ext>`
   результата. `MPTC_FFMPEG`/`MPTC_FFPROBE`, понятная ошибка без ffmpeg. Зависимость `sha2` 0.10
   (MIT/Apache-2.0, уже была в дереве транзитивно). (T-104)
+- Режим «Автор курсов» (T-008, ADR-30): настройка `app.role`, включение за `ParentGate`, пункт меню
+  «Для авторов» (`/author`), витрина UI перенесена на `/author/ui` и доступна во всех сборках.
+- Помощник Piper `tools/mptc-tts/` (T-108.1, ADR-29): `piper-tts[alignment]==1.8.0`, голоса по
+  `voices.lock` с проверкой SHA-256 (`fetch_voices.py`), адаптер `mptc` с кэшем синтеза по голосу,
+  версии и тексту; фикстуры фонемных выравниваний настоящего Piper для en/ru.
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

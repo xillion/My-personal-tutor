@@ -57,9 +57,9 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mptc/src/schema.rs` | есть (T-101) | `mptc schema`: пишет `schemas/*.schema.json`, удаляет устаревшие |
 | `mptc/src/check.rs` | есть (T-103) | `mptc check <dir> [--json]`: снимок каталога → `check_course` → вывод (§2.2 формата) |
 | `mptc/src/media.rs` | есть (T-104) | ffmpeg-конвейер медиа, кэш `.mptc-cache/media` |
-| `mptc/src/tts/` | план T-108.1, T-108.4 | Озвучка Piper: запуск помощника, кэш `.mptc-cache/tts`, задания из курса, таймкоды (ADR-29) |
+| `mptc/src/tts/` | есть (T-108.1) — адаптер; задания из курса — T-108.4 | Озвучка Piper: запуск помощника, кэш `.mptc-cache/tts` (ADR-29) |
 | `mpt-core/src/align/` | план T-108.3 | Выравнивание слов-токенов с фонемами Piper (позже — со словами WhisperX, T-105) |
-| `tools/mptc-tts/` | план T-108.1 | Python-помощник синтеза (`piper-tts` закреплён), скачивание голосов с SHA-256; в приложение не входит |
+| `tools/mptc-tts/` | есть (T-108.1) | Python-помощник синтеза (`piper-tts` закреплён), скачивание голосов с SHA-256; в приложение не входит |
 | `mptc/tests/cli.rs` | есть | Интеграционные тесты бинаря: коды выхода, не-UTF-8 аргументы |
 | `mptc/tests/fixtures/` | есть (T-103) | Курсы `good-minimal`, `warn-unused`, `bad-*` — по одному коду ошибки на курс |
 
@@ -116,8 +116,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `lib/features/{library,vocab,quiz,review,settings}/` | план T-201…T-406 | Фичи MVP |
 | `lib/features/parent-gate/` | есть (T-005.4) | Родительский шлюз: `ParentGate.svelte`, `gate-state.svelte.ts` — пример на умножение, клавиатура, разблокировка на 10 мин, пауза 30 с после 3 ошибок |
 | `lib/features/{canvas,games}/` | план T-501, T-702 | Планшет и песочница игр |
-| `lib/features/author/` | план T-008 | Роль «Автор курсов» (`AppRoleState`, `global`/`app.role`), гейт маршрутов `/author/**` (ADR-30) |
-| `routes/author/` | план T-008, T-004.5 | Меню «Для авторов»: `/author/ui` (витрина), `/author/platform` (стенд проверок), позже T-203 |
+| `lib/features/author/` | есть (T-008) | Роль «Автор курсов» (`AppRoleState`, `global`/`app.role`), гейт маршрутов `/author/**` (ADR-30) |
+| `routes/author/` | есть (T-008), план T-004.5, T-203 | Меню «Для авторов»: `/author/ui` (витрина), `/author/platform` (стенд проверок), позже T-203 |
 | `routes/+layout.ts` | есть | `ssr = false` (SPA) |
 | `routes/+layout.svelte` | есть | Корневой layout: стили, локаль, заголовок окна; `AppShell` для всех маршрутов, кроме `/dev` и `/dev/*` |
 | `routes/+page.svelte` | есть | Стартовая страница (временная), внутри оболочки; ни один пункт навигации не активен |

@@ -251,11 +251,13 @@ impl AppState {
   `frame-src` расширяется для `mptgame:` только в Фазе 7.
 - В `tauri dev` на десктопе CSP не применяется (WebView грузит `devUrl` напрямую). Проверки CSP
   (спайки T-004, E2E T-007) выполняются на сборке `tauri build --debug`, а не только в dev.
-- **Изменяется ADR-30:** `/dev/ui` и стенд `/dev/spikes` переезжают в меню «Для авторов»
-  (`/author/ui` — T-008, `/author/platform` — T-004.5) и есть во всех сборках за ролью «Автор
-  курсов»; feature `spikes` и `VITE_MPT_SPIKES` удаляет T-004.5. Ниже — состояние до этих задач.
-- Dev-маршруты (`/dev`, `/dev/spikes`, `/dev/ui`) доступны только при `import.meta.env.DEV`;
-  исключения — `/dev` и `/dev/ui` в E2E-сборке (ниже) и `/dev/spikes` в сборке `just build-spikes` (`VITE_MPT_SPIKES=1`,
+- **Роль автора (ADR-30, T-008).** Витрина UI — `/author/ui`: она есть **во всех** сборках, а
+  `load()` маршрута открывает её только при `global`/`app.role = "author"`, иначе — `redirect`
+  на `/`. Пункт «Для авторов» появляется в навигации только в режиме автора. Стенд
+  `/dev/spikes` переедет в `/author/platform` в T-004.5; тогда же feature `spikes` и
+  `VITE_MPT_SPIKES` уйдут.
+- Dev-маршруты (`/dev`, `/dev/spikes`) доступны только при `import.meta.env.DEV`;
+  исключения — `/dev` в E2E-сборке (ниже) и `/dev/spikes` в сборке `just build-spikes` (`VITE_MPT_SPIKES=1`,
   `src/lib/features/dev/gate.ts`), чтобы проверять спайки под настоящей CSP; в `pnpm build` — 404,
   а код стенда (`SpikesStand.svelte`, `spike_*`) в `build/` не попадает (`import()` за константой
   сборки + плагин `stubSpikesStandInRelease` в `vite.config.ts`).
@@ -267,17 +269,20 @@ impl AppState {
   только встроенное тестовое аудио в `$APPDATA/courses/_spike/`, синтез речи — системный, в сеть
   они не ходят, поэтому поставка стенда тестировщикам допустима (не детям: канал alpha).
 - **E2E-сборка (T-007).** `just build-e2e` = `tauri build --debug --no-bundle` с
-  `VITE_MPT_E2E=1`: CSP действует, открыты только страницы `/dev` (смоук жмёт `app_ping`)
-  и `/dev/ui` (E2E меряет зоны нажатия кнопок витрины, T-005.4), `/dev/spikes` и feature
-  `spikes` не включаются. Отдельный флаг, а не `vite build --mode development`: бандл остаётся
-  production-сборкой, а флаг открывает только эти маршруты.
-  Защита релиза та же, что у стенда: шаблоны `/dev` и `/dev/ui` обёрнуты в условие из литералов сборки
+  `VITE_MPT_E2E=1`: CSP действует, открыта только страница `/dev` (смоук жмёт `app_ping`),
+  `/dev/spikes` и feature `spikes` не включаются. Отдельный флаг, а не
+  `vite build --mode development`: бандл остаётся production-сборкой, а флаг открывает только
+  этот маршрут. Витрина `/author/ui` доступна во всех сборках; touch-targets включает режим
+  автора через `settings_set` (ADR-30) и меряет её кнопки (T-005.4, T-008).
+  Защита релиза та же, что у стенда: шаблон `/dev` обёрнут в условие из литералов сборки
   (`import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1'`) и в `pnpm build` вырезается;
   `pnpm check:release-bundle` (в `just check`) падает, если в `build/` есть разметка `/dev`
-  или `/dev/ui` (маркеры `ping-output`, `dev-ui-buttons`), а `load()` отвечает 404 (`devPageEnabled()` в `gate.ts`). Вырезается
-  только разметка: скрипт страницы (`DevState`) остаётся в чанке маршрута, но не исполняется.
-  Тест `scripts/check-release-bundle.test.mjs` следит, что маркеры есть в исходниках, а окно
-  оверлея совпадает с `tauri.conf.json`.
+  (маркер `ping-output`) или стенда спайков, и **требует** маркер `showcase-buttons` витрины
+  `/author/ui` в обеих сборках — иначе страница молча выпала бы из релиза. `load()` `/dev`
+  отвечает 404 (`devPageEnabled()` в `gate.ts`), а `/author/ui` перенаправляет ученика на `/`.
+  Вырезается только разметка `/dev`: скрипт страницы (`DevState`) остаётся в чанке маршрута,
+  но не исполняется. Тест `scripts/check-release-bundle.test.mjs` следит, что запрещённые и
+  обязательные маркеры есть в исходниках, а окно оверлея совпадает с `tauri.conf.json`.
   Окно E2E-сборки задаётся оверлеем `src-tauri/tauri.e2e.conf.json` (`tauri build --config`,
   JSON Merge Patch: массив `app.windows` заменяется целиком, поэтому окно `main` в оверлее
   повторяет `tauri.conf.json`). Оверлей добавляет `additionalBrowserArgs` (только WebView2):
