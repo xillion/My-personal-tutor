@@ -148,7 +148,8 @@ $$ {f=kinetic-energy}
 
 - Markdown: заголовки, абзацы, списки, таблицы GFM, картинки, ссылки, `` `код` ``, `*курсив*`,
   `**жирный**`, `~~зачёркнутый~~` (становятся `span` со `style`), `$…$`, `$$…$$`. Цитаты, блоки
-  кода, `---` и HTML — ошибка. Медиа — только относительные пути.
+  кода, `---` и HTML — ошибка. Медиа — только относительные пути от каталога урока; `..`
+  допустим, пока путь не выходит за корень курса (ADR-28).
 - `$$…$$` — отдельным абзацем (после неё допустим `{f=…}`).
 - Контейнеры — с начала строки и только на верхнем уровне (не вкладываются). У `callout` без
   `tone` — `info`; у `practice` без `items` — все упражнения урока, тело пустое.
@@ -170,7 +171,7 @@ $$ {f=kinetic-energy}
   ipa: /naɪt/
   translations: { ru: [рыцарь] }
   rules: [silent-kn]
-  audio: audio/words/knight.wav       # необязательно; иначе TTS
+  audio: audio/words/knight.wav       # необязательно; иначе TTS; путь от корня курса
   image: images/knight.png            # необязательно
   examples:
     - { text: "The knight is brave.", tr: { ru: "Рыцарь храбрый." } }
@@ -358,7 +359,7 @@ overrides:
 
 | Команда | Что делает |
 |---------|-----------|
-| `mptc check <dir>` | парсинг + валидация, ошибки `file:line:col: code: message`, код выхода ≠ 0 при ошибках |
+| `mptc check <dir> [--json]` | парсинг + валидация (§2.1), вывод `file:line:col: severity: code: message` или JSON (§2.2), код выхода ≠ 0 при ошибках |
 | `mptc align <dir> [--aligner whisperx]` | для каждого `reading` с `audio` вызывает внешний выравниватель, сопоставляет слова с токенами, пишет `.mptc-cache/timings/*.json`, печатает покрытие |
 | `mptc build <dir> -o out.mpt` | check → перекодирование медиа (ffmpeg) → сборка AST → пакет |
 | `mptc watch <dir>` | пересборка при изменениях (для dev-режима приложения) |
@@ -367,14 +368,85 @@ overrides:
 `stable-ts` (команда задаётся в `mptc.toml` или флагом). Тесты компилятора используют фиктивный
 выравниватель (скрипт, отдающий заранее записанный JSON).
 
-Валидация (минимум):
-- уникальность ID в курсе (уроки, элементы, вопросы);
-- все ссылки `w/p/t/f/rule`, `\htmlData{t=...}`, `targets`, `prompt_audio` разрешаются;
-- файлы медиа существуют, форматы поддерживаются;
-- `single_choice.answer` в диапазоне, `assemble` собирается из `tokens`, `numeric.tolerance ≥ 0`;
-- у `reading` с `audio` покрытие таймкодами ≥ порога;
-- `lang` — валидный BCP-47; переводы есть для `ui_lang`;
-- предупреждения (не ошибки): слово в `reading` без записи в lexicon, элемент lexicon не используется.
+### 2.1 Проверки `mptc check` (ADR-28)
+
+Проверяет `mpt-core::validate::check_course`; ошибки `lesson.md` — `parse_lesson` (ADR-27,
+коды `markup.*`, `yaml.invalid` — у любого YAML-файла). Позиция — `line:col` (с 1, колонка в
+символах); у YAML — начало элемента списка или значения поля, у frontmatter урока — `1:1`.
+Предупреждения (⚠) код выхода не меняют.
+
+| Код | Правило |
+|-----|---------|
+| `io.error` | файл не прочитан (права, не UTF-8, глубина > 16, файлов > 10 000) |
+| `course.missing_file` | нет `course.yaml`, `lesson.md` урока из `lessons` или файла из `exams` |
+| `path.invalid` | путь пустой, абсолютный, со схемой, с `\` или управляющим символом, выходит за корень; в `course.yaml` — с `..` |
+| `course.format_version` | `format_version` ≠ 1 |
+| `course.invalid_id` | id курса не reverse-DNS (`[a-z0-9-]+` через `.`, ≥ 2 меток, ≤ 128) |
+| `course.invalid_version` | `version` не SemVer |
+| `course.invalid_age` | `age[0] > age[1]` |
+| `id.invalid` | id урока, элемента, псевдонима, правила, упражнения, экзамена не `[a-z0-9-]{1,64}` |
+| `id.duplicate` | повтор id: среди уроков; среди элементов, их `aliases` и правил; среди упражнений курса; среди экзаменов |
+| `lang.invalid` | `content_lang`, `ui_lang`, `lang` элемента, ключ перевода, атрибут `lang` — не BCP-47 `language[-script][-region]*[-variant]` |
+| `i18n.missing_ui_lang` | в тексте для людей нет непустого перевода на `ui_lang` |
+| `ref.unknown_entry` | `targets`, `prompt_audio`, `objectives`, `parts` ссылаются на несуществующий элемент (`objectives` — ещё и на правило) |
+| `ref.unknown_rule` | `rules` элемента ссылается на несуществующее правило |
+| `ref.kind_mismatch` | `prompt_audio` — не `word`/`phrase` |
+| `media.missing` | нет файла `audio`/`image` урока (путь от каталога урока) или элемента словаря (от корня курса) |
+| `media.unsupported_format` | расширение не из списка: аудио `wav mp3 m4a ogg opus flac`, изображения `png jpg jpeg webp svg` |
+| `quiz.answer_out_of_range` | `answer`/`answers` ≥ числа `options` |
+| `quiz.too_few_options` | `options` или `pairs` меньше двух |
+| `quiz.duplicate_value` | повтор в `options`, `answers`, левых или правых частях `pairs`; дистрактор равен плитке `tokens` |
+| `quiz.empty_answer` | пустые `answers`, `accept`, `tokens` или пустая (пробельная) строка в них |
+| `value.not_finite` | `.nan`/`.inf` в `pass_ratio`, `start`/`end` правок, `numeric.answer`/`tolerance` (в `quiz.yaml` их раньше отвергает разбор YAML — `yaml.invalid`) |
+| `quiz.negative_tolerance` | `tolerance < 0` |
+| `exam.pass_ratio` | `pass_ratio` вне `[0, 1]` |
+| `exam.time_limit` | `time_limit_min: 0` |
+| `exam.pool_no_match` | `from` не совпал ни с одним `quiz.yaml` уроков курса (`*`, `?` — внутри сегмента) |
+| `exam.pick_out_of_range` | `pick` = 0 или больше числа подходящих (с учётом `types`) упражнений |
+| `timings.invalid` | не `0 ≤ start ≤ end` |
+| `timings.unknown_tid` | `tid` правки нет среди слов `reading` урока |
+| `timings.duplicate_tid` | `tid` повторяется в `timings.override.yaml` |
+| ⚠ `markup.word_not_in_lexicon`, `markup.ambiguous_word` | слово `reading` без записи или с несколькими (ADR-27) |
+| ⚠ `lexicon.unused_entry` | на элемент не ссылаются уроки (включая найденные слова `reading`), `targets`, `prompt_audio`, `objectives`, `parts` |
+
+Каскад: при ошибке в `course.yaml` проверка останавливается; при ошибке разбора словаря не
+выдаются ошибки ссылок на словарь и предупреждения о словах; при ошибке `quiz.yaml` урока — его
+ошибки `practice`; при ошибке любого урока или `quiz.yaml` — `lexicon.unused_entry`.
+Покрытие таймкодами `reading` с `audio` — `mptc align`/`build` (T-105), декодируемость медиа —
+T-104.
+
+### 2.2 Вывод `mptc check`
+
+`mptc check <dir>` — строка на диагностику в stdout, порядок — по файлу, позиции, коду:
+
+```
+courses/sample-en/lessons/01-knight/quiz.yaml:12:3: error: quiz.answer_out_of_range: answer index 3 is out of range, there are 3 options
+```
+
+и итог в stderr: `mptc: 1 errors, 0 warnings`. `mptc check <dir> --json` — один JSON-документ
+в stdout, stderr пуст:
+
+```json
+{
+  "format": 1,
+  "root": "courses/sample-en",
+  "summary": { "errors": 1, "warnings": 0 },
+  "diagnostics": [
+    {
+      "file": "lessons/01-knight/quiz.yaml",
+      "line": 12,
+      "col": 3,
+      "severity": "error",
+      "code": "quiz.answer_out_of_range",
+      "message": "answer index 3 is out of range, there are 3 options"
+    }
+  ]
+}
+```
+
+`format` — версия схемы вывода; `file` — относительно `root`, разделитель `/`. Код выхода:
+0 — ошибок нет, 1 — есть ошибки (или `<dir>` не каталог: сообщение в stderr, JSON не
+печатается), 2 — ошибка аргументов.
 
 ---
 

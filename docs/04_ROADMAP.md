@@ -393,7 +393,7 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 паникует на произвольной строке и на строках из алфавита разметки (`[]{}:$*\n` + слова); при
 `Ok` все `tid` уникальны, `N` идут подряд с 0, `M` в каждом предложении — подряд с 0.
 
-### [ ] T-103 Валидатор и `mptc check` — `content-pipeline` · M
+### [~] T-103 Валидатор и `mptc check` — `content-pipeline` · M
 Зависит от: T-102
 - Все правила из `02_COURSE_FORMAT.md §2`; ошибки и предупреждения с кодами.
 - CLI `mptc check <dir>` с человекочитаемым выводом и `--json`.
@@ -401,6 +401,43 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 Приёмка: набор «плохих» курсов в `crates/mptc/tests/fixtures/bad-*`, каждый даёт ожидаемый код ошибки.
 Заметка ревью T-101: `numeric.answer`/`tolerance` — отвергать `.nan`/`.inf` (YAML их допускает,
 serde — тоже); то же для `pass_ratio` (0–1) и таймкодов.
+План `architect` 2026-12-03: правила, коды и вывод — ADR-28 и `02_COURSE_FORMAT.md` §2.1–2.2;
+реализация — `dsh` по L3-спецификациям.
+
+#### [x] T-103.1 Контракт `validate` — `architect` · S
+Зависит от: T-102
+- `mpt-core::validate`: `CourseSources`, `check_course`, `CheckReport`, `CourseDiagnostic`,
+  `CourseDiagnosticKind` с кодами, `AUDIO_EXTENSIONS`/`IMAGE_EXTENSIONS`; внутренние `syntax`,
+  `items`, `course` — заглушки `todo!()`. `Severity::as_str`/`Display`. ADR-28, §2.1–2.2 формата.
+
+Приёмка: `just check` зелёный; заглушки тестами не вызываются.
+
+#### [ ] T-103.2 Синтаксис значений и проверки элементов — `dsh` · M
+Зависит от: T-103.1
+- `validate::syntax` (BCP-47, id, id курса, semver, `resolve_path`, `glob_match`, `media_kind`),
+  `validate::items` (`check_quiz_item`, `check_exam_values`, `check_timing`); атрибут `lang` в
+  `markup` — через `is_well_formed_lang` (ADR-28 п. 4).
+
+Приёмка: табличные тесты на каждую функцию (валидные и невалидные теги: `zh-Hant-TW`, `es-419`,
+`de-CH-1901` / `x-foo`, `en-a-bbb`, `e`; пути с `..`, `\`, `http:`); каждый код `quiz.*`,
+`value.not_finite` (`.nan`, `.inf` из YAML), `exam.*`, `timings.invalid`; `proptest`: нет паники.
+
+#### [ ] T-103.3 Проверка курса целиком — `dsh` · M
+Зависит от: T-103.2
+- `validate::course::check`: загрузка YAML со `Spanned`, `parse_lesson` уроков, уникальность id,
+  ссылки, переводы `ui_lang`, медиа, экзамены (glob, `pick`), правки таймкодов, неиспользуемые
+  элементы, каскад (ADR-28 п. 2); снятие `#![allow(dead_code)]` в `validate/mod.rs`.
+
+Приёмка: тест на каждый код §2.1 на курсе-снимке в памяти с позицией; каскад; корректный курс
+в духе `sample-en` — без ошибок; детерминированный порядок.
+
+#### [ ] T-103.4 `mptc check` и плохие курсы — `dsh` · S
+Зависит от: T-103.3
+- `mptc check <dir> [--json]`: снимок каталога (лимиты, симлинки, скрытые), вывод §2.2, коды
+  выхода; фикстуры `crates/mptc/tests/fixtures/{good-minimal,warn-unused,bad-*}`.
+
+Приёмка: каждый `bad-*` даёт ожидаемый код и выход 1; `good-minimal` — 0 без диагностик;
+`warn-unused` — 0 с `lexicon.unused_entry`; `--json` соответствует §2.2; нет каталога — выход 1.
 
 ### [ ] T-104 Медиа-конвейер — `content-pipeline` · M
 Зависит от: T-103

@@ -29,6 +29,23 @@ pub enum Severity {
     Warning,
 }
 
+impl Severity {
+    /// Стабильное имя: `error` или `warning` (вывод `mptc check`, T-103).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warning => "warning",
+        }
+    }
+}
+
+impl fmt::Display for Severity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Диагностика: позиция и вид. `Display` — `line:col: code: message`; имя файла добавляет
 /// вызывающий (`mptc`, T-103).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

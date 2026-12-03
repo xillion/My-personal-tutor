@@ -274,15 +274,33 @@ fn exam_json_example_is_canonical() {
     assert_eq!(exam.pools[0].items[0].lesson, "knight");
 }
 
+/// Пример вывода `mptc check --json` (§2.2): форма документа; совпадение с выводом `mptc`
+/// проверяют тесты `crates/mptc/tests/cli.rs` (T-103.4).
+#[test]
+fn check_json_example_has_documented_shape() {
+    let doc: serde_json::Value =
+        serde_json::from_str(&example("json", "{\n  \"format\": 1")).expect("valid JSON");
+    assert_eq!(doc["format"], 1);
+    assert_eq!(doc["summary"]["errors"], 1);
+    let d = &doc["diagnostics"][0];
+    let mut keys: Vec<&str> = d
+        .as_object()
+        .map(|o| o.keys().map(String::as_str).collect())
+        .unwrap_or_default();
+    keys.sort_unstable();
+    assert_eq!(keys, ["code", "col", "file", "line", "message", "severity"]);
+}
+
 #[test]
 fn every_yaml_and_json_example_is_covered() {
     let covered = fences()
         .iter()
         .filter(|f| f.lang == "yaml" || f.lang == "json")
         .count();
-    // course, words, phrases, rules, terms, quiz, exam, timings; manifest, lexicon, lesson, exam.
+    // course, words, phrases, rules, terms, quiz, exam, timings; manifest, lexicon, lesson, exam;
+    // вывод `mptc check --json`.
     assert_eq!(
-        covered, 12,
+        covered, 13,
         "new YAML/JSON example in 02_COURSE_FORMAT.md needs a test here"
     );
 }

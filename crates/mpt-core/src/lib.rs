@@ -8,6 +8,7 @@ pub mod clock;
 pub mod markup;
 pub mod model;
 pub mod tokenize;
+pub mod validate;
 
 /// Версия крейта `mpt-core` (совпадает с версией workspace).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

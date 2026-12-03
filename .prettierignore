@@ -30,3 +30,4 @@ licenses/*.hbs
 
 # Фикстуры парсера: позиции line:col в снапшотах зависят от точных байтов
 crates/mpt-core/tests/golden/
+crates/mptc/tests/fixtures/
