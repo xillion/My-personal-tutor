@@ -1,0 +1,17 @@
+- id: knight
+  kind: word
+  lang: en
+  headword: knight
+  translations: { ru: [рыцарь] }
+  rules: [silent-kn]
+  audio: audio/words/knight.wav
+- id: sword
+  kind: word
+  lang: en
+  headword: sword
+  translations: { ru: [меч] }
+- id: knife
+  kind: word
+  lang: en
+  headword: knife
+  translations: { ru: [нож] }

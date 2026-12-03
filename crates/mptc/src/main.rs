@@ -1,7 +1,9 @@
 //! `mptc` — CLI-компилятор курсов My Personal Tutor.
 //!
-//! Подкоманды: `schema --out <dir>` (T-101). `check`, `align`, `build` появятся в T-103…T-106.
+//! Подкоманды: `schema --out <dir>` (T-101), `check <dir> [--json]` (T-103). `align`, `build`
+//! появятся в T-105, T-106.
 
+mod check;
 mod schema;
 
 use std::ffi::OsString;
@@ -11,7 +13,7 @@ use std::process::ExitCode;
 /// Код выхода при ошибке использования CLI (как у `clap`).
 const USAGE_ERROR: u8 = 2;
 
-const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>";
+const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>\n       mptc check <dir> [--json]";
 
 /// Результат разбора аргументов командной строки.
 #[derive(Debug, PartialEq, Eq)]
@@ -21,6 +23,11 @@ enum Action {
     /// Записать JSON Schema формата курса в каталог.
     Schema {
         out: PathBuf,
+    },
+    /// Проверить курс в каталоге.
+    Check {
+        dir: PathBuf,
+        json: bool,
     },
 }
 
@@ -53,6 +60,7 @@ fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, ArgsE
         Some("--version" | "-V") => Action::Version,
         Some("--help" | "-h") => Action::Help,
         Some("schema") => parse_schema_args(&mut args)?,
+        Some("check") => parse_check_args(&mut args)?,
         _ => return Err(unknown(&first)),
     };
     match args.next() {
@@ -71,6 +79,27 @@ fn parse_schema_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action
     Ok(Action::Schema {
         out: PathBuf::from(out),
     })
+}
+
+/// `check <dir> [--json]`; `--json` — до или после каталога.
+fn parse_check_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action, ArgsError> {
+    let mut dir = None;
+    let mut json = false;
+    for arg in args {
+        if arg.to_str() == Some("--json") {
+            json = true;
+            continue;
+        }
+        if arg.to_string_lossy().starts_with('-') {
+            return Err(unknown(&arg));
+        }
+        if dir.is_some() {
+            return Err(unknown(&arg));
+        }
+        dir = Some(PathBuf::from(arg));
+    }
+    let dir = dir.ok_or(ArgsError::Missing)?;
+    Ok(Action::Check { dir, json })
 }
 
 fn unknown(arg: &OsString) -> ArgsError {
@@ -102,6 +131,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Ok(Action::Check { dir, json }) => check::run(&dir, json),
         Err(err) => {
             eprintln!("{err}");
             ExitCode::from(USAGE_ERROR)
@@ -149,6 +179,44 @@ mod tests {
             Ok(Action::Schema {
                 out: PathBuf::from("schemas")
             })
+        );
+    }
+
+    #[test]
+    fn parses_check_dir_and_json_flag() {
+        assert_eq!(
+            parse_args(args(&["check", "x"])),
+            Ok(Action::Check {
+                dir: PathBuf::from("x"),
+                json: false,
+            })
+        );
+        assert_eq!(
+            parse_args(args(&["check", "x", "--json"])),
+            Ok(Action::Check {
+                dir: PathBuf::from("x"),
+                json: true,
+            })
+        );
+        assert_eq!(
+            parse_args(args(&["check", "--json", "x"])),
+            Ok(Action::Check {
+                dir: PathBuf::from("x"),
+                json: true,
+            })
+        );
+    }
+
+    #[test]
+    fn check_rejects_missing_and_extra_arguments() {
+        assert_eq!(parse_args(args(&["check"])), Err(ArgsError::Missing));
+        assert_eq!(
+            parse_args(args(&["check", "x", "y"])),
+            Err(ArgsError::Unknown("y".into()))
+        );
+        assert_eq!(
+            parse_args(args(&["check", "x", "--verbose"])),
+            Err(ArgsError::Unknown("--verbose".into()))
         );
     }
 

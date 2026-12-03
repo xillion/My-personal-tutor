@@ -1,0 +1,4 @@
+- id: silent-kn
+  title: { ru: "Немая K" }
+  pattern: "^kn"
+  explanation: { ru: "k перед n не читается" }

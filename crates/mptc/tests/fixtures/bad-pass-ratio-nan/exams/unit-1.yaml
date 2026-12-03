@@ -1,0 +1,6 @@
+id: unit-1
+kind: minor
+title: { ru: "Проверка" }
+pools:
+  - { from: "lessons/*/quiz.yaml", pick: 2 }
+pass_ratio: .nan

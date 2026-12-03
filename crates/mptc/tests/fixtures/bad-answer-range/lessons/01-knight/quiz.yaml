@@ -1,0 +1,12 @@
+- id: q1
+  type: single_choice
+  prompt: { ru: "Как читается слово?" }
+  prompt_audio: knight
+  options: ["/knaɪt/", "/naɪt/"]
+  answer: 5
+  targets: [knight]
+- id: q2
+  type: type_answer
+  prompt: { ru: "Переведи: меч" }
+  accept: [sword]
+  targets: [sword]

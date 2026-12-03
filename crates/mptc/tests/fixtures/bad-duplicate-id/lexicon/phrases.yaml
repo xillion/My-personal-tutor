@@ -1,0 +1,1 @@
+- { id: knight, kind: phrase, lang: en, headword: "a knight", translations: { ru: [рыцарь] } }

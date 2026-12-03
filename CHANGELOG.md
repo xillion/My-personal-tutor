@@ -82,6 +82,12 @@
   `mpt-core::tokenize` по UAX #29. Ошибки с `line:col`, без паники на любом вводе (proptest),
   линейное время (50 000 спанов в абзаце). Golden-снапшоты `insta`. Зависимости: `pulldown-cmark`
   0.13.6 (MIT, без default features), `unicode-segmentation` 1.13.3; dev: `insta`, `proptest`. (T-102)
+- Валидатор курса и `mptc check <dir> [--json]` (T-103, ADR-28): `mpt-core::validate::check_course`
+  без IO — уникальность ID, ссылки `w/p/t/f/rule`, `\htmlData`, `targets`, `prompt_audio`, медиа
+  (наличие и формат), диапазоны ответов квизов и экзаменов, `.nan`/`.inf`, BCP-47, переводы на
+  `ui_lang`, таймкоды; предупреждение `lexicon.unused_entry`. Вывод `file:line:col: severity: code:
+  message` или JSON (§2.2), код выхода 1 при ошибках. Каталог читается без перехода по симлинкам,
+  с лимитами глубины, числа и размера файлов. 24 фикстуры `crates/mptc/tests/fixtures/`. (T-103)
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,
