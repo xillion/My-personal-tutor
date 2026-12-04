@@ -1,6 +1,6 @@
 # Сырые результаты спайков T-004
 
-JSON со стенда `/dev/spikes` («Скопировать результат в JSON»). Пути обезличены стендом
+JSON со стенда `/dev/spikes` (с T-004.5 — `/author/platform`) («Скопировать результат в JSON»). Пути обезличены стендом
 (`$APPDATA/…`, `~`); перед коммитом проверено, что в файлах нет имён пользователей ОС.
 Сводный отчёт — `docs/spikes/2026-12-platforms.md` (T-004.2).
 
@@ -9,6 +9,8 @@ JSON со стенда `/dev/spikes` («Скопировать результа�
 | `2026-11-27-fedora44-dev.json` | Fedora 44, WebKitGTK 2.54 | `just dev` (CSP не действует) | первый прогон |
 | `2026-11-27-fedora44-spikes-build.json` | Fedora 44 | `just build-spikes` (CSP действует) | первый прогон |
 | `2026-11-27-fedora44-dev-2.json` | Fedora 44 | `just dev` | после исправлений джиттера (blob) и ползунка TTS |
+| `2026-12-04-fedora44-e2e-build.json` | Fedora 44, WebKitGTK 2.54.3 | `just build-e2e`, стенд `/author/platform` (T-004.5), со звуком | T-004.2, строка L1 |
+| `2026-12-04-fedora44-noaac-appimage.json` | Fedora 44 в контейнере без плагинов GStreamer | release AppImage со встроенным GStreamer | T-004.2, строка L2 |
 
 Предварительные выводы (решения — T-004.4):
 - `<audio src=asset://…>` (`convertFileSrc`) на WebKitGTK не играет ни AAC (`.m4a`), ни Opus (`.ogg`):

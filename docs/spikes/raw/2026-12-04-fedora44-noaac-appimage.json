@@ -1,0 +1,179 @@
+{
+  "audio": {
+    "prepareError": null,
+    "probes": [
+      {
+        "mediaError": {
+          "code": 4,
+          "message": ""
+        },
+        "bytesIsArrayBuffer": null,
+        "preservesPitch": true,
+        "mime": "audio/mp4",
+        "canPlayType": "maybe",
+        "assetFetchError": null,
+        "canplayMs": null,
+        "playError": "NotSupportedError: The operation is not supported.",
+        "playOk": false,
+        "measuredRate": null,
+        "blobBytes": null,
+        "source": "asset",
+        "seekedMs": null,
+        "file": "speech.m4a",
+        "url": "asset://localhost/…/speech.m4a",
+        "duration": null,
+        "playbackRate": 0.75,
+        "seekTarget": null,
+        "assetFetch": null,
+        "seekActual": null,
+        "bytesError": null,
+        "ended": null
+      },
+      {
+        "mediaError": null,
+        "bytesIsArrayBuffer": true,
+        "preservesPitch": true,
+        "mime": "audio/mp4",
+        "canPlayType": "maybe",
+        "assetFetchError": "TypeError: Load failed",
+        "canplayMs": 34,
+        "playError": null,
+        "playOk": true,
+        "measuredRate": 0.75,
+        "blobBytes": 220510,
+        "source": "blob",
+        "seekedMs": 6,
+        "file": "speech.m4a",
+        "url": "blob:tauri://localhost/6c34d6f5-0fde-4a7c-a6f1-7865d425ca79",
+        "duration": 27,
+        "playbackRate": 0.75,
+        "seekTarget": 13.5,
+        "assetFetch": "failed",
+        "seekActual": 13.502,
+        "bytesError": null,
+        "ended": true
+      }
+    ],
+    "files": [
+      {
+        "mime": "audio/mp4",
+        "sizeBytes": 220510,
+        "name": "speech.m4a"
+      }
+    ],
+    "dir": "$APPDATA/courses/_spike"
+  },
+  "jitter": [
+    {
+      "error": "Error: canplay timeout, error code 4",
+      "stats": null,
+      "source": "asset",
+      "file": "speech.m4a"
+    },
+    {
+      "error": null,
+      "stats": {
+        "frameError": {
+          "p95": 0.86,
+          "p50": 0.18,
+          "count": 618,
+          "max": 0.99
+        },
+        "drift": 0.14,
+        "frames": 619,
+        "staleRatio": 0,
+        "updateInterval": {
+          "p95": 17,
+          "p50": 16,
+          "count": 618,
+          "max": 21
+        }
+      },
+      "source": "blob",
+      "file": "speech.m4a"
+    }
+  ],
+  "karaoke": {
+    "lagMs": {
+      "p95": 15.16,
+      "p50": 8.63,
+      "count": 68,
+      "max": 40.97
+    },
+    "words": 68,
+    "changes": 68,
+    "order": true,
+    "coverage": {
+      "total": 68,
+      "matched": 67
+    },
+    "duration": 27
+  },
+  "pointer": {
+    "coalescedApi": true,
+    "types": [
+      {
+        "twist": {
+          "min": 0,
+          "max": 0
+        },
+        "tiltX": {
+          "min": 0,
+          "max": 0
+        },
+        "tiltY": {
+          "min": 0,
+          "max": 0
+        },
+        "moves": 4,
+        "downs": 1,
+        "pointerType": "mouse",
+        "coalescedTotal": 4,
+        "eraser": false,
+        "coalescedMax": 1,
+        "pressure": {
+          "min": 0,
+          "max": 0.5
+        }
+      }
+    ],
+    "predictedApi": true,
+    "maxTouchPoints": 0
+  },
+  "katex": {
+    "clicks": 1,
+    "forbiddenChecked": 6,
+    "lastDataT": "t1",
+    "fontsLoaded": true,
+    "dataParts": 3,
+    "leaked": []
+  },
+  "csp": {
+    "last": [
+      {
+        "blockedURI": "asset://localhost/…/speech.m4a",
+        "sourceFile": "tauri://localhost/_app/immutable/nodes/4.5OBevlvL.js",
+        "disposition": "enforce",
+        "directive": "connect-src"
+      },
+      {
+        "blockedURI": "inline",
+        "sourceFile": "tauri://localhost/_app/immutable/nodes/4.5OBevlvL.js",
+        "disposition": "enforce",
+        "directive": "script-src-elem"
+      },
+      {
+        "blockedURI": "eval",
+        "sourceFile": "tauri://localhost/_app/immutable/nodes/4.5OBevlvL.js",
+        "disposition": "enforce",
+        "directive": "script-src"
+      }
+    ],
+    "probe": {
+      "inlineScriptBlocked": true,
+      "evalBlocked": true
+    },
+    "count": 3
+  },
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15"
+}

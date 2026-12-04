@@ -118,6 +118,10 @@
   `courses/sample-math` (дроби: 4 термина, 2 формулы с `\htmlData`, `numeric`/`single_choice`).
   `just course-sample` собирает их в `dist/courses/` и в закоммиченные пакеты E2E
   `tests/e2e/fixtures/courses/*.mpt`; `just check` сверяет хеш исходников (`*.mpt.sources`).
+- Отчёт платформенных спайков на Linux (T-004.2): `docs/spikes/2026-12-platforms.md` — Fedora 44
+  (со звуком) и AppImage со встроенным GStreamer на системе без плагинов GStreamer; караоке
+  отстаёт от звука в пределах кадра (p95 15 мс). Караоке стенда играет через Blob URL: `<audio>`
+  по asset-протоколу на WebKitGTK не работает (MediaError 4).
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

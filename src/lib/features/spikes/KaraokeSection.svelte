@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { mediaSrc } from '#lib/ipc/client.js';
+  import { onDestroy } from 'svelte';
+  import { platformMediaBytes } from '#lib/ipc/client.js';
   import { m } from '#lib/paraglide/messages.js';
   import SpikeSection from './SpikeSection.svelte';
   import { getSpikes } from './spikes.svelte.js';
@@ -11,12 +12,30 @@
   const current = $derived(karaoke.current);
   const lag = $derived(report.lagMs);
 
-  function play(): void {
-    if (file === undefined) return;
-    void karaoke.start(mediaSrc(file.path)).catch(() => {
-      karaoke.stop();
-    });
+  // Blob URL из байтов IPC, а не asset://: WebKitGTK не проигрывает <audio> по asset-протоколу
+  // (MediaError 4, T-004.2), Blob работает на всех ОС стенда.
+  let blobUrl: string | null = null;
+
+  async function source(): Promise<string | null> {
+    if (blobUrl !== null) return blobUrl;
+    if (file === undefined) return null;
+    const result = await platformMediaBytes(file.name);
+    if (!result.ok) return null;
+    blobUrl = URL.createObjectURL(new Blob([result.data], { type: file.mime }));
+    return blobUrl;
   }
+
+  function play(): void {
+    void source()
+      .then((src) => (src === null ? undefined : karaoke.start(src)))
+      .catch(() => {
+        karaoke.stop();
+      });
+  }
+
+  onDestroy(() => {
+    if (blobUrl !== null) URL.revokeObjectURL(blobUrl);
+  });
 </script>
 
 <SpikeSection id="spike-karaoke" title={m.spike_karaoke_title()} result={() => karaoke.report()}>
