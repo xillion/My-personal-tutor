@@ -4,6 +4,7 @@
 //! `media <dir>` (T-104). `align`, `build` появятся в T-105, T-106.
 
 mod check;
+mod course;
 mod media;
 mod schema;
 mod tts;

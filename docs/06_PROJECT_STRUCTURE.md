@@ -43,6 +43,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mpt-core/tests/course_format_examples.rs` | есть (T-101) | Round-trip всех YAML/JSON-примеров из `02_COURSE_FORMAT.md` (читает документ), отказ на неизвестных полях |
 | `mpt-core/src/markup/` | есть (T-102) | `parse_lesson` (`lesson.md` → `CompiledLesson` + медиа + диагностики `line:col`), `parse_yaml`; внутри: `diag` (`Pos`, `Diagnostic`, `LineIndex`), `source` (frontmatter, секции `:::`), `attrs`, `inline` (`RawInline`), `lexindex`, `blocks`, `reading` (ADR-04, ADR-27) |
 | `mpt-core/src/tokenize/` | есть (T-102) | `tokenize`, `normalize`, `sentence_ends` — слова UAX #29 + правила ADR-27 (ADR-05) |
+| `mpt-core/src/align.rs` | контракт; реализация — T-108.3 | `align_sentence`, `split_interval`: интервалы слов по фонемам синтеза (ADR-29 п. 4) |
 | `mpt-core/tests/golden/` | план T-102.6 | Golden-снапшоты `insta`: `lesson.md` → AST JSON |
 | `mpt-core/src/validate/` | есть (T-103) | `check_course(&CourseSources) -> CheckReport` (ADR-28): `CourseDiagnostic` с файлом, `line:col`, кодом; внутри: `syntax` (BCP-47, id, semver, пути, glob, медиа), `items` (упражнение, экзамен, таймкод), `course` (весь курс) |
 | `mpt-core/src/quiz/` | план T-401, T-403 | Проверка ответов, сессии квизов и экзаменов (ADR-14) |
@@ -57,7 +58,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mptc/src/schema.rs` | есть (T-101) | `mptc schema`: пишет `schemas/*.schema.json`, удаляет устаревшие |
 | `mptc/src/check.rs` | есть (T-103) | `mptc check <dir> [--json]`: снимок каталога → `check_course` → вывод (§2.2 формата) |
 | `mptc/src/media.rs` | есть (T-104) | ffmpeg-конвейер медиа, кэш `.mptc-cache/media` |
-| `mptc/src/tts/` | есть (T-108.1) — адаптер; задания из курса — T-108.4 | Озвучка Piper: запуск помощника, кэш `.mptc-cache/tts` (ADR-29) |
+| `mptc/src/course.rs` | контракт; реализация — T-108.4 | `load_course`: снимок → `check_course` → разобранные уроки (общая часть `tts` и `build`) |
+| `mptc/src/tts/` | есть (T-108.1) — адаптер; `voice.rs` (озвучка курса, `--say`) — контракт, T-108.4 | Озвучка Piper: запуск помощника, кэш `.mptc-cache/tts` (ADR-29) |
 | `mpt-core/src/align/` | план T-108.3 | Выравнивание слов-токенов с фонемами Piper (позже — со словами WhisperX, T-105) |
 | `tools/mptc-tts/` | есть (T-108.1) | Python-помощник синтеза (`piper-tts` закреплён), скачивание голосов с SHA-256; в приложение не входит |
 | `mptc/tests/cli.rs` | есть | Интеграционные тесты бинаря: коды выхода, не-UTF-8 аргументы |

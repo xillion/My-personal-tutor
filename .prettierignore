@@ -32,3 +32,6 @@ licenses/*.hbs
 crates/mpt-core/tests/golden/
 crates/mptc/tests/fixtures/
 crates/mpt-core/tests/fixtures/piper/
+
+# Вывод `mptc tts --say` (фикстура стенда, ADR-29): пересоздаётся командой, не правится руками
+src-tauri/spikes/speech.json

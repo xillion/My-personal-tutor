@@ -4,6 +4,7 @@
 //! Пока используется только тестами; задания из курса — T-108.4.
 
 pub(crate) mod helper;
+pub(crate) mod voice;
 
 #[allow(unused_imports)] // реэкспорт для T-108.4
 pub(crate) use helper::{

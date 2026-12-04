@@ -1,0 +1,921 @@
+{
+  "format": 1,
+  "voice": "en_GB-alba-medium",
+  "lang": "en-GB",
+  "license": "CC-BY-4.0",
+  "attribution": "Synthesized speech: Piper voice en_GB-alba-medium (alba dataset, University of Edinburgh DataShare, handle 10283/3270; base model hifi_tts_92, Hi-Fi TTS), CC BY 4.0",
+  "text": "Mr. Brown has a well-known garden behind his house. Every morning at 7:30 he waters twenty-one red roses. \"Don't pick my flowers!\" he says to the birds, but the birds don't listen. One day a little fox found 3.5 apples under the old tree. It was a very happy fox. Kate and her brother laughed when they saw it. Can you guess what the fox did next?",
+  "audio": {
+    "src": "speech.m4a",
+    "duration": 27.0
+  },
+  "coverage": {
+    "matched": 67,
+    "total": 68
+  },
+  "sentences": [
+    {
+      "id": "s0",
+      "inlines": [
+        {
+          "type": "word",
+          "tid": "s0.w0",
+          "text": "Mr",
+          "t": [
+            0.174,
+            0.708
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "."
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w1",
+          "text": "Brown",
+          "t": [
+            1.149,
+            1.567
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w2",
+          "text": "has",
+          "t": [
+            1.672,
+            1.8
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w3",
+          "text": "a",
+          "t": [
+            1.823,
+            1.869
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w4",
+          "text": "well-known",
+          "t": [
+            1.916,
+            2.322
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w5",
+          "text": "garden",
+          "t": [
+            2.368,
+            2.694
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w6",
+          "text": "behind",
+          "t": [
+            2.728,
+            3.077
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w7",
+          "text": "his",
+          "t": [
+            3.123,
+            3.239
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s0.w8",
+          "text": "house",
+          "t": [
+            3.286,
+            3.692
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "."
+        }
+      ],
+      "t": [
+        0.174,
+        3.692
+      ]
+    },
+    {
+      "id": "s1",
+      "inlines": [
+        {
+          "type": "word",
+          "tid": "s1.w0",
+          "text": "Every",
+          "t": [
+            4.591,
+            4.905
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w1",
+          "text": "morning",
+          "t": [
+            4.951,
+            5.357
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w2",
+          "text": "at",
+          "t": [
+            5.462,
+            5.566
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w3",
+          "text": "7",
+          "t": [
+            5.659,
+            5.996
+          ]
+        },
+        {
+          "type": "punct",
+          "text": ":"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w4",
+          "text": "30",
+          "t": [
+            6.054,
+            6.484
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w5",
+          "text": "he",
+          "t": [
+            6.658,
+            6.797
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w6",
+          "text": "waters",
+          "t": [
+            6.82,
+            7.157
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w7",
+          "text": "twenty-one",
+          "t": [
+            7.227,
+            7.784
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w8",
+          "text": "red",
+          "t": [
+            7.819,
+            8.005
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s1.w9",
+          "text": "roses",
+          "t": [
+            8.039,
+            8.527
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "."
+        }
+      ],
+      "t": [
+        4.591,
+        8.527
+      ]
+    },
+    {
+      "id": "s2",
+      "inlines": [
+        {
+          "type": "punct",
+          "text": "\""
+        },
+        {
+          "type": "word",
+          "tid": "s2.w0",
+          "text": "Don't",
+          "t": [
+            9.368,
+            9.705
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w1",
+          "text": "pick",
+          "t": [
+            9.775,
+            9.972
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w2",
+          "text": "my",
+          "t": [
+            10.03,
+            10.158
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w3",
+          "text": "flowers",
+          "t": [
+            10.204,
+            10.796
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "!\""
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w4",
+          "text": "he",
+          "t": [
+            11.214,
+            11.435
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w5",
+          "text": "says",
+          "t": [
+            11.481,
+            11.702
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w6",
+          "text": "to",
+          "t": [
+            11.737,
+            11.795
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w7",
+          "text": "the",
+          "t": [
+            11.818,
+            11.876
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w8",
+          "text": "birds",
+          "t": [
+            11.911,
+            12.317
+          ]
+        },
+        {
+          "type": "punct",
+          "text": ","
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w9",
+          "text": "but",
+          "t": [
+            12.48,
+            12.689
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w10",
+          "text": "the",
+          "t": [
+            12.723,
+            12.781
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w11",
+          "text": "birds",
+          "t": [
+            12.828,
+            13.118
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w12",
+          "text": "don't",
+          "t": [
+            13.176,
+            13.339
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s2.w13",
+          "text": "listen",
+          "t": [
+            13.362,
+            13.815
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "."
+        }
+      ],
+      "t": [
+        9.368,
+        13.815
+      ]
+    },
+    {
+      "id": "s3",
+      "inlines": [
+        {
+          "type": "word",
+          "tid": "s3.w0",
+          "text": "One",
+          "t": [
+            14.633,
+            14.946
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w1",
+          "text": "day",
+          "t": [
+            14.993,
+            15.144
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w2",
+          "text": "a",
+          "t": [
+            15.202,
+            15.236
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w3",
+          "text": "little",
+          "t": [
+            15.283,
+            15.492
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w4",
+          "text": "fox",
+          "t": [
+            15.538,
+            15.829
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w5",
+          "text": "found",
+          "t": [
+            15.863,
+            16.119
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w6",
+          "text": "3.5",
+          "t": [
+            16.188,
+            17.024
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w7",
+          "text": "apples",
+          "t": [
+            17.106,
+            17.419
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w8",
+          "text": "under",
+          "t": [
+            17.454,
+            17.709
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w9",
+          "text": "the",
+          "t": [
+            17.756,
+            17.849
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w10",
+          "text": "old",
+          "t": [
+            17.884,
+            18.093
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s3.w11",
+          "text": "tree",
+          "t": [
+            18.162,
+            18.534
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "."
+        }
+      ],
+      "t": [
+        14.633,
+        18.534
+      ]
+    },
+    {
+      "id": "s4",
+      "inlines": [
+        {
+          "type": "word",
+          "tid": "s4.w0",
+          "text": "It",
+          "t": [
+            19.352,
+            19.479
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s4.w1",
+          "text": "was",
+          "t": [
+            19.514,
+            19.688
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s4.w2",
+          "text": "a",
+          "t": [
+            19.688,
+            19.746
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s4.w3",
+          "text": "very",
+          "t": [
+            19.746,
+            19.99
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s4.w4",
+          "text": "happy",
+          "t": [
+            20.048,
+            20.397
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s4.w5",
+          "text": "fox",
+          "t": [
+            20.431,
+            20.919
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "."
+        }
+      ],
+      "t": [
+        19.352,
+        20.919
+      ]
+    },
+    {
+      "id": "s5",
+      "inlines": [
+        {
+          "type": "word",
+          "tid": "s5.w0",
+          "text": "Kate",
+          "t": [
+            21.83,
+            22.236
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w1",
+          "text": "and",
+          "t": [
+            22.399,
+            22.608
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w2",
+          "text": "her",
+          "t": [
+            22.643,
+            22.712
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w3",
+          "text": "brother",
+          "t": [
+            22.747,
+            23.06
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w4",
+          "text": "laughed",
+          "t": [
+            23.107,
+            23.328
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w5",
+          "text": "when",
+          "t": [
+            23.362,
+            23.467
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w6",
+          "text": "they",
+          "t": [
+            23.502,
+            23.571
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w7",
+          "text": "saw",
+          "t": [
+            23.629,
+            23.885
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s5.w8",
+          "text": "it",
+          "t": [
+            23.931,
+            24.129
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "."
+        }
+      ],
+      "t": [
+        21.83,
+        24.129
+      ]
+    },
+    {
+      "id": "s6",
+      "inlines": [
+        {
+          "type": "word",
+          "tid": "s6.w0",
+          "text": "Can",
+          "t": [
+            25.039,
+            25.109
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s6.w1",
+          "text": "you",
+          "t": [
+            25.132,
+            25.214
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s6.w2",
+          "text": "guess",
+          "t": [
+            25.237,
+            25.434
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s6.w3",
+          "text": "what",
+          "t": [
+            25.469,
+            25.562
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s6.w4",
+          "text": "the",
+          "t": [
+            25.585,
+            25.655
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s6.w5",
+          "text": "fox",
+          "t": [
+            25.701,
+            26.038
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s6.w6",
+          "text": "did",
+          "t": [
+            26.061,
+            26.166
+          ]
+        },
+        {
+          "type": "space"
+        },
+        {
+          "type": "word",
+          "tid": "s6.w7",
+          "text": "next",
+          "t": [
+            26.2,
+            26.618
+          ]
+        },
+        {
+          "type": "punct",
+          "text": "?"
+        }
+      ],
+      "t": [
+        25.039,
+        26.618
+      ]
+    }
+  ]
+}

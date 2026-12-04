@@ -27,6 +27,24 @@ pub struct TtsConfig {
     pub rate_percent: Option<u16>,
 }
 
+impl TtsConfig {
+    /// Голос для текста на языке `lang` (BCP-47): сначала ключ `voices`, равный `lang`, затем
+    /// ключ, равный первичному подтегу `lang` (`en-GB` → `en`). Сравнение без учёта регистра
+    /// ASCII. Голос возвращается как записан — входит ли он в [`TTS_VOICES`], проверяет
+    /// валидация (`tts.unknown_voice`). Нет подходящего ключа — `None`.
+    #[must_use]
+    pub fn voice_for(&self, lang: &str) -> Option<&str> {
+        let primary = lang.split('-').next().unwrap_or(lang);
+        let find = |wanted: &str| {
+            self.voices
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(wanted))
+                .map(|(_, voice)| voice.as_str())
+        };
+        find(lang).or_else(|| find(primary))
+    }
+}
+
 /// Голос Piper, разрешённый для курсов: лицензия известна и допускает распространение
 /// синтезированного аудио в пакете курса.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +136,40 @@ mod tests {
             tts_voice("ru_RU-dmitri-medium").map(|v| v.license),
             Some("CC0-1.0")
         );
+    }
+
+    fn config(pairs: &[(&str, &str)]) -> TtsConfig {
+        TtsConfig {
+            voices: pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect(),
+            rate_percent: None,
+        }
+    }
+
+    #[test]
+    fn voice_for_prefers_exact_key_then_primary_subtag() {
+        let tts = config(&[
+            ("en", "en-voice"),
+            ("en-US", "us-voice"),
+            ("ru", "ru-voice"),
+        ]);
+        assert_eq!(tts.voice_for("en-US"), Some("us-voice"));
+        assert_eq!(tts.voice_for("en-us"), Some("us-voice"));
+        assert_eq!(tts.voice_for("en-GB"), Some("en-voice"));
+        assert_eq!(tts.voice_for("EN"), Some("en-voice"));
+        assert_eq!(tts.voice_for("ru-RU"), Some("ru-voice"));
+        assert_eq!(tts.voice_for("de"), None);
+        assert_eq!(tts.voice_for(""), None);
+    }
+
+    #[test]
+    fn voice_for_does_not_fall_back_from_primary_to_regional_key() {
+        let tts = config(&[("en-GB", "gb-voice")]);
+        assert_eq!(tts.voice_for("en"), None);
+        assert_eq!(tts.voice_for("en-US"), None);
+        assert_eq!(tts.voice_for("en-GB"), Some("gb-voice"));
     }
 
     #[test]

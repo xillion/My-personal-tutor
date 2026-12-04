@@ -299,6 +299,63 @@ pub enum CourseDiagnosticKind {
         /// Id.
         id: String,
     },
+    /// У `reading` записанное аудио: до T-105 оно не собирается — нет таймкодов слов (ADR-29
+    /// п. 6). Позиция — атрибут `audio` блока.
+    #[error(
+        "recorded reading audio `{path}` is not supported yet: remove `audio` and the block will be synthesized"
+    )]
+    RecordedAudio {
+        /// Путь как в исходнике.
+        path: String,
+    },
+    /// Голос в `tts.voices` не из белого списка [`crate::model::TTS_VOICES`].
+    #[error("TTS voice `{voice}` is not allowed; allowed voices: {allowed}")]
+    UnknownVoice {
+        /// Голос как в `course.yaml`.
+        voice: String,
+        /// Разрешённые id через `, ` в порядке `TTS_VOICES`.
+        allowed: String,
+    },
+    /// Первичный подтег ключа `tts.voices` не совпадает с первичным подтегом языка голоса.
+    #[error("TTS voice `{voice}` speaks `{voice_lang}`, not `{key}`")]
+    VoiceLangMismatch {
+        /// Ключ `voices` (язык).
+        key: String,
+        /// Голос.
+        voice: String,
+        /// Язык голоса из `TTS_VOICES`.
+        voice_lang: String,
+    },
+    /// `tts.rate_percent` вне [`crate::model::TTS_RATE_PERCENT_RANGE`].
+    #[error("`rate_percent` {rate} is out of range {min}..={max}")]
+    InvalidRate {
+        /// Значение.
+        rate: u16,
+        /// Минимум.
+        min: u16,
+        /// Максимум.
+        max: u16,
+    },
+    /// Элемент из `prompt_audio` без `audio`, а для его языка нет голоса: упражнению нечего
+    /// проиграть (ADR-29 п. 7).
+    #[error("`prompt_audio` entry `{id}` has no audio and there is no TTS voice for `{lang}`")]
+    PromptAudioSilent {
+        /// Id элемента.
+        id: String,
+        /// Язык элемента.
+        lang: String,
+    },
+    /// Предупреждение: текст без `audio` на языке без голоса останется без звука. Одно на язык,
+    /// в позиции первого такого места.
+    #[error(
+        "no TTS voice for `{lang}`: {count} item(s) will have no sound; add `tts.voices` in course.yaml"
+    )]
+    NoVoice {
+        /// Язык как в исходнике.
+        lang: String,
+        /// Сколько блоков `reading` и элементов `word`/`phrase` останутся без звука.
+        count: usize,
+    },
 }
 
 impl CourseDiagnosticKind {
@@ -337,15 +394,22 @@ impl CourseDiagnosticKind {
             Self::UnknownTid { .. } => "timings.unknown_tid",
             Self::DuplicateTid { .. } => "timings.duplicate_tid",
             Self::UnusedEntry { .. } => "lexicon.unused_entry",
+            Self::RecordedAudio { .. } => "reading.recorded_audio",
+            Self::UnknownVoice { .. } => "tts.unknown_voice",
+            Self::VoiceLangMismatch { .. } => "tts.voice_lang_mismatch",
+            Self::InvalidRate { .. } => "tts.invalid_rate",
+            Self::PromptAudioSilent { .. } => "tts.prompt_audio_silent",
+            Self::NoVoice { .. } => "tts.no_voice",
         }
     }
 
-    /// Серьёзность: предупреждения — `UnusedEntry` и предупреждения разметки; остальное — ошибки.
+    /// Серьёзность: предупреждения — `UnusedEntry`, `NoVoice` и предупреждения разметки;
+    /// остальное — ошибки.
     #[must_use]
     pub const fn severity(&self) -> Severity {
         match self {
             Self::Markup(kind) => kind.severity(),
-            Self::UnusedEntry { .. } => Severity::Warning,
+            Self::UnusedEntry { .. } | Self::NoVoice { .. } => Severity::Warning,
             _ => Severity::Error,
         }
     }
@@ -401,6 +465,59 @@ mod tests {
         assert_eq!(kind.severity(), Severity::Warning);
         let unused = CourseDiagnosticKind::UnusedEntry { id: "x".into() };
         assert_eq!(unused.severity(), Severity::Warning);
+    }
+
+    #[test]
+    fn tts_kinds_have_documented_codes_and_severity() {
+        let no_voice = CourseDiagnosticKind::NoVoice {
+            lang: "de".into(),
+            count: 2,
+        };
+        assert_eq!(
+            (no_voice.code(), no_voice.severity()),
+            ("tts.no_voice", Severity::Warning)
+        );
+        let errors = [
+            (
+                CourseDiagnosticKind::RecordedAudio {
+                    path: "audio/a.wav".into(),
+                },
+                "reading.recorded_audio",
+            ),
+            (
+                CourseDiagnosticKind::UnknownVoice {
+                    voice: "x".into(),
+                    allowed: String::new(),
+                },
+                "tts.unknown_voice",
+            ),
+            (
+                CourseDiagnosticKind::VoiceLangMismatch {
+                    key: "ru".into(),
+                    voice: "en_GB-alba-medium".into(),
+                    voice_lang: "en-GB".into(),
+                },
+                "tts.voice_lang_mismatch",
+            ),
+            (
+                CourseDiagnosticKind::InvalidRate {
+                    rate: 10,
+                    min: 50,
+                    max: 200,
+                },
+                "tts.invalid_rate",
+            ),
+            (
+                CourseDiagnosticKind::PromptAudioSilent {
+                    id: "knight".into(),
+                    lang: "en".into(),
+                },
+                "tts.prompt_audio_silent",
+            ),
+        ];
+        for (kind, code) in errors {
+            assert_eq!((kind.code(), kind.severity()), (code, Severity::Error));
+        }
     }
 
     #[test]

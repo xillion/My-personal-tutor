@@ -202,11 +202,12 @@ Vitest: `katex-trust` разрешает `\htmlData` и запрещает `\hre
 `spike_*` отсутствуют в `bindings.ts`.
 
 #### [ ] T-004.5 Стенд проверок на Piper и в меню автора — `dsh` (`svelte-ui` + `rust-core`) · M
-Зависит от: T-004.1, T-008, T-108.4
-- Озвучка образца: `mptc tts --say "<~30 с текста en>" --voice en_GB-alba-medium -o
-  src-tauri/spikes/speech` → `speech.m4a` + `speech.json` (предложения, слова, `t`) коммитятся
-  как фикстура (источник — синтез Piper, атрибуция голоса — в `src-tauri/spikes/README.md`);
-  `speech.ogg` и `scripts/make-spike-audio.sh` удаляются.
+Зависит от: T-004.1, T-008 (фикстура озвучки — из контракта T-108, а не из T-108.4)
+- Озвучка образца: `src-tauri/spikes/speech.m4a` + `speech.json` (формат `mptc tts --say`,
+  `02_COURSE_FORMAT.md` §2.3; ~27 с en, Piper `en_GB-alba-medium`) уже закоммичены architect
+  прототипом конвейера ADR-29 вместе с `src-tauri/spikes/README.md` (атрибуция); после T-108.4
+  пересоздаются командой `mptc tts --say`. `speech.ogg` и `scripts/make-spike-audio.sh`
+  удаляются.
 - Раздел (3) TTS заменяется разделом «Караоке»: воспроизведение фикстуры, подсветка текущего слова
   по таймкодам (rAF + бинарный поиск, как T-304), клик по слову → seek; в отчёте — расхождение
   `currentTime` с таймкодом слова в момент смены подсветки (p50/p95, мс). Разделы (1), (2), (4),
@@ -526,7 +527,8 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 настоящим Piper записан в PR.
 
 #### [ ] T-108.2 Правила проверки озвучки — `dsh` · S
-Зависит от: T-103 (контракт ADR-29)
+Зависит от: T-103 (контракт ADR-29; варианты `CourseDiagnosticKind` и `TtsConfig::voice_for`
+внесены architect)
 - `validate`: коды `reading.recorded_audio`, `tts.unknown_voice`, `tts.voice_lang_mismatch`,
   `tts.invalid_rate`, `tts.prompt_audio_silent`, ⚠ `tts.no_voice` (`02_COURSE_FORMAT.md` §2.1);
   фикстуры `bad-*` для `mptc check`; эталонный `good-minimal` без `audio=` в `reading`.
@@ -536,7 +538,12 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 #### [ ] T-108.3 Выравнивание слов по фонемам `mpt-core::align` — `dsh` · M
 Зависит от: T-108.1
 - Чистая функция: фонемы слов + поток `(фонема, сэмплы)` предложения → интервалы слов
-  (diff без меток ударения и `^ $ _`, интерполяция несовпавших, покрытие); спан с `say`.
+  (НОП без меток ударения и `^ $ _`, расширение до пауз, группы фонем для служебных слов,
+  интерполяция остальных — `02_COURSE_FORMAT.md` §2.3); `split_interval` для спана с `say`.
+  Контракт (`align_sentence`, `split_interval`, `WordSpan`, `MIN_COVERAGE`) внесён architect.
+- Прототип architect на настоящем Piper: фикстуры T-108.1 — 20/20 (en) и 10/10 (ru); текст
+  стенда (68 слов en: `Mr.`, `don't`, `7:30`, `3.5`, `twenty-one`, `well-known`) — 67/68;
+  ru (34 слова: `т.е.`, `25`, `3-м`, `1,5`, `7:30`) — 34/34.
 
 Приёмка: на фикстурах T-108.1 покрытие ≥ 95%, интервалы монотонны и внутри предложения;
 табличные тесты (пропуск слова, лишняя фонема, редукция `ɪ`/`i`); `proptest`: нет паники.
@@ -548,6 +555,8 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
   WAV → конвейер T-104; библиотечная функция для T-106; режим `--say … -o` (T-004.5).
 - `just tts-setup` (venv `.venv-tts` + голоса в `.mptc-voices/`, оба в `.gitignore`); раздел
   `BUILDING.md` для авторов.
+- Контракт для T-106 (`crates/mptc/src/course.rs`: `load_course`; `crates/mptc/src/tts/voice.rs`:
+  `voice_course`, `say`, `SayDocument`) внесён architect с `todo!()`.
 
 Приёмка: общая приёмка T-108; отчёт покрытия по урокам; `--say` пишет `.m4a` + `.json`.
 
