@@ -1,0 +1,15 @@
+- id: didnt
+  kind: word
+  lang: en
+  headword: didn't
+  translations: { ru: [не] }
+- id: knight
+  kind: word
+  lang: en
+  headword: knight
+  translations: { ru: [рыцарь] }
+- id: rytsar
+  kind: word
+  lang: ru
+  headword: рыцарь
+  translations: { ru: [рыцарь] }

@@ -58,8 +58,8 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mptc/src/schema.rs` | есть (T-101) | `mptc schema`: пишет `schemas/*.schema.json`, удаляет устаревшие |
 | `mptc/src/check.rs` | есть (T-103) | `mptc check <dir> [--json]`: снимок каталога → `check_course` → вывод (§2.2 формата) |
 | `mptc/src/media.rs` | есть (T-104) | ffmpeg-конвейер медиа, кэш `.mptc-cache/media` |
-| `mptc/src/course.rs` | контракт; реализация — T-108.4 | `load_course`: снимок → `check_course` → разобранные уроки (общая часть `tts` и `build`) |
-| `mptc/src/tts/` | есть (T-108.1) — адаптер; `voice.rs` (озвучка курса, `--say`) — контракт, T-108.4 | Озвучка Piper: запуск помощника, кэш `.mptc-cache/tts` (ADR-29) |
+| `mptc/src/course.rs` | есть (T-108.4) | `load_course`: снимок → `check_course` → разобранные уроки (общая часть `tts` и `build`) |
+| `mptc/src/tts/` | есть (T-108.4) | Озвучка Piper: запуск помощника, кэш `.mptc-cache/tts`, озвучка курса и `--say` (ADR-29) |
 | `mpt-core/src/align/` | план T-108.3 | Выравнивание слов-токенов с фонемами Piper (позже — со словами WhisperX, T-105) |
 | `tools/mptc-tts/` | есть (T-108.1) | Python-помощник синтеза (`piper-tts` закреплён), скачивание голосов с SHA-256; в приложение не входит |
 | `mptc/tests/cli.rs` | есть | Интеграционные тесты бинаря: коды выхода, не-UTF-8 аргументы |

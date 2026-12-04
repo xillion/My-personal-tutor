@@ -180,9 +180,7 @@ pub(crate) fn run(root: &Path, json: bool) -> ExitCode {
 
     let mut report = check_course(&sources);
     report.diagnostics.extend(io_diagnostics);
-    report.diagnostics.sort_by(|a, b| {
-        (a.file.as_str(), a.pos, a.code()).cmp(&(b.file.as_str(), b.pos, b.code()))
-    });
+    sort_report(&mut report);
 
     let root = root_label(root);
     if json {
@@ -203,8 +201,15 @@ pub(crate) fn run(root: &Path, json: bool) -> ExitCode {
     }
 }
 
+/// Сортирует диагностики как `mptc check`: по файлу, позиции и коду.
+pub(crate) fn sort_report(report: &mut CheckReport) {
+    report.diagnostics.sort_by(|a, b| {
+        (a.file.as_str(), a.pos, a.code()).cmp(&(b.file.as_str(), b.pos, b.code()))
+    });
+}
+
 /// Строка корня для вывода: без хвостовых разделителей, если это не оставляет пусто.
-fn root_label(root: &Path) -> String {
+pub(crate) fn root_label(root: &Path) -> String {
     let text = root.to_string_lossy();
     let trimmed = text.trim_end_matches(|c| c == '/' || (cfg!(windows) && c == '\\'));
     if trimmed.is_empty() {

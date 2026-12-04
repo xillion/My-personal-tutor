@@ -26,6 +26,10 @@ build:
 build-e2e:
     pnpm tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json
 
+# Подготовить озвучку для авторов: venv .venv-tts и голоса Piper в .mptc-voices (ADR-29)
+tts-setup:
+    node scripts/tts-setup.mjs
+
 # Все проверки, как в CI; останавливается на первой ошибке
 check: lint typecheck test gen-check offline licenses
 

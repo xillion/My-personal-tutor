@@ -182,7 +182,7 @@ impl TtsCache {
 
     /// Подменить замок голосов (только тесты: настоящие хеши недоступны без голосов).
     #[cfg(test)]
-    fn with_lock(mut self, lock: &str) -> Self {
+    pub(crate) fn with_lock(mut self, lock: &str) -> Self {
         self.lock = parse_lock(lock);
         self
     }

@@ -1,5 +1,3 @@
-#![allow(dead_code)] // потребители — `mptc tts` (T-108.4) и `mptc build` (T-106)
-
 //! Загрузка курса для сборки: снимок каталога → `check_course` → разобранные уроки.
 //!
 //! Общая часть `mptc tts` (T-108.4) и `mptc build` (T-106): курс с ошибками проверки дальше не
@@ -7,8 +5,13 @@
 
 use std::path::Path;
 
-use mpt_core::model::{CompiledLesson, CourseSource, LexiconEntry, QuizItem, Rule, TimingOverride};
-use mpt_core::validate::CheckReport;
+use mpt_core::markup::{LessonContext, parse_lesson, parse_yaml};
+use mpt_core::model::{
+    CompiledLesson, CourseSource, LexiconEntry, QuizItem, Rule, TimingOverride, TimingsOverride,
+};
+use mpt_core::validate::{CheckReport, CourseSources, check_course};
+
+use crate::check;
 
 /// Урок, готовый к озвучке и сборке.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,8 +50,126 @@ pub(crate) enum LoadError {
 
 /// Загружает курс из `root`: `check::load`, `check_course`; при ошибках — [`LoadError::Invalid`].
 /// Иначе — курс и отчёт с одними предупреждениями (для печати вызывающим).
-#[allow(clippy::todo)] // реализация — T-108.4
 pub(crate) fn load_course(root: &Path) -> Result<(LoadedCourse, CheckReport), LoadError> {
-    let _ = root;
-    todo!("T-108.4")
+    let (sources, io_diagnostics) = check::load(root).map_err(LoadError::NotADirectory)?;
+    let mut report = check_course(&sources);
+    report.diagnostics.extend(io_diagnostics);
+    check::sort_report(&mut report);
+    if report.has_errors() {
+        return Err(LoadError::Invalid(report));
+    }
+
+    // После чистой проверки разбор обязан удаться; любая неожиданность — защитный `Invalid`.
+    match parse_sources(&sources) {
+        Some(course) => Ok((course, report)),
+        None => Err(LoadError::Invalid(report)),
+    }
+}
+
+/// Разбирает снимок в [`LoadedCourse`]; `None` — защитный отказ (диагностик уже нет).
+fn parse_sources(sources: &CourseSources) -> Option<LoadedCourse> {
+    let course: CourseSource = parse_yaml(sources.texts.get("course.yaml")?).ok()?;
+
+    let mut entries = Vec::new();
+    let mut rules = Vec::new();
+    for (file, text) in &sources.texts {
+        let Some(name) = lexicon_file_name(file) else {
+            continue;
+        };
+        if name == "rules" {
+            rules.extend(parse_yaml::<Vec<Rule>>(text).ok()?);
+        } else {
+            entries.extend(parse_yaml::<Vec<LexiconEntry>>(text).ok()?);
+        }
+    }
+
+    let mut lessons = Vec::with_capacity(course.lessons.len());
+    for raw in &course.lessons {
+        let dir = lesson_dir(raw);
+        let quiz = match sources.texts.get(&format!("{dir}/quiz.yaml")) {
+            Some(text) => parse_yaml::<Vec<QuizItem>>(text).ok()?,
+            None => Vec::new(),
+        };
+        let overrides = match sources.texts.get(&format!("{dir}/timings.override.yaml")) {
+            Some(text) => parse_yaml::<TimingsOverride>(text).ok()?.overrides,
+            None => Vec::new(),
+        };
+        let lesson_md = sources.texts.get(&format!("{dir}/lesson.md"))?;
+        let ctx = LessonContext {
+            course_id: &course.id,
+            content_lang: &course.content_lang,
+            entries: &entries,
+            rules: &rules,
+            quiz: &quiz,
+        };
+        let lesson = parse_lesson(lesson_md, &ctx).ok()?.lesson;
+        lessons.push(LoadedLesson {
+            dir,
+            lesson,
+            quiz,
+            overrides,
+        });
+    }
+
+    Some(LoadedCourse {
+        course,
+        entries,
+        rules,
+        lessons,
+    })
+}
+
+/// Каталог урока: `/`-сегменты без пустых и `.`.
+fn lesson_dir(raw: &str) -> String {
+    raw.split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Имя файла словаря `lexicon/<name>.yaml` без `/` в `<name>`.
+fn lexicon_file_name(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("lexicon/")?;
+    let name = rest.strip_suffix(".yaml")?;
+    if name.is_empty() || name.contains('/') {
+        return None;
+    }
+    Some(name)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use super::*;
+
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+
+    #[test]
+    fn load_course_reports_check_errors() {
+        let root = Path::new(FIXTURES).join("bad-answer-range");
+        match load_course(&root) {
+            Err(LoadError::Invalid(report)) => assert!(
+                report
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code() == "quiz.answer_out_of_range"),
+                "diagnostics: {report}"
+            ),
+            other => panic!("unexpected load result: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn load_course_parses_lessons_and_lexicon() {
+        let root = Path::new(FIXTURES).join("good-minimal");
+        let (course, report) = load_course(&root).expect("load");
+        assert!(!report.has_errors());
+        assert_eq!(course.lessons.len(), 1);
+        assert_eq!(course.lessons[0].dir, "lessons/01-knight");
+        assert_eq!(course.entries.len(), 2);
+        assert_eq!(course.rules.len(), 1);
+        assert_eq!(course.lessons[0].quiz.len(), 2);
+        assert_eq!(course.lessons[0].overrides.len(), 1);
+    }
 }

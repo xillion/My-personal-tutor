@@ -1,0 +1,14 @@
+format_version: 1
+id: org.example.tts-sample
+version: 1.0.0
+title: { ru: "Озвучка" }
+subject: english
+content_lang: en
+ui_lang: ru
+age: [8, 11]
+license: CC-BY-4.0
+lessons:
+  - lessons/01-en
+  - lessons/02-ru
+tts:
+  voices: { en: en_GB-alba-medium, ru: ru_RU-dmitri-medium }

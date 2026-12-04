@@ -1,7 +1,8 @@
 //! `mptc` — CLI-компилятор курсов My Personal Tutor.
 //!
 //! Подкоманды: `schema --out <dir>` (T-101), `check <dir> [--json]` (T-103),
-//! `media <dir>` (T-104). `align`, `build` появятся в T-105, T-106.
+//! `media <dir>` (T-104), `tts <dir>` и `tts --say …` (T-108.4). `align`, `build` появятся в
+//! T-105, T-106.
 
 mod check;
 mod course;
@@ -10,13 +11,20 @@ mod schema;
 mod tts;
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+
+use mpt_core::align::MIN_COVERAGE;
+
+use course::LoadError;
+use media::MediaCache;
+use tts::TtsCache;
+use tts::voice::{say, voice_course};
 
 /// Код выхода при ошибке использования CLI (как у `clap`).
 const USAGE_ERROR: u8 = 2;
 
-const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>\n       mptc check <dir> [--json]\n       mptc media <dir>";
+const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>\n       mptc check <dir> [--json]\n       mptc media <dir>\n       mptc tts <dir>\n       mptc tts --say <text> --voice <id> -o <base>";
 
 /// Результат разбора аргументов командной строки.
 #[derive(Debug, PartialEq, Eq)]
@@ -35,6 +43,21 @@ enum Action {
     /// Перекодировать медиа курса в контент-адресуемый кэш.
     Media {
         dir: PathBuf,
+    },
+    /// Озвучить курс или одну фразу.
+    Tts(TtsAction),
+}
+
+/// Режим `mptc tts`.
+#[derive(Debug, PartialEq, Eq)]
+enum TtsAction {
+    /// Озвучить курс в каталоге.
+    Course { dir: PathBuf },
+    /// Отладочный синтез одной фразы.
+    Say {
+        text: String,
+        voice: String,
+        out: PathBuf,
     },
 }
 
@@ -69,6 +92,7 @@ fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, ArgsE
         Some("schema") => parse_schema_args(&mut args)?,
         Some("check") => parse_check_args(&mut args)?,
         Some("media") => parse_media_args(&mut args)?,
+        Some("tts") => parse_tts_args(&mut args)?,
         _ => return Err(unknown(&first)),
     };
     match args.next() {
@@ -126,6 +150,66 @@ fn parse_media_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action,
     Ok(Action::Media { dir })
 }
 
+/// `tts <dir>` или `tts --say <text> --voice <id> -o|--out <base>`; флаги в любом порядке.
+fn parse_tts_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action, ArgsError> {
+    let mut dir = None;
+    let mut say_text = None;
+    let mut voice = None;
+    let mut out = None;
+
+    while let Some(arg) = args.next() {
+        match arg.to_str() {
+            Some("--say") => {
+                if say_text.is_some() {
+                    return Err(unknown(&arg));
+                }
+                let value = args.next().ok_or(ArgsError::MissingValue("--say"))?;
+                say_text = Some(value.to_string_lossy().into_owned());
+            }
+            Some("--voice") => {
+                if voice.is_some() {
+                    return Err(unknown(&arg));
+                }
+                let value = args.next().ok_or(ArgsError::MissingValue("--voice"))?;
+                voice = Some(value.to_string_lossy().into_owned());
+            }
+            Some("-o" | "--out") => {
+                if out.is_some() {
+                    return Err(unknown(&arg));
+                }
+                let value = args.next().ok_or(ArgsError::MissingValue("--out"))?;
+                out = Some(PathBuf::from(value));
+            }
+            _ if arg.to_string_lossy().starts_with('-') => return Err(unknown(&arg)),
+            _ => {
+                if dir.is_some() {
+                    return Err(unknown(&arg));
+                }
+                dir = Some(PathBuf::from(arg));
+            }
+        }
+    }
+
+    if say_text.is_some() || voice.is_some() || out.is_some() {
+        if say_text.is_none() {
+            return Err(ArgsError::MissingValue("--say"));
+        }
+        let voice = voice.ok_or(ArgsError::MissingValue("--voice"))?;
+        let out = out.ok_or(ArgsError::MissingValue("--out"))?;
+        if let Some(dir) = dir {
+            return Err(ArgsError::Unknown(dir.to_string_lossy().into_owned()));
+        }
+        return Ok(Action::Tts(TtsAction::Say {
+            text: say_text.unwrap_or_default(),
+            voice,
+            out,
+        }));
+    }
+
+    let dir = dir.ok_or(ArgsError::Missing)?;
+    Ok(Action::Tts(TtsAction::Course { dir }))
+}
+
 fn unknown(arg: &OsString) -> ArgsError {
     ArgsError::Unknown(arg.to_string_lossy().into_owned())
 }
@@ -133,6 +217,122 @@ fn unknown(arg: &OsString) -> ArgsError {
 /// Строка, которую печатает `mptc --version`.
 fn version_line() -> String {
     format!("mptc {}", env!("CARGO_PKG_VERSION"))
+}
+
+/// `mptc tts <dir>` или `mptc tts --say …`.
+fn run_tts(action: TtsAction) -> ExitCode {
+    match action {
+        TtsAction::Course { dir } => run_tts_course(&dir),
+        TtsAction::Say { text, voice, out } => run_tts_say(&text, &voice, &out),
+    }
+}
+
+/// `mptc tts <dir>`: озвучить курс, напечатать покрытие и проверить порог 95%.
+fn run_tts_course(root: &Path) -> ExitCode {
+    let (mut course, report) = match course::load_course(root) {
+        Ok(loaded) => loaded,
+        Err(LoadError::NotADirectory(message)) => {
+            eprintln!("mptc: {message}");
+            return ExitCode::FAILURE;
+        }
+        Err(LoadError::Invalid(report)) => {
+            print!("{}", check::render_human(&check::root_label(root), &report));
+            eprintln!(
+                "mptc: {} errors, {} warnings",
+                report.errors(),
+                report.warnings()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    print!("{}", check::render_human(&check::root_label(root), &report));
+
+    let absolute = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut tts = TtsCache::new(absolute.join(".mptc-cache/tts"), None);
+    let mut media = MediaCache::new(absolute.join(".mptc-cache/media"), None);
+    let report = match voice_course(&mut course, &mut tts, &mut media) {
+        Ok(report) => report,
+        Err(err) => {
+            eprintln!("mptc: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let mut below = Vec::new();
+    for coverage in &report.lessons {
+        if coverage.total == 0 {
+            println!("{}: no synthesized reading", coverage.dir);
+            continue;
+        }
+        let percent = coverage.ratio() * 100.0;
+        println!(
+            "{}: {percent:.1}% ({}/{} words)",
+            coverage.dir, coverage.matched, coverage.total
+        );
+        if coverage.ratio() < MIN_COVERAGE {
+            below.push((coverage, percent));
+        }
+    }
+    eprintln!(
+        "mptc: {} lessons, {} lexicon entries voiced, {} below 95% coverage",
+        report.lessons.len(),
+        report.entry_audio.len(),
+        below.len()
+    );
+    if below.is_empty() {
+        return ExitCode::SUCCESS;
+    }
+    for (coverage, percent) in below {
+        eprintln!(
+            "mptc: {}: coverage {percent:.1}% < 95%: fix the text or add timings.override.yaml",
+            coverage.dir
+        );
+    }
+    ExitCode::FAILURE
+}
+
+/// `mptc tts --say <text> --voice <id> -o <base>`.
+fn run_tts_say(text: &str, voice: &str, base: &Path) -> ExitCode {
+    let current = match std::env::current_dir() {
+        Ok(current) => current,
+        Err(err) => {
+            eprintln!("mptc: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut tts = TtsCache::new(current.join(".mptc-cache/tts"), None);
+    let mut media = MediaCache::new(current.join(".mptc-cache/media"), None);
+    let coverage = match say(text, voice, base, &mut tts, &mut media) {
+        Ok(coverage) => coverage,
+        Err(err) => {
+            eprintln!("mptc: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let audio = append_extension(base, "m4a");
+    let json = append_extension(base, "json");
+    let duration = std::fs::read_to_string(&json)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|document| document["audio"]["duration"].as_f64())
+        .unwrap_or(0.0);
+    println!(
+        "wrote {} and {} ({}/{} words, {duration:.2} s)",
+        audio.display(),
+        json.display(),
+        coverage.matched,
+        coverage.total
+    );
+    ExitCode::SUCCESS
+}
+
+/// Дописывает расширение к имени файла (`speech` → `speech.m4a`).
+fn append_extension(base: &Path, extension: &str) -> PathBuf {
+    let mut name = base.as_os_str().to_os_string();
+    name.push(".");
+    name.push(extension);
+    PathBuf::from(name)
 }
 
 fn main() -> ExitCode {
@@ -157,6 +357,7 @@ fn main() -> ExitCode {
         },
         Ok(Action::Check { dir, json }) => check::run(&dir, json),
         Ok(Action::Media { dir }) => media::run(&dir),
+        Ok(Action::Tts(action)) => run_tts(action),
         Err(err) => {
             eprintln!("{err}");
             ExitCode::from(USAGE_ERROR)
@@ -261,6 +462,90 @@ mod tests {
         assert_eq!(
             parse_args(args(&["media", "x", "--json"])),
             Err(ArgsError::Unknown("--json".into()))
+        );
+    }
+
+    #[test]
+    fn parses_tts_course_and_say_in_any_flag_order() {
+        assert_eq!(
+            parse_args(args(&["tts", "x"])),
+            Ok(Action::Tts(TtsAction::Course {
+                dir: PathBuf::from("x")
+            }))
+        );
+        let say = || {
+            Ok(Action::Tts(TtsAction::Say {
+                text: "hi".into(),
+                voice: "en_GB-alba-medium".into(),
+                out: PathBuf::from("out"),
+            }))
+        };
+        assert_eq!(
+            parse_args(args(&[
+                "tts",
+                "--say",
+                "hi",
+                "--voice",
+                "en_GB-alba-medium",
+                "-o",
+                "out"
+            ])),
+            say()
+        );
+        assert_eq!(
+            parse_args(args(&[
+                "tts",
+                "--voice",
+                "en_GB-alba-medium",
+                "--out",
+                "out",
+                "--say",
+                "hi"
+            ])),
+            say()
+        );
+        assert_eq!(
+            parse_args(args(&[
+                "tts",
+                "-o",
+                "out",
+                "--say",
+                "hi",
+                "--voice",
+                "en_GB-alba-medium"
+            ])),
+            say()
+        );
+    }
+
+    #[test]
+    fn tts_rejects_incomplete_and_extra_arguments() {
+        assert_eq!(parse_args(args(&["tts"])), Err(ArgsError::Missing));
+        assert_eq!(
+            parse_args(args(&["tts", "--say"])),
+            Err(ArgsError::MissingValue("--say"))
+        );
+        assert_eq!(
+            parse_args(args(&["tts", "--say", "hi"])),
+            Err(ArgsError::MissingValue("--voice"))
+        );
+        assert_eq!(
+            parse_args(args(&["tts", "--say", "hi", "--voice", "v"])),
+            Err(ArgsError::MissingValue("--out"))
+        );
+        assert_eq!(
+            parse_args(args(&[
+                "tts", "--say", "hi", "x", "--voice", "v", "-o", "out"
+            ])),
+            Err(ArgsError::Unknown("x".into()))
+        );
+        assert_eq!(
+            parse_args(args(&["tts", "--voice", "v", "-o", "out", "--json"])),
+            Err(ArgsError::Unknown("--json".into()))
+        );
+        assert_eq!(
+            parse_args(args(&["tts", "x", "y"])),
+            Err(ArgsError::Unknown("y".into()))
         );
     }
 

@@ -97,6 +97,25 @@ pnpm install --frozen-lockfile
 - macOS Gatekeeper: открыть через контекстное меню «Открыть» или
   `xattr -dr com.apple.quarantine "My Personal Tutor.app"`.
 
+### Озвучка курсов (для авторов)
+
+```bash
+just tts-setup
+export MPTC_PYTHON="$PWD/.venv-tts/bin/python"
+export MPTC_TTS_VOICES="$PWD/.mptc-voices"
+cargo run -p mptc -- tts courses/sample-en
+cargo run -p mptc -- tts --say "Mr. Brown has a garden." --voice en_GB-alba-medium -o /tmp/speech
+```
+
+`just tts-setup` создаёт `.venv-tts`, ставит `piper-tts[alignment]` и скачивает голоса в
+`.mptc-voices` (около 120 МБ). `mptc tts <dir>` пишет аудио и таймкоды в `.mptc-cache/`;
+`--say` — отладочная фраза (`<база>.m4a` и `<база>.json`). Версии Python и голосов можно задать
+через `MPTC_SETUP_PYTHON`, `MPTC_PYTHON` и `MPTC_TTS_VOICES`; скрипт печатает готовые строки
+`export` для sh и `$env:` для PowerShell.
+
+`piper-tts` и `espeak-ng` распространяются под GPL-3.0: они нужны только на машине автора и
+не входят ни в приложение, ни в пакет курса.
+
 ## 5. Запуск для тестирования
 
 - **Стенд «Проверка платформы»:** запустить `just dev` или любую собранную версию

@@ -352,3 +352,80 @@ fn media_without_directory_is_usage_error() {
     let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
     assert!(stderr.contains("mptc media <dir>"), "stderr: {stderr}");
 }
+
+/// Копия фикстуры во временный каталог: тесты `tts` не пишут кэш в репозиторий.
+fn copy_fixture(name: &str) -> std::path::PathBuf {
+    fn copy(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).expect("create dir");
+        for entry in std::fs::read_dir(from).expect("read fixture dir") {
+            let entry = entry.expect("fixture entry");
+            let target = to.join(entry.file_name());
+            if entry.file_type().expect("fixture type").is_dir() {
+                copy(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), &target).expect("copy fixture file");
+            }
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("mptc-cli-tts-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    copy(&std::path::Path::new(FIXTURES).join(name), &dir);
+    dir
+}
+
+#[test]
+fn tts_reports_missing_python() {
+    let dir = copy_fixture("good-minimal");
+    let out = mptc()
+        .arg("tts")
+        .arg(&dir)
+        .env("MPTC_PYTHON", "/nonexistent/python")
+        .output()
+        .expect("run mptc");
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
+    assert!(stderr.contains("python not found"), "stderr: {stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn tts_prints_check_errors_for_invalid_course() {
+    let dir = copy_fixture("bad-answer-range");
+    let out = mptc().arg("tts").arg(&dir).output().expect("run mptc");
+    assert_eq!(out.status.code(), Some(1));
+    let stdout = String::from_utf8(out.stdout).expect("utf-8 stdout");
+    assert!(
+        stdout.contains("quiz.answer_out_of_range"),
+        "stdout: {stdout}"
+    );
+    let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
+    assert!(stderr.starts_with("mptc: "), "stderr: {stderr}");
+    assert!(stderr.contains("errors"), "stderr: {stderr}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn say_rejects_unknown_voice_and_incomplete_flags() {
+    let dir = std::env::temp_dir().join(format!("mptc-cli-say-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+
+    let out = mptc()
+        .args(["tts", "--say", "hi", "--voice", "xx", "-o"])
+        .arg(dir.join("a"))
+        .current_dir(&dir)
+        .output()
+        .expect("run mptc");
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
+    assert!(stderr.contains("unknown voice `xx`"), "stderr: {stderr}");
+
+    let out = mptc()
+        .args(["tts", "--say", "hi"])
+        .current_dir(&dir)
+        .output()
+        .expect("run mptc");
+    assert_eq!(out.status.code(), Some(2));
+    let _ = std::fs::remove_dir_all(&dir);
+}
