@@ -1,0 +1,11 @@
+- id: knight
+  kind: word
+  lang: en
+  headword: knight
+  translations: { ru: [рыцарь] }
+  rules: [silent-kn]
+- id: sword
+  kind: word
+  lang: en
+  headword: sword
+  translations: { ru: [меч] }

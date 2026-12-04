@@ -13,7 +13,8 @@ use super::{CourseDiagnostic, CourseDiagnosticKind, CourseSources};
 use crate::markup::{LessonContext, MediaKind, Pos, parse_lesson, parse_yaml};
 use crate::model::{
     Block, CourseSource, EntryKind, ExamPool, ExamSpec, FORMAT_VERSION, Inline, LexiconEntry,
-    LocalizedList, LocalizedText, QuizItem, QuizType, Rule, TimingOverride,
+    LocalizedList, LocalizedText, QuizItem, QuizType, Rule, TTS_RATE_PERCENT_RANGE, TTS_VOICES,
+    TimingOverride, tts_voice,
 };
 
 /// Позиция «файл целиком»: 1:1.
@@ -124,6 +125,57 @@ pub(crate) fn check(sources: &CourseSources) -> Vec<CourseDiagnostic> {
         "title",
         &course.title,
     );
+
+    // `tts`: голоса и темп; ошибки значений не останавливают проверку курса.
+    if let Some(tts) = &course.tts {
+        let tts_spans = spans.as_ref().and_then(|s| s.tts.as_ref());
+        for (key, voice) in &tts.voices {
+            let pos = tts_spans.and_then(|s| s.voices.get(key)).map_or(P1, pos_of);
+            let lang_ok = is_well_formed_lang(key);
+            if !lang_ok {
+                out.push(diag(
+                    "course.yaml",
+                    pos,
+                    CourseDiagnosticKind::InvalidLang { tag: key.clone() },
+                ));
+            }
+            match tts_voice(voice) {
+                None => out.push(diag(
+                    "course.yaml",
+                    pos,
+                    CourseDiagnosticKind::UnknownVoice {
+                        voice: voice.clone(),
+                        allowed: allowed_voices(),
+                    },
+                )),
+                Some(v) if lang_ok && !primary(key).eq_ignore_ascii_case(primary(v.lang)) => {
+                    out.push(diag(
+                        "course.yaml",
+                        pos,
+                        CourseDiagnosticKind::VoiceLangMismatch {
+                            key: key.clone(),
+                            voice: voice.clone(),
+                            voice_lang: v.lang.to_owned(),
+                        },
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+        if let Some(rate) = tts.rate_percent {
+            let (min, max) = TTS_RATE_PERCENT_RANGE;
+            if rate < min || rate > max {
+                let pos = tts_spans
+                    .and_then(|s| s.rate_percent.as_ref())
+                    .map_or(P1, pos_of);
+                out.push(diag(
+                    "course.yaml",
+                    pos,
+                    CourseDiagnosticKind::InvalidRate { rate, min, max },
+                ));
+            }
+        }
+    }
 
     // Уроки: путь без `..`, без повторов, `lesson.md` должен существовать.
     let mut dirs: Vec<String> = Vec::new();
@@ -373,8 +425,17 @@ pub(crate) fn check(sources: &CourseSources) -> Vec<CourseDiagnostic> {
         .iter()
         .map(|entry| (entry.id(), entry.kind()))
         .collect();
+    let entry_by_id: HashMap<&str, &LexiconEntry> =
+        entries.iter().map(|entry| (entry.id(), entry)).collect();
     let rule_ids: HashSet<&str> = rules.iter().map(|rule| rule.id.as_str()).collect();
     let course_prefix = format!("{}/", course.id);
+    // Беззвучные места для `tts.no_voice`: (язык, файл, позиция).
+    let mut silent: Vec<(String, String, Pos)> = Vec::new();
+    for (entry, (file, pos)) in entries.iter().zip(&entry_meta) {
+        if let Some((lang, None)) = spoken(entry) {
+            silent.push((lang.to_owned(), file.clone(), *pos));
+        }
+    }
 
     // 3. Уроки курса.
     let mut used: HashSet<String> = HashSet::new();
@@ -487,6 +548,15 @@ pub(crate) fn check(sources: &CourseSources) -> Vec<CourseDiagnostic> {
                 used.insert(objective.clone());
             }
             for media_use in &media {
+                if media_use.kind == MediaKind::Audio {
+                    out.push(diag(
+                        &md,
+                        media_use.pos,
+                        CourseDiagnosticKind::RecordedAudio {
+                            path: media_use.path.clone(),
+                        },
+                    ));
+                }
                 check_media(
                     &mut out,
                     sources,
@@ -496,6 +566,14 @@ pub(crate) fn check(sources: &CourseSources) -> Vec<CourseDiagnostic> {
                     Some(&media_use.path),
                     media_use.kind,
                 );
+            }
+            for block in &lesson.blocks {
+                if let Block::Reading {
+                    audio: None, lang, ..
+                } = block
+                {
+                    silent.push((lang.clone(), md.clone(), P1));
+                }
             }
             collect_blocks(&lesson.blocks, &course_prefix, &mut used, &mut tids);
         }
@@ -565,7 +643,21 @@ pub(crate) fn check(sources: &CourseSources) -> Vec<CourseDiagnostic> {
                                 },
                             ));
                         }
-                        Some(_) => {}
+                        Some(_) => {
+                            if let Some(entry) = entry_by_id.get(audio)
+                                && let Some((lang, None)) = spoken(entry)
+                                && !has_voice(&course, lang)
+                            {
+                                out.push(diag(
+                                    &qf,
+                                    pos,
+                                    CourseDiagnosticKind::PromptAudioSilent {
+                                        id: audio.to_owned(),
+                                        lang: lang.to_owned(),
+                                    },
+                                ));
+                            }
+                        }
                     }
                 }
             }
@@ -611,6 +703,28 @@ pub(crate) fn check(sources: &CourseSources) -> Vec<CourseDiagnostic> {
                 Err(d) => out.push(diag(&tf, d.pos, CourseDiagnosticKind::Markup(d.kind))),
             }
         }
+    }
+
+    // `tts.no_voice`: одно предупреждение на язык в позиции первого беззвучного места.
+    let mut no_voice: BTreeMap<String, (usize, (String, Pos))> = BTreeMap::new();
+    for (lang, file, pos) in silent {
+        if !is_well_formed_lang(&lang) || has_voice(&course, &lang) {
+            continue;
+        }
+        let group = no_voice
+            .entry(lang)
+            .or_insert_with(|| (0, (file.clone(), pos)));
+        group.0 += 1;
+        if (file.as_str(), pos) < (group.1.0.as_str(), group.1.1) {
+            group.1 = (file, pos);
+        }
+    }
+    for (lang, (count, (file, pos))) in no_voice {
+        out.push(diag(
+            &file,
+            pos,
+            CourseDiagnosticKind::NoVoice { lang, count },
+        ));
     }
 
     // 4. Экзамены курса.
@@ -794,6 +908,16 @@ struct CourseSpans {
     lessons: Vec<Spanned<String>>,
     #[serde(default)]
     exams: Vec<Spanned<String>>,
+    #[serde(default)]
+    tts: Option<TtsSpans>,
+}
+
+/// Теневая структура `tts` в `course.yaml` для позиций голосов и темпа.
+#[derive(Deserialize)]
+struct TtsSpans {
+    voices: BTreeMap<String, Spanned<String>>,
+    #[serde(default)]
+    rate_percent: Option<Spanned<u16>>,
 }
 
 /// Теневая структура экзамена для позиций полей (без `deny_unknown_fields`).
@@ -834,6 +958,37 @@ fn field_pos<S, T>(spans: Option<&S>, select: impl Fn(&S) -> &Spanned<T>) -> Pos
 /// Позиции элементов списка обёрнутых значений.
 fn item_spans<T>(spans: Option<&[Spanned<T>]>) -> Vec<Pos> {
     spans.map_or_else(Vec::new, |spans| spans.iter().map(pos_of).collect())
+}
+
+/// Первичный подтег языка: `en-GB` → `en`.
+fn primary(tag: &str) -> &str {
+    tag.split('-').next().unwrap_or(tag)
+}
+
+/// id всех разрешённых голосов через `, ` в порядке [`TTS_VOICES`].
+fn allowed_voices() -> String {
+    TTS_VOICES
+        .iter()
+        .map(|voice| voice.id)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Есть ли в `tts` голос для языка (ключ с неизвестным голосом тоже считается).
+fn has_voice(course: &CourseSource, lang: &str) -> bool {
+    course
+        .tts
+        .as_ref()
+        .is_some_and(|tts| tts.voice_for(lang).is_some())
+}
+
+/// Язык и записанное аудио слова/фразы; остальные виды не озвучиваются.
+fn spoken(entry: &LexiconEntry) -> Option<(&str, Option<&str>)> {
+    match entry {
+        LexiconEntry::Word(word) => Some((&word.lang, word.audio.as_deref())),
+        LexiconEntry::Phrase(phrase) => Some((&phrase.lang, phrase.audio.as_deref())),
+        _ => None,
+    }
 }
 
 /// Имя файла словаря `lexicon/<name>.yaml` без `/` в `<name>`.

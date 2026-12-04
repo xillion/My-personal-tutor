@@ -12,3 +12,5 @@ lessons:
   - lessons/02-castle
 exams:
   - exams/unit-1.yaml
+tts:
+  voices: { en: en_GB-alba-medium }

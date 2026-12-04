@@ -4,7 +4,7 @@
   headword: knight
   translations: { ru: [рыцарь] }
   rules: [silent-kn]
-  audio: audio/words/knight.wav
+  audio: audio/words/knight.txt
 - id: sword
   kind: word
   lang: en

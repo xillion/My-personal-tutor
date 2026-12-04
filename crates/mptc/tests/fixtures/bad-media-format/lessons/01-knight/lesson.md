@@ -4,7 +4,7 @@ title: { ru: "Рыцарь" }
 objectives: [silent-kn]
 ---
 
-::: reading {audio=audio/story.txt}
+::: reading
 Knight! Sword!
 :::
 

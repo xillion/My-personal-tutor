@@ -121,6 +121,11 @@ fn bad_fixtures_have_expected_error_codes() {
         ("bad-pick", "exam.pick_out_of_range"),
         ("bad-timings", "timings.unknown_tid"),
         ("bad-timings-inf", "value.not_finite"),
+        ("bad-recorded-audio", "reading.recorded_audio"),
+        ("bad-tts-voice", "tts.unknown_voice"),
+        ("bad-tts-lang", "tts.voice_lang_mismatch"),
+        ("bad-tts-rate", "tts.invalid_rate"),
+        ("bad-prompt-silent", "tts.prompt_audio_silent"),
     ];
 
     for (name, expected) in cases {
@@ -168,6 +173,21 @@ fn warn_unused_reports_single_warning() {
     assert_eq!(diagnostics[0]["code"], "lexicon.unused_entry");
     assert_eq!(diagnostics[0]["severity"], "warning");
     assert_eq!(value["summary"]["warnings"], 1);
+}
+
+#[test]
+fn warn_no_voice_reports_single_warning() {
+    let out = run_fixture("warn-no-voice", true);
+    assert_eq!(out.status.code(), Some(0));
+    let value: Value = serde_json::from_slice(&out.stdout).expect("valid JSON report");
+    let diagnostics = value["diagnostics"].as_array().expect("diagnostics array");
+    assert_eq!(diagnostics.len(), 1, "{value}");
+    assert_eq!(diagnostics[0]["code"], "tts.no_voice");
+    assert_eq!(diagnostics[0]["severity"], "warning");
+    assert_eq!(value["summary"]["warnings"], 1);
+    let message = diagnostics[0]["message"].as_str().expect("message");
+    assert!(message.contains("`en`"), "message: {message}");
+    assert!(message.contains("2 item(s)"), "message: {message}");
 }
 
 #[test]

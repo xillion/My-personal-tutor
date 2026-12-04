@@ -99,6 +99,12 @@
 - Помощник Piper `tools/mptc-tts/` (T-108.1, ADR-29): `piper-tts[alignment]==1.8.0`, голоса по
   `voices.lock` с проверкой SHA-256 (`fetch_voices.py`), адаптер `mptc` с кэшем синтеза по голосу,
   версии и тексту; фикстуры фонемных выравниваний настоящего Piper для en/ru.
+- Правила озвучки в `mptc check` (T-108.2, ADR-29): `tts.unknown_voice`, `tts.voice_lang_mismatch`,
+  `tts.invalid_rate`, `tts.prompt_audio_silent`, `reading.recorded_audio` (ошибки) и одно
+  предупреждение `tts.no_voice` на язык; фикстуры курсов переведены на голоса Piper.
+- `mpt-core::align` (T-108.3): интервалы слов по фонемам Piper — LCS фонем слов и потока,
+  запасное сопоставление по группам фонем между паузами; покрытие на фикстурах en 20/20,
+  ru 10/10, стенд 67/68, длинный ru 34/34.
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

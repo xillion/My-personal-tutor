@@ -24,6 +24,8 @@ lessons:
   - lessons/01-knight
 exams:
   - exams/unit-1.yaml
+tts:
+  voices: { en: en_GB-alba-medium }
 ";
 
 const WORDS: &str = "\
@@ -55,7 +57,7 @@ title: { ru: \"Рыцарь\" }
 objectives: [silent-kn]
 ---
 
-::: reading {audio=audio/story.wav}
+::: reading
 Knight! Sword!
 :::
 
@@ -121,7 +123,6 @@ fn base() -> CourseSources {
     src = with(src, "lessons/01-knight/timings.override.yaml", TIMINGS);
     src = with(src, "exams/unit-1.yaml", EXAM);
     for path in [
-        "lessons/01-knight/audio/story.wav",
         "lessons/01-knight/images/castle.png",
         "audio/words/knight.wav",
     ] {
@@ -373,23 +374,26 @@ fn missing_lesson_media_is_reported() {
 }
 
 #[test]
-fn audio_in_place_of_image_is_unsupported_media() {
+fn word_audio_with_text_extension_is_unsupported_media() {
     let mut src = with(
         base(),
-        "lessons/01-knight/lesson.md",
-        &replace(LESSON, "audio/story.wav", "audio/story.txt"),
+        "lexicon/words.yaml",
+        &replace(WORDS, "audio/words/knight.wav", "audio/words/knight.txt"),
     );
-    src = with_file(src, "lessons/01-knight/audio/story.txt");
-    src = without_file(src, "lessons/01-knight/audio/story.wav");
+    src = with_file(src, "audio/words/knight.txt");
+    src = without_file(src, "audio/words/knight.wav");
     let report = check_course(&src);
     let errors = errors(&report);
     assert_eq!(errors.len(), 1, "{report}");
     assert_eq!(
-        (errors[0].file.as_str(), errors[0].code()),
-        ("lessons/01-knight/lesson.md", "media.unsupported_format"),
+        (
+            errors[0].file.as_str(),
+            errors[0].pos.line,
+            errors[0].code()
+        ),
+        ("lexicon/words.yaml", 1, "media.unsupported_format"),
         "{report}"
     );
-    assert_eq!(errors[0].pos, mpt_core::markup::Pos { line: 7, col: 14 });
 }
 
 #[test]
@@ -831,4 +835,194 @@ fn lesson_media_escaping_the_course_is_invalid_path() {
         &replace(LESSON, "images/castle.png", "../../../x.png"),
     );
     assert_only_error(&src, "path.invalid", "lessons/01-knight/lesson.md", 11);
+}
+
+#[test]
+fn voice_language_mismatch_is_reported_at_the_voice_value() {
+    let src = with(
+        base(),
+        "course.yaml",
+        &replace(
+            COURSE,
+            "  voices: { en: en_GB-alba-medium }\n",
+            "  voices: { en: en_GB-alba-medium, ru: en_GB-alba-medium }\n",
+        ),
+    );
+    assert_only_error(&src, "tts.voice_lang_mismatch", "course.yaml", 15);
+}
+
+#[test]
+fn regional_voice_key_does_not_cover_primary_language() {
+    let src = with(
+        base(),
+        "course.yaml",
+        &replace(
+            COURSE,
+            "  voices: { en: en_GB-alba-medium }\n",
+            "  voices: { en-GB: en_GB-alba-medium }\n",
+        ),
+    );
+    let report = check_course(&src);
+    assert_eq!(report.errors(), 0, "{report}");
+    assert_eq!(
+        codes(&report),
+        vec![("lessons/01-knight/lesson.md", 1, "tts.no_voice")]
+    );
+    match &report.diagnostics[0].kind {
+        CourseDiagnosticKind::NoVoice { lang, count } => {
+            assert_eq!(lang, "en");
+            assert_eq!(*count, 2);
+        }
+        other => panic!("unexpected diagnostic: {other:?}"),
+    }
+    let message = report.diagnostics[0].to_string();
+    assert!(message.contains("`en`"), "{message}");
+    assert!(message.contains("2 item(s)"), "{message}");
+}
+
+fn silent_course() -> CourseSources {
+    let mut src = with(
+        base(),
+        "course.yaml",
+        &replace(COURSE, "tts:\n  voices: { en: en_GB-alba-medium }\n", ""),
+    );
+    src = with(
+        src,
+        "lexicon/words.yaml",
+        &replace(WORDS, "  audio: audio/words/knight.wav\n", ""),
+    );
+    src
+}
+
+#[test]
+fn prompt_audio_without_voice_is_reported_and_counted() {
+    let report = check_course(&silent_course());
+    assert_eq!(report.errors(), 1, "{report}");
+    assert_eq!(
+        codes(&report),
+        vec![
+            ("lessons/01-knight/lesson.md", 1, "tts.no_voice"),
+            ("lessons/01-knight/quiz.yaml", 1, "tts.prompt_audio_silent"),
+        ]
+    );
+    assert!(matches!(
+        &report.diagnostics[0].kind,
+        CourseDiagnosticKind::NoVoice { lang, count } if lang == "en" && *count == 3
+    ));
+}
+
+#[test]
+fn rate_percent_range_is_enforced() {
+    let src = with(
+        base(),
+        "course.yaml",
+        &replace(
+            COURSE,
+            "  voices: { en: en_GB-alba-medium }\n",
+            "  voices: { en: en_GB-alba-medium }\n  rate_percent: 49\n",
+        ),
+    );
+    assert_only_error(&src, "tts.invalid_rate", "course.yaml", 16);
+
+    for rate in [50, 200] {
+        let course = replace(
+            COURSE,
+            "  voices: { en: en_GB-alba-medium }\n",
+            &format!("  voices: {{ en: en_GB-alba-medium }}\n  rate_percent: {rate}\n"),
+        );
+        let report = check_course(&with(base(), "course.yaml", &course));
+        assert!(report.diagnostics.is_empty(), "rate {rate}: {report}");
+    }
+}
+
+#[test]
+fn recorded_reading_audio_is_reported() {
+    let mut src = with(
+        base(),
+        "lessons/01-knight/lesson.md",
+        &replace(LESSON, "::: reading", "::: reading {audio=audio/story.wav}"),
+    );
+    src = with_file(src, "lessons/01-knight/audio/story.wav");
+    let report = check_course(&src);
+    let errors = errors(&report);
+    assert_eq!(errors.len(), 1, "{report}");
+    assert_eq!(
+        (errors[0].file.as_str(), errors[0].code()),
+        ("lessons/01-knight/lesson.md", "reading.recorded_audio"),
+        "{report}"
+    );
+    assert_eq!(errors[0].pos, mpt_core::markup::Pos { line: 7, col: 14 });
+    assert!(matches!(
+        &errors[0].kind,
+        CourseDiagnosticKind::RecordedAudio { path } if path == "audio/story.wav"
+    ));
+}
+
+#[test]
+fn malformed_voice_language_key_skips_mismatch_check() {
+    let src = with(
+        base(),
+        "course.yaml",
+        &replace(
+            COURSE,
+            "  voices: { en: en_GB-alba-medium }\n",
+            "  voices: { en: en_GB-alba-medium, e_n: ru_RU-dmitri-medium }\n",
+        ),
+    );
+    assert_only_error(&src, "lang.invalid", "course.yaml", 15);
+}
+
+#[test]
+fn course_without_tts_or_reading_and_with_word_audio_has_no_diagnostics() {
+    let mut src = with(
+        base(),
+        "course.yaml",
+        &replace(COURSE, "tts:\n  voices: { en: en_GB-alba-medium }\n", ""),
+    );
+    src = with(
+        src,
+        "lessons/01-knight/lesson.md",
+        &replace(LESSON, "::: reading\nKnight! Sword!\n:::\n\n", ""),
+    );
+    src = with(
+        src,
+        "lexicon/words.yaml",
+        &replace(
+            WORDS,
+            "  translations: { ru: [меч] }\n",
+            "  translations: { ru: [меч] }\n  audio: audio/words/sword.wav\n",
+        ),
+    );
+    src = with_file(src, "audio/words/sword.wav");
+    src = without_file(src, "lessons/01-knight/timings.override.yaml");
+    let report = check_course(&src);
+    assert!(report.diagnostics.is_empty(), "{report}");
+}
+
+#[test]
+fn unknown_voice_lists_allowed_voices() {
+    let src = with(
+        base(),
+        "course.yaml",
+        &replace(COURSE, "en_GB-alba-medium", "en_US-lessac-medium"),
+    );
+    let report = check_course(&src);
+    assert_eq!(report.errors(), 1, "{report}");
+    let error = errors(&report)[0];
+    assert_eq!(error.code(), "tts.unknown_voice");
+    assert!(
+        error
+            .to_string()
+            .contains("en_GB-alba-medium, ru_RU-dmitri-medium"),
+        "{error}"
+    );
+}
+
+#[test]
+fn check_course_stays_deterministic_with_tts_diagnostics() {
+    let src = silent_course();
+    let first = check_course(&src);
+    let second = check_course(&src);
+    assert_eq!(first, second);
+    assert_eq!(first.errors(), 1, "{first}");
 }

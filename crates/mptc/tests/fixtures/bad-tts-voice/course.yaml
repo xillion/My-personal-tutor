@@ -1,0 +1,15 @@
+format_version: 1
+id: org.example.test
+version: 1.0.0
+title: { ru: "Тест" }
+subject: english
+content_lang: en
+ui_lang: ru
+age: [8, 11]
+license: CC-BY-4.0
+lessons:
+  - lessons/01-knight
+exams:
+  - exams/unit-1.yaml
+tts:
+  voices: { en: en_US-lessac-medium }

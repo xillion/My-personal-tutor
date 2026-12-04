@@ -43,7 +43,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mpt-core/tests/course_format_examples.rs` | есть (T-101) | Round-trip всех YAML/JSON-примеров из `02_COURSE_FORMAT.md` (читает документ), отказ на неизвестных полях |
 | `mpt-core/src/markup/` | есть (T-102) | `parse_lesson` (`lesson.md` → `CompiledLesson` + медиа + диагностики `line:col`), `parse_yaml`; внутри: `diag` (`Pos`, `Diagnostic`, `LineIndex`), `source` (frontmatter, секции `:::`), `attrs`, `inline` (`RawInline`), `lexindex`, `blocks`, `reading` (ADR-04, ADR-27) |
 | `mpt-core/src/tokenize/` | есть (T-102) | `tokenize`, `normalize`, `sentence_ends` — слова UAX #29 + правила ADR-27 (ADR-05) |
-| `mpt-core/src/align.rs` | контракт; реализация — T-108.3 | `align_sentence`, `split_interval`: интервалы слов по фонемам синтеза (ADR-29 п. 4) |
+| `mpt-core/src/align.rs` | есть (T-108.3) | `align_sentence`, `split_interval`: интервалы слов по фонемам синтеза (ADR-29 п. 4) |
 | `mpt-core/tests/golden/` | план T-102.6 | Golden-снапшоты `insta`: `lesson.md` → AST JSON |
 | `mpt-core/src/validate/` | есть (T-103) | `check_course(&CourseSources) -> CheckReport` (ADR-28): `CourseDiagnostic` с файлом, `line:col`, кодом; внутри: `syntax` (BCP-47, id, semver, пути, glob, медиа), `items` (упражнение, экзамен, таймкод), `course` (весь курс) |
 | `mpt-core/src/quiz/` | план T-401, T-403 | Проверка ответов, сессии квизов и экзаменов (ADR-14) |
