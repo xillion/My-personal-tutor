@@ -588,7 +588,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 
 ## Фаза 2. Импорт и библиотека
 
-### [ ] T-201 Импортёр — `rust-core` · L
+### [~] T-201 Импортёр — `rust-core` · L (разбита на T-201.1–T-201.5)
 Зависит от: T-003, T-106
 - `mpt-importer`: лимиты, zip-slip, проверка манифеста (сначала нестрого `format_version` и
   `min_app_version`, затем строго — ADR-25) и хэшей, атомарная установка,
@@ -596,6 +596,59 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 - Команды `library_import(path)` с событиями прогресса, `library_list`, `library_remove`.
 
 Приёмка: все тесты импорта из `05_TESTING.md`; импорт эталонного курса < 2 с.
+План `architect` 2026-12-04: контракт и решения — ADR-31 (раскладка, откат, версии, лимиты,
+канал прогресса), `01_ARCHITECTURE.md` §4.2, `03_DATA_MODEL.md` «Контракт курсов»; схема БД не
+меняется. Реализация — `dsh` по L3-спецификациям; `code-reviewer` обязателен (импорт —
+недоверенные данные, прогресс детей). T-201.2 и T-201.4 идут параллельно.
+
+#### [x] T-201.1 Контракт импорта и библиотеки — `architect` · S
+Зависит от: T-003, T-106
+- ADR-31; `mpt-core::model::library`; `is_course_id`/`is_semver`/`is_valid_id` публичны;
+  `mpt-importer` (`ImportError` и `LimitKind`/`EntryIssue`/`IntegrityIssue`, `Limits`,
+  `stage_package`, `StagedPackage`, `CourseLayout`, `ActivatedInstall`, `sweep`,
+  `remove_install_dir`, `check_app_version`, `check_upgrade`) и `mpt-storage::Courses` с
+  заглушками `todo!()`; `AppErrorCode` `import.*` + `From<ImportError>`; DTO и команды
+  `library_*` (возвращают `app.internal` до T-201.5); `bindings.ts`, `client.ts`, i18n кодов.
+
+Приёмка: `cargo check --workspace --all-targets`, `pnpm check`, `gen-check` зелёные.
+
+#### [ ] T-201.2 Чтение и проверка пакета — `dsh` · M
+Зависит от: T-201.1
+- `mpt-importer`: `stage_package`, `check_app_version`, `check_upgrade` (ADR-31 п. 3–5);
+  тестовый сборщик zip-фикстур в `tests/`.
+
+Приёмка: тесты импорта из `05_TESTING.md` уровня пакета (валидный `sample-en.mpt` и
+`sample-math.mpt`; битый JSON; нет обязательного файла; sha256; zip-slip; абсолютный путь;
+`\`; симлинк; каталог; дубликат; лишний файл; zip-bomb по коэффициенту и по сумме;
+перекрытие; неподдерживаемый `format_version`; `min_app_version`); при любой ошибке staging
+пуст; `cargo test -p mpt-importer` и clippy зелёные.
+
+#### [ ] T-201.3 Атомарная установка на диске — `dsh` · S
+Зависит от: T-201.2
+- `CourseLayout::install_dir`, `StagedPackage::activate`, `ActivatedInstall::{commit,
+  rollback}`, `sweep`, `remove_install_dir`, `Drop` для `StagedPackage` (ADR-31 п. 1–2).
+
+Приёмка: тесты на временных каталогах: `activate` поверх остатка, `commit` удаляет прежнюю
+версию и не трогает чужие пути, `rollback`, `sweep` не трогает `_spike` и `keep`.
+
+#### [ ] T-201.4 Репозиторий курсов — `dsh` · M
+Зависит от: T-201.1
+- `mpt-storage::Courses` (`list`, `get`, `install`, `remove`, `lesson_statuses`) по ADR-31
+  п. 8–9 и `03_DATA_MODEL.md`.
+
+Приёмка: тесты in-memory: установка, повторная установка, обновление с удалённым и
+переименованным (`aliases`) элементом — `vocab`, `cards`, `review_log` сохранены и
+перепривязаны; удаление → восстановление; изоляция профилей в `lesson_statuses`; откат
+транзакции при ошибке.
+
+#### [ ] T-201.5 Склейка и команды `library_*` — `dsh` · M
+Зависит от: T-201.3, T-201.4
+- `src-tauri/src/library.rs`, тела команд, замок библиотеки и `CourseLayout` в `AppState`,
+  `sweep` в `setup`, тесты отображения `ImportError → AppError`.
+
+Приёмка: интеграционный тест: импорт `sample-en.mpt` в пустой каталог данных < 2 с (debug),
+повторный импорт → `unchanged`, удаление → восстановление прогресса; `just check` зелёный;
+ревью `code-reviewer` по всей T-201 без `blocker`/`major`.
 
 ### [ ] T-202 Экран библиотеки — `svelte-ui` · M
 Зависит от: T-005, T-201

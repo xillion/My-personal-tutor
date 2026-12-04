@@ -6,6 +6,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 
+use crate::courses::Courses;
 use crate::error::StorageError;
 use crate::profiles::Profiles;
 use crate::settings::Settings;
@@ -57,6 +58,12 @@ impl Db {
     #[must_use]
     pub fn profiles(&self) -> Profiles<'_> {
         Profiles::new(&self.conn)
+    }
+
+    /// Репозиторий курсов (T-201).
+    #[must_use]
+    pub fn courses(&self) -> Courses<'_> {
+        Courses::new(&self.conn)
     }
 
     /// Репозиторий настроек.

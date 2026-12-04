@@ -186,6 +186,16 @@ StorageError, SystemClock}`. Решения, зафиксированные `arc
   `db.migration_failed`; `NotFound` → `db.not_found`; `InvalidName` → `profile.invalid_name`;
   `InvalidAvatar`/`InvalidSettings*`/`SettingsValueTooLarge` → `app.invalid_argument`.
 
+## Контракт курсов (T-201)
+
+Код: `mpt-core::model::library::{InstalledCourse, CourseStatus, LessonProgressStatus}`,
+`mpt-storage::{Courses, CourseInstall, InstallReport}` (`Db::courses()`). Схема 001 не меняется.
+Семантика `install`/`remove` — ADR-31 п. 8–9; `install_path` — абсолютный путь каталога версии;
+`manifest_json` — источник истины, колонки `version`…`content_hash` — его копии для запросов;
+`content_items.headword` — `headword` слова/фразы, у остальных видов — значение для
+`content_lang` курса, иначе `ui_lang`, иначе первое по ключу. `NotFound` курса —
+`entity = "course"`.
+
 ## Правила
 
 - Соединение открывает `mpt_storage::Db::open`, который **до миграций** выполняет

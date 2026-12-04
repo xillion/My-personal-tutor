@@ -39,6 +39,9 @@ schemars = "1.2.3"
 # YAML исходников курса (ADR-25): без unsafe-паник, лимиты на вход; serde_yaml снят с поддержки.
 serde-saphyr = "2.2.0"
 thiserror = "2"
+# Сравнение версий в импортёре (ADR-31): `min_app_version` и понижение версии курса. MIT OR
+# Apache-2.0, без зависимостей; уже был в `Cargo.lock` транзитивно (Tauri).
+semver = "1.0.28"
 # Разметка урока (T-102, ADR-27): CommonMark + GFM-таблицы + `$…$`/`$$…$$`. MIT, чистый Rust
 # (bitflags, memchr, unicase). `default-features = false` убирает `getopts` (CLI) и `html`.
 pulldown-cmark = { version = "0.13.6", default-features = false }

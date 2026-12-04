@@ -37,7 +37,7 @@ pub(crate) fn is_well_formed_lang(tag: &str) -> bool {
 }
 
 /// Id урока, элемента, псевдонима, правила, упражнения, экзамена: `[a-z0-9-]{1,64}` (ADR-06).
-pub(crate) fn is_valid_id(id: &str) -> bool {
+pub fn is_valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len())
         && id
             .bytes()
@@ -45,7 +45,7 @@ pub(crate) fn is_valid_id(id: &str) -> bool {
 }
 
 /// Id курса: reverse-DNS, ≥ 2 метки `[a-z0-9-]+` через `.`, длина ≤ 128.
-pub(crate) fn is_course_id(id: &str) -> bool {
+pub fn is_course_id(id: &str) -> bool {
     if id.len() > 128 {
         return false;
     }
@@ -64,7 +64,7 @@ pub(crate) fn is_course_id(id: &str) -> bool {
 }
 
 /// SemVer 2.0: `MAJOR.MINOR.PATCH[-pre][+build]`, числа без ведущих нулей.
-pub(crate) fn is_semver(version: &str) -> bool {
+pub fn is_semver(version: &str) -> bool {
     let (rest, build) = match version.split_once('+') {
         Some((rest, build)) => (rest, Some(build)),
         None => (version, None),

@@ -12,6 +12,7 @@ pub mod course;
 pub mod exam;
 pub mod lesson;
 pub mod lexicon;
+pub mod library;
 pub mod profile;
 pub mod quiz;
 pub mod schema;
@@ -30,6 +31,7 @@ pub use lexicon::{
     CompiledLexicon, ConstantEntry, DefinitionEntry, Example, FormulaEntry, LawEntry, LexiconEntry,
     PhraseEntry, Rule, TermEntry, WordEntry,
 };
+pub use library::{CourseStatus, InstalledCourse, LessonProgressStatus};
 pub use quiz::{
     Answer, AnswerResult, AssembleItem, ListenChooseItem, MatchPairsItem, MultiChoiceItem,
     Normalize, NumericItem, QuizBodyView, QuizItem, QuizItemView, QuizType, SingleChoiceItem,

@@ -108,6 +108,20 @@ describe('errorMessage()', () => {
       'db.migration_failed':
         'Не получилось подготовить данные приложения. Попроси взрослого обновить приложение.',
       'profile.invalid_name': 'Такое имя не подходит. Напиши имя покороче, без лишних значков.',
+      'import.io_failed':
+        'Не получилось прочитать файл курса или сохранить его. Проверьте, что файл на месте и на диске есть свободное место.',
+      'import.not_a_package': 'Это не файл курса. Выберите файл с расширением .mpt.',
+      'import.too_large':
+        'Файл курса слишком большой или подозрительно сжат. Такой курс установить нельзя.',
+      'import.unsafe_entry': 'В файле курса есть недопустимые файлы. Такой курс установить нельзя.',
+      'import.bad_manifest': 'Файл курса повреждён: не читается описание курса.',
+      'import.unsupported_format':
+        'Этот курс собран в формате, который приложение не поддерживает.',
+      'import.app_too_old':
+        'Для этого курса нужна более новая версия приложения. Обновите приложение.',
+      'import.integrity': 'Файл курса повреждён или изменён после сборки. Скачайте его заново.',
+      'import.bad_content': 'Файл курса повреждён: часть уроков не читается.',
+      'import.downgrade': 'Уже установлена более новая версия этого курса.',
     },
     en: {
       'app.internal': 'Oops, something went wrong. Please try again a little later.',
@@ -116,6 +130,20 @@ describe('errorMessage()', () => {
       'db.not_found': 'We could not find that. Maybe it was removed.',
       'db.migration_failed': 'Could not prepare the app data. Ask a grown-up to update the app.',
       'profile.invalid_name': 'This name does not fit. Try a shorter name without extra symbols.',
+      'import.io_failed':
+        'Could not read the course file or save the course. Check that the file is still there and the disk has free space.',
+      'import.not_a_package': 'This is not a course file. Choose a file with the .mpt extension.',
+      'import.too_large':
+        'The course file is too large or suspiciously compressed. It cannot be installed.',
+      'import.unsafe_entry':
+        'The course file contains files that are not allowed. It cannot be installed.',
+      'import.bad_manifest': 'The course file is damaged: the course description cannot be read.',
+      'import.unsupported_format': 'This course uses a format the app does not support.',
+      'import.app_too_old': 'This course needs a newer version of the app. Please update the app.',
+      'import.integrity':
+        'The course file is damaged or was changed after it was built. Download it again.',
+      'import.bad_content': 'The course file is damaged: some lessons cannot be read.',
+      'import.downgrade': 'A newer version of this course is already installed.',
     },
   };
 

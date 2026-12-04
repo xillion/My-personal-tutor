@@ -2129,7 +2129,15 @@ dependencies = [
 name = "mpt-importer"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "flate2",
  "mpt-core",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tracing",
+ "zip",
 ]
 
 [[package]]

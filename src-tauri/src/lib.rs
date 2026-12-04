@@ -16,6 +16,7 @@ pub const CRATE_VERSIONS: [(&str, &str); 4] = [
 
 pub mod commands;
 pub mod error;
+pub mod library;
 pub mod platform;
 pub mod state;
 

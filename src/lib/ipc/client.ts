@@ -49,6 +49,16 @@ const KNOWN_CODES = {
   'db.not_found': true,
   'db.migration_failed': true,
   'profile.invalid_name': true,
+  'import.io_failed': true,
+  'import.not_a_package': true,
+  'import.too_large': true,
+  'import.unsafe_entry': true,
+  'import.bad_manifest': true,
+  'import.unsupported_format': true,
+  'import.app_too_old': true,
+  'import.integrity': true,
+  'import.bad_content': true,
+  'import.downgrade': true,
 } as const satisfies Record<AppErrorCode, true>;
 
 function isAppErrorCode(value: unknown): value is AppErrorCode {
@@ -114,6 +124,26 @@ export function errorMessage(code: AppErrorCode): string {
       return m.error_db_migration_failed();
     case 'profile.invalid_name':
       return m.error_profile_invalid_name();
+    case 'import.io_failed':
+      return m.error_import_io_failed();
+    case 'import.not_a_package':
+      return m.error_import_not_a_package();
+    case 'import.too_large':
+      return m.error_import_too_large();
+    case 'import.unsafe_entry':
+      return m.error_import_unsafe_entry();
+    case 'import.bad_manifest':
+      return m.error_import_bad_manifest();
+    case 'import.unsupported_format':
+      return m.error_import_unsupported_format();
+    case 'import.app_too_old':
+      return m.error_import_app_too_old();
+    case 'import.integrity':
+      return m.error_import_integrity();
+    case 'import.bad_content':
+      return m.error_import_bad_content();
+    case 'import.downgrade':
+      return m.error_import_downgrade();
     default: {
       // Новый вариант `AppErrorCode` без ветки здесь — ошибка типов в `pnpm check`.
       const exhaustive: never = code;

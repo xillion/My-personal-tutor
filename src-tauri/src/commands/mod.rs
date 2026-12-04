@@ -4,6 +4,7 @@
 //! [`collect`] и `just gen`. Нейминг — `domain_verb`.
 
 pub mod app;
+pub mod library;
 pub mod platform;
 pub mod profile;
 pub mod settings;
@@ -13,6 +14,9 @@ pub fn collect() -> tauri_specta::Commands<tauri::Wry> {
     tauri_specta::collect_commands![
         app::app_ping,
         app::app_info,
+        library::library_import,
+        library::library_list,
+        library::library_remove,
         profile::profile_list,
         profile::profile_create,
         profile::profile_update,

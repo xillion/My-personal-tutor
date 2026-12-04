@@ -6,7 +6,7 @@
 //! |---------|-----|
 //! | `Sqlite`, `Corrupt` | `db.failed` |
 //! | `Migration`, `SchemaTooNew` | `db.migration_failed` |
-//! | `NotFound` | `db.not_found` |
+//! | `NotFound` (`entity`: `profile`, `course`) | `db.not_found` |
 //! | `InvalidName` | `profile.invalid_name` |
 //! | `InvalidAvatar`, `InvalidSettingsScope`, `InvalidSettingsKey`, `SettingsValueTooLarge` | `app.invalid_argument` |
 
@@ -33,7 +33,7 @@ pub enum StorageError {
     /// Запись не найдена (или профиль архивный там, где нужен активный).
     #[error("{entity} not found: {id}")]
     NotFound {
-        /// Сущность: `"profile"`.
+        /// Сущность: `"profile"`, `"course"`.
         entity: &'static str,
         /// Искомый id.
         id: String,

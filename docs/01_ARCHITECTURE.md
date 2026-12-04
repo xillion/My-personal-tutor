@@ -68,13 +68,16 @@ Svelte features ──> lib/ipc (generated) ──IPC──> src-tauri commands
 
 ### 3.1 Импорт курса
 ```
-UI: диалог выбора файла (tauri-plugin-dialog) → path
- → cmd import_course(path)
-   → importer::open(path) → limits + zip-slip checks
-   → verify manifest (format_version, min_app_version, sha256)
-   → extract to tmp → validate compiled JSON against mpt-core types
-   → atomic rename → storage: upsert course, lessons, content_items (retire missing)
- ← CourseSummary | AppError{code: "import.*"}
+UI (за ParentGate): диалог выбора файла (tauri-plugin-dialog) → path
+ → cmd library_import(path, onProgress: Channel<ImportProgressDto>)      (ADR-31)
+   → library::import (src-tauri, замок библиотеки, spawn_blocking)
+     → importer::stage_package: лимиты, белый список путей, manifest (format_version →
+       min_app_version → строго), хэши при распаковке в import-staging/, строгий JSON
+     → importer::check_upgrade(строка курса из БД): install | update | unchanged | downgrade
+     → StagedPackage::activate: rename → courses/<id>/<version>-<hash12>/
+     → storage::Courses::install (одна транзакция; retire пропавших, aliases)
+     → ActivatedInstall::commit (удалить прежний каталог) | rollback при ошибке БД
+ ← ImportResultDto | AppError{code: "import.*" | "db.*"}
 ```
 
 ### 3.2 Открытие урока
@@ -121,9 +124,10 @@ cmd quiz_finish(session_id) → QuizSummary
 - Нейминг: `domain_verb` (`library_import`, `vocab_add`, `review_next`).
 - DTO — отдельные структуры (`*Dto`), а не внутренние модели хранилища.
 - Ошибки: `AppError { code: AppErrorCode, message: String, details: Option<serde_json::Value> }`,
-  где `AppErrorCode` — enum с точечной иерархией (`import.zip_slip`, `import.bad_manifest`,
+  где `AppErrorCode` — enum с точечной иерархией (`import.unsafe_entry`, `import.bad_manifest`,
   `db.not_found`, `quiz.session_expired`…). Тексты для пользователя UI берёт из i18n по `code`.
-- События (Rust → UI): `import_progress`, `tts_state`, `course_installed`.
+- События (Rust → UI): `tts_state`. Прогресс долгой команды — `tauri::ipc::Channel<T>`
+  аргументом команды, а не глобальное событие (ADR-31 п. 6; `library_import`).
 - Сериализация `AppErrorCode`: каждый вариант — `#[serde(rename = "domain.reason")]`, в TS это
   union строковых литералов. `client.ts` сопоставляет код с i18n-сообщением через исчерпывающий
   `switch` (проверка `never`), поэтому новый код без перевода ломает `pnpm check`.
@@ -235,6 +239,32 @@ impl AppState {
 тот же модуль) принимает `&Db`, `&dyn Clock` и DTO и тестируется на `Db::open_in_memory()` +
 `FixedClock`. `AppState::with_db` — отдельные тесты через `tauri::async_runtime::block_on`
 (успех, сохранённая ошибка открытия). Логика хранилища уже покрыта T-003 и не дублируется.
+
+### 4.2 Библиотека (T-201)
+
+Контракт — ADR-31; DTO — `src-tauri/src/commands/library.rs`, склейка — `src-tauri/src/library.rs`.
+
+| Команда | Аргументы | Результат | Ошибки |
+|---------|-----------|-----------|--------|
+| `library_import` | `path: string` (абсолютный), `onProgress: Channel<ImportProgressDto>` | `ImportResultDto { course, outcome, retiredItems, retiredLessons }` | `import.*`, `db.*`, `app.invalid_argument` |
+| `library_list` | `profileId: string` | `LibraryCourseDto[]` (по времени установки; уроки — как в манифесте, со статусом профиля) | `db.*` |
+| `library_remove` | `courseId: string` | `null` | `db.not_found` (`{entity: "course", id}`), `db.*` |
+
+`ImportProgressDto { phase: "checking" | "extracting" | "verifying" | "installing", done, total }`
+(`total = 0` — неопределённый индикатор). Коды и `details` (UI сужает по `code`):
+
+| Код | Когда | `details` |
+|-----|-------|-----------|
+| `import.io_failed` | файл не читается, нет места или прав | `{ context, kind: "not_found" \| "permission_denied" \| "storage_full" \| "other" }` |
+| `import.not_a_package` | не zip / повреждён | — |
+| `import.too_large` | лимиты ADR-31 п. 5 | `{ limit, actual, max }` |
+| `import.unsafe_entry` | zip-slip, абсолютный путь, `\`, симлинк, каталог, дубликат, файл вне белого списка, перекрытие | `{ path, issue }` |
+| `import.bad_manifest` | нет `manifest.json`, не разбирается, неверные поля | — |
+| `import.unsupported_format` | `format_version` вне `[min, max]` | `{ found, min, max }` |
+| `import.app_too_old` | `min_app_version` выше приложения | `{ required, current }` |
+| `import.integrity` | состав файлов или хэши не совпадают с манифестом | `{ path, issue }` |
+| `import.bad_content` | JSON содержимого не разбирается или ссылки неверны | `{ path }` |
+| `import.downgrade` | установлена более новая версия | `{ installed, incoming }` |
 
 ## 4a. Безопасность WebView (Фаза 0)
 

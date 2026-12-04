@@ -5,6 +5,7 @@
 //! текст для пользователя из i18n по `code`, `message` — технический текст для логов и `/dev`.
 
 use mpt_core::model::profile::DisplayNameError;
+use mpt_importer::ImportError;
 use mpt_storage::StorageError;
 use serde::Serialize;
 use serde_json::json;
@@ -33,6 +34,36 @@ pub enum AppErrorCode {
     /// Имя профиля не прошло проверку (`normalize_display_name`).
     #[serde(rename = "profile.invalid_name")]
     ProfileInvalidName,
+    /// Файл пакета не читается или нельзя записать курс (нет места, нет прав).
+    #[serde(rename = "import.io_failed")]
+    ImportIoFailed,
+    /// Файл — не пакет курса (не zip или повреждён).
+    #[serde(rename = "import.not_a_package")]
+    ImportNotAPackage,
+    /// Пакет превышает лимиты (размер, число файлов, коэффициент сжатия).
+    #[serde(rename = "import.too_large")]
+    ImportTooLarge,
+    /// Недопустимая запись архива (zip-slip, симлинк, лишний файл).
+    #[serde(rename = "import.unsafe_entry")]
+    ImportUnsafeEntry,
+    /// `manifest.json` отсутствует или некорректен.
+    #[serde(rename = "import.bad_manifest")]
+    ImportBadManifest,
+    /// `format_version` пакета не поддерживается.
+    #[serde(rename = "import.unsupported_format")]
+    ImportUnsupportedFormat,
+    /// Пакет требует более новое приложение (`min_app_version`).
+    #[serde(rename = "import.app_too_old")]
+    ImportAppTooOld,
+    /// Содержимое не совпадает с манифестом (хэши, состав файлов).
+    #[serde(rename = "import.integrity")]
+    ImportIntegrity,
+    /// JSON содержимого курса некорректен.
+    #[serde(rename = "import.bad_content")]
+    ImportBadContent,
+    /// Установлена более новая версия курса.
+    #[serde(rename = "import.downgrade")]
+    ImportDowngrade,
 }
 
 impl AppErrorCode {
@@ -46,6 +77,16 @@ impl AppErrorCode {
             Self::DbNotFound => "db.not_found",
             Self::DbMigrationFailed => "db.migration_failed",
             Self::ProfileInvalidName => "profile.invalid_name",
+            Self::ImportIoFailed => "import.io_failed",
+            Self::ImportNotAPackage => "import.not_a_package",
+            Self::ImportTooLarge => "import.too_large",
+            Self::ImportUnsafeEntry => "import.unsafe_entry",
+            Self::ImportBadManifest => "import.bad_manifest",
+            Self::ImportUnsupportedFormat => "import.unsupported_format",
+            Self::ImportAppTooOld => "import.app_too_old",
+            Self::ImportIntegrity => "import.integrity",
+            Self::ImportBadContent => "import.bad_content",
+            Self::ImportDowngrade => "import.downgrade",
         }
     }
 }
@@ -169,6 +210,66 @@ impl From<StorageError> for AppError {
     }
 }
 
+/// Отображение ошибок импорта в коды IPC (таблица — `mpt-importer/src/error.rs`,
+/// `docs/01_ARCHITECTURE.md` §4.2). Форма `details` — часть контракта.
+impl From<ImportError> for AppError {
+    fn from(err: ImportError) -> Self {
+        let message = err.to_string();
+        let (code, details) = match &err {
+            ImportError::Io { context, source } => {
+                let kind = match source.kind() {
+                    std::io::ErrorKind::NotFound => "not_found",
+                    std::io::ErrorKind::PermissionDenied => "permission_denied",
+                    std::io::ErrorKind::StorageFull => "storage_full",
+                    _ => "other",
+                };
+                (
+                    AppErrorCode::ImportIoFailed,
+                    Some(json!({ "context": context, "kind": kind })),
+                )
+            }
+            ImportError::NotAPackage(_) => (AppErrorCode::ImportNotAPackage, None),
+            ImportError::LimitExceeded { limit, actual, max } => (
+                AppErrorCode::ImportTooLarge,
+                Some(json!({ "limit": limit.as_str(), "actual": actual, "max": max })),
+            ),
+            ImportError::UnsafeEntry { path, issue } => (
+                AppErrorCode::ImportUnsafeEntry,
+                Some(json!({ "path": path, "issue": issue.as_str() })),
+            ),
+            ImportError::BadManifest(_) => (AppErrorCode::ImportBadManifest, None),
+            ImportError::UnsupportedFormat { found, min, max } => (
+                AppErrorCode::ImportUnsupportedFormat,
+                Some(json!({ "found": found, "min": min, "max": max })),
+            ),
+            ImportError::AppTooOld { required, current } => (
+                AppErrorCode::ImportAppTooOld,
+                Some(json!({ "required": required, "current": current })),
+            ),
+            ImportError::Integrity { path, issue } => (
+                AppErrorCode::ImportIntegrity,
+                Some(json!({ "path": path, "issue": issue.as_str() })),
+            ),
+            ImportError::BadContent { path, .. } => (
+                AppErrorCode::ImportBadContent,
+                Some(json!({ "path": path })),
+            ),
+            ImportError::Downgrade {
+                installed,
+                incoming,
+            } => (
+                AppErrorCode::ImportDowngrade,
+                Some(json!({ "installed": installed, "incoming": incoming })),
+            ),
+        };
+        Self {
+            code,
+            message,
+            details,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,6 +308,16 @@ mod tests {
             AppErrorCode::DbNotFound,
             AppErrorCode::DbMigrationFailed,
             AppErrorCode::ProfileInvalidName,
+            AppErrorCode::ImportIoFailed,
+            AppErrorCode::ImportNotAPackage,
+            AppErrorCode::ImportTooLarge,
+            AppErrorCode::ImportUnsafeEntry,
+            AppErrorCode::ImportBadManifest,
+            AppErrorCode::ImportUnsupportedFormat,
+            AppErrorCode::ImportAppTooOld,
+            AppErrorCode::ImportIntegrity,
+            AppErrorCode::ImportBadContent,
+            AppErrorCode::ImportDowngrade,
         ] {
             assert_eq!(serde_json::to_value(code).unwrap(), json!(code.as_str()));
         }

@@ -7,12 +7,14 @@
 //! `db.settings().get(&SettingsScope::Global, "session.last_profile_id")?`.
 
 mod clock;
+mod courses;
 mod db;
 mod error;
 mod profiles;
 mod settings;
 
 pub use clock::SystemClock;
+pub use courses::{CourseInstall, Courses, InstallReport};
 pub use db::{Db, SCHEMA_VERSION};
 pub use error::StorageError;
 pub use profiles::Profiles;

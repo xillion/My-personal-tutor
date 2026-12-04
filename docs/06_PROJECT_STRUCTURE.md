@@ -53,7 +53,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mpt-core/src/recognize/` | план T-502 | Распознавание рисунков `$Q` (ADR-19) |
 | `mpt-core/src/clock.rs` | план T-003 | Трейт `Clock` и фиктивные часы для тестов |
 | `crates/mpt-storage/` | есть (T-003) | SQLite (`rusqlite` bundled + `rusqlite_migration`): `Db::open`, прагмы, миграции `migrations/`, репозитории `profiles`, `settings`; `SystemClock`, `StorageError` |
-| `crates/mpt-importer/` | есть (каркас) | Безопасный импорт `.mpt`: лимиты, zip-slip, sha256, атомарная установка и обновление (план T-201, ADR-18) |
+| `crates/mpt-importer/` | контракт (T-201.1), реализация T-201.2–T-201.3 | Безопасный импорт `.mpt`: `stage_package` (лимиты, белый список путей, манифест, sha256), `CourseLayout`/`activate`/`sweep` (атомарная установка), `check_upgrade` (ADR-18, ADR-31) |
 | `crates/mpt-services/` | есть (каркас) | Внешние сервисы: TTS-каскад (T-305), LLM (T-602), SecretStore (T-601), кэши |
 | `crates/mptc/` | есть: `--version`, `--help`, `schema --out <dir>` (T-101), `check` (T-103), `media` (T-104), `tts` (T-108), `build` (T-106) | CLI-компилятор курсов: `check` (T-103), `tts` (T-108, ADR-29), `build` (T-106), `align` (T-105, после MVP) |
 | `mptc/src/schema.rs` | есть (T-101) | `mptc schema`: пишет `schemas/*.schema.json`, удаляет устаревшие |
@@ -79,6 +79,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `src/error.rs` | есть | `AppError { code, message, details? }`, `AppErrorCode` (`app.*`, `db.*`, `profile.invalid_name`; новые коды добавляются вместе с командой), `From<StorageError>` |
 | `src/commands/mod.rs` | есть | Сбор команд (`collect_commands!`), включая `platform_prepare_media`/`platform_media_bytes`; без feature-флагов |
 | `src/commands/app.rs` | есть | `app_ping` (эхо), `app_info` (версия, ОС, архитектура, пути данных, время сборки) |
+| `src/commands/library.rs`, `src/library.rs` | контракт (T-201.1), реализация T-201.5 | Библиотека: `library_import`/`library_list`/`library_remove`, склейка импортёра и `mpt-storage::Courses` (ADR-31) |
 | `src/commands/platform.rs`, `src/platform.rs` | есть (T-004.5) | Стенд «Проверка платформы»: копирование встроенного аудио `speech.m4a`, байты медиа. Есть во всех сборках |
 | `src/commands/profile.rs` | есть (T-006) | `profile_list/create/update/archive`, DTO профиля; сервисные функции `(&Db, &dyn Clock, …)` с тестами |
 | `src/commands/settings.rs` | есть (T-006) | `settings_get/set`, `JsonValue`; `null` в `settings_set` отвергается |
