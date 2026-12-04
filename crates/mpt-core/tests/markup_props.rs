@@ -198,7 +198,8 @@ fn long_inputs_are_linear_and_do_not_panic() {
         let elapsed = started.elapsed();
         assert!(parsed.is_ok(), "{name}: 50 000 спанов должны разбираться");
         assert!(
-            elapsed < Duration::from_secs(2),
+            // Запас под нагрузку параллельных тестов в debug; квадратичный разбор занимал сотни секунд.
+            elapsed < Duration::from_secs(10),
             "{name}: 50 000 спанов разбирались {elapsed:?}"
         );
     }
