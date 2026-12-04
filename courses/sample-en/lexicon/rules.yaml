@@ -1,0 +1,26 @@
+- id: sh
+  title: { ru: 'Буквы sh' }
+  pattern: 'sh'
+  explanation: { ru: 'Буквы s и h вместе читаются как один звук /ʃ/, похожий на русское «ш».' }
+  examples: [fish, she]
+
+- id: ck
+  title: { ru: 'Буквы ck' }
+  pattern: 'ck'
+  explanation: { ru: 'Буквы c и k вместе читаются как один звук /k/.' }
+  examples: [black, duck]
+
+- id: ee
+  title: { ru: 'Две буквы ee' }
+  pattern: 'ee'
+  explanation: { ru: 'Две буквы e подряд читаются как долгий звук /iː/, похожий на протяжное «и».' }
+  examples: [green, see, sweet, three, tree]
+
+- id: magic-e
+  title: { ru: 'Немая e на конце' }
+  pattern: 'a[^aeiou]e$'
+  explanation:
+    {
+      ru: 'Если слово кончается на a + согласная + e, то e не читается, а a звучит как /eɪ/, «эй». Слово have — исключение.',
+    }
+  examples: [cake, lake]

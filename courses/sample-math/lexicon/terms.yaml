@@ -1,0 +1,36 @@
+- id: fraction
+  kind: term
+  headword: { ru: дробь }
+  definition: { ru: 'Число, которое показывает, сколько равных частей целого взяли.' }
+
+- id: whole
+  kind: term
+  headword: { ru: целое }
+  symbol: 'N'
+  definition: { ru: 'Всё количество сразу: весь пирог, вся лента, все конфеты.' }
+
+- id: numerator
+  kind: term
+  headword: { ru: числитель }
+  symbol: a
+  definition: { ru: 'Число над чертой дроби: сколько равных частей взяли.' }
+
+- id: denominator
+  kind: term
+  headword: { ru: знаменатель }
+  symbol: b
+  definition: { ru: 'Число под чертой дроби: на сколько равных частей разделили целое.' }
+
+- id: fraction-notation
+  kind: formula
+  headword: { ru: 'запись дроби' }
+  latex: '\frac{a}{b}'
+  parts: { a: numerator, b: denominator }
+  definition: { ru: 'Целое разделили на b равных частей и взяли a таких частей.' }
+
+- id: part-of-number
+  kind: formula
+  headword: { ru: 'дробь от числа' }
+  latex: 'N : b \cdot a'
+  parts: { 'N': whole, a: numerator, b: denominator }
+  definition: { ru: 'Чтобы найти дробь a/b от числа N, раздели N на b и умножь на a.' }

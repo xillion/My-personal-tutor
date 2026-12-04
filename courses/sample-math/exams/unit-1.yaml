@@ -1,0 +1,9 @@
+id: unit-1
+kind: minor
+title: { ru: 'Проверка: дроби' }
+pools:
+  - { from: 'lessons/01-fractions/quiz.yaml', pick: 2, types: [single_choice] }
+  - { from: 'lessons/01-fractions/quiz.yaml', pick: 2, types: [numeric] }
+shuffle: true
+pass_ratio: 0.7
+time_limit_min: 10

@@ -1,0 +1,9 @@
+id: unit-1
+kind: minor
+title: { ru: 'Проверка: питомцы и парк' }
+pools:
+  - { from: 'lessons/01-pets/quiz.yaml', pick: 4 }
+  - { from: 'lessons/02-park/quiz.yaml', pick: 4 }
+shuffle: true
+pass_ratio: 0.7
+time_limit_min: 15

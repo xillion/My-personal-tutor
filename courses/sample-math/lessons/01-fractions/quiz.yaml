@@ -1,0 +1,63 @@
+- id: frac-denominator
+  type: single_choice
+  prompt: { ru: 'Чему равен знаменатель дроби 3/4?' }
+  options: ['3', '4', '7']
+  answer: 1
+  targets: [denominator]
+  hint: { ru: 'Знаменатель стоит под чертой.' }
+  explain: { ru: 'Под чертой стоит 4: целое разделили на 4 равные части.' }
+
+- id: frac-pie
+  type: single_choice
+  prompt: { ru: 'Пирог разрезали на 8 равных кусков и съели 3 куска. Какую часть пирога съели?' }
+  options: ['3/8', '8/3', '5/8']
+  answer: 0
+  targets: [fraction-notation, numerator, denominator]
+  hint: { ru: 'Внизу пишем, на сколько частей разрезали, вверху — сколько съели.' }
+  explain: { ru: 'Разрезали на 8 частей, съели 3 — это 3/8. А 5/8 пирога осталось.' }
+
+- id: frac-numerator-meaning
+  type: single_choice
+  prompt: { ru: 'Что показывает числитель дроби?' }
+  options:
+    - 'Сколько равных частей взяли'
+    - 'На сколько равных частей разделили целое'
+    - 'Сколько частей осталось'
+  answer: 0
+  targets: [numerator]
+  hint: { ru: 'Числитель стоит над чертой дроби.' }
+  explain:
+    { ru: 'Числитель показывает, сколько частей взяли, а знаменатель — на сколько частей делили.' }
+
+- id: frac-ribbon
+  type: numeric
+  prompt: { ru: 'Длина ленты 12 м. Отрезали 2/3 ленты. Сколько метров отрезали?' }
+  answer: 8
+  tolerance: 0
+  unit: м
+  targets: [part-of-number]
+  hint: { ru: 'Сначала раздели 12 на 3, потом умножь на 2.' }
+  explain: { ru: '12 : 3 = 4, а 4 · 2 = 8. Отрезали 8 м.' }
+
+- id: frac-hour
+  type: numeric
+  prompt: { ru: 'В одном часе 60 минут. Сколько минут в 3/4 часа?' }
+  answer: 45
+  tolerance: 0
+  unit: мин
+  targets: [part-of-number, whole]
+  hint: { ru: 'Раздели 60 на 4, а потом умножь на 3.' }
+  explain: { ru: '60 : 4 = 15, а 15 · 3 = 45. Три четверти часа — это 45 минут.' }
+
+- id: frac-apples
+  type: numeric
+  prompt:
+    {
+      ru: 'В корзине 35 кг яблок. Из 1/5 всех яблок сварили варенье. Сколько килограммов яблок пошло на варенье?',
+    }
+  answer: 7
+  tolerance: 0
+  unit: кг
+  targets: [part-of-number, fraction]
+  hint: { ru: 'Если числитель равен 1, достаточно разделить на знаменатель.' }
+  explain: { ru: '35 : 5 = 7, а умножать на 1 не нужно. На варенье пошло 7 кг.' }

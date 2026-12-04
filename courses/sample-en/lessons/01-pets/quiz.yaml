@@ -1,0 +1,51 @@
+- id: pets-color
+  type: single_choice
+  prompt: { ru: 'Какого цвета кошка в тексте?' }
+  options: [black, green, white]
+  answer: 0
+  targets: [cat, black]
+  hint: { ru: 'Найди в тексте предложение My cat is ...' }
+  explain: { ru: 'My cat is black — моя кошка чёрная. А зелёная в тексте рыбка.' }
+
+- id: pets-listen-fish
+  type: listen_choose
+  prompt: { ru: 'Послушай и выбери слово, которое звучит.' }
+  prompt_audio: fish
+  options: [fish, cat, pet]
+  answer: 0
+  targets: [fish]
+  hint: { ru: 'Прислушайся к последнему звуку: он похож на «ш».' }
+  explain: { ru: 'Это fish — рыбка. Буквы sh читаются как /ʃ/.' }
+
+- id: pets-jump
+  type: type_answer
+  prompt: { ru: 'Напиши по-английски: прыгать' }
+  accept: [jump, to jump]
+  targets: [jump]
+  hint: { ru: 'Это слово есть в тексте: The cat can run and ...' }
+  explain: { ru: 'Прыгать — jump. Кошка из текста умеет прыгать.' }
+
+- id: pets-pairs
+  type: match_pairs
+  prompt: { ru: 'Соедини слово и перевод.' }
+  pairs: [[cat, кошка], [fish, рыбка], [black, чёрный], [green, зелёный]]
+  targets: [cat, fish, black, green]
+  explain: { ru: 'Молодец! Эти слова встречались в тексте про питомцев.' }
+
+- id: pets-can
+  type: multi_choice
+  prompt: { ru: 'Что умеет кошка из текста? Выбери все верные ответы.' }
+  options: [run, jump, swim]
+  answers: [0, 1]
+  targets: [run, jump, can]
+  hint: { ru: 'Перечитай предложение The cat can ...' }
+  explain: { ru: 'Кошка умеет бегать (run) и прыгать (jump). Плавает (swim) в тексте рыбка.' }
+
+- id: pets-assemble
+  type: assemble
+  prompt: { ru: 'Собери предложение: Моя рыбка зелёная.' }
+  tokens: [My, fish, is, green]
+  distractors: [are, the]
+  targets: [my, fish, is, green]
+  hint: { ru: 'Начни со слова My — «моя».' }
+  explain: { ru: 'My fish is green. Слово is связывает рыбку и её цвет.' }

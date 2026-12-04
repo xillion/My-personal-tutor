@@ -113,6 +113,11 @@
   развёрнутые экзамены, медиа `media/<sha256>`, манифест с SHA-256 файлов и `content_hash`;
   детерминированный zip (время 1980-01-01, `SOURCE_DATE_EPOCH` для `built_at`). Зависимость
   `zip` 9 только с Deflate на чистом Rust (`flate2` + `miniz_oxide`).
+- Эталонные курсы (T-107): `courses/sample-en` (2 урока, 36 слов, 3 фразы, 4 правила чтения, все
+  7 типов вопросов, minor-экзамен; озвучка Piper alba, покрытие таймкодами 100%) и
+  `courses/sample-math` (дроби: 4 термина, 2 формулы с `\htmlData`, `numeric`/`single_choice`).
+  `just course-sample` собирает их в `dist/courses/` и в закоммиченные пакеты E2E
+  `tests/e2e/fixtures/courses/*.mpt`; `just check` сверяет хеш исходников (`*.mpt.sources`).
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

@@ -1,0 +1,383 @@
+# Урок 1: мои питомцы
+- id: my
+  kind: word
+  lang: en
+  headword: my
+  pos: pronoun
+  ipa: /maɪ/
+  translations: { ru: [мой, моя, моё, мои] }
+  examples:
+    - { text: 'This is my cat.', tr: { ru: 'Это моя кошка.' } }
+
+- id: pet
+  kind: word
+  lang: en
+  headword: pet
+  pos: noun
+  ipa: /pet/
+  translations: { ru: [домашний питомец] }
+  examples:
+    - { text: 'I have a pet.', tr: { ru: 'У меня есть питомец.' } }
+
+- id: i
+  kind: word
+  lang: en
+  headword: I
+  pos: pronoun
+  ipa: /aɪ/
+  translations: { ru: [я] }
+  examples:
+    - { text: 'I can swim.', tr: { ru: 'Я умею плавать.' } }
+
+- id: have
+  kind: word
+  lang: en
+  headword: have
+  pos: verb
+  ipa: /hæv/
+  translations: { ru: [иметь, есть (у меня есть)] }
+  examples:
+    - { text: 'I have a fish.', tr: { ru: 'У меня есть рыбка.' } }
+    - { text: 'She has a cake.', tr: { ru: 'У неё есть торт.' } }
+
+- id: a
+  kind: word
+  lang: en
+  headword: a
+  pos: article
+  ipa: /ə/
+  translations: { ru: [один (неопределённый артикль)] }
+  examples:
+    - { text: 'I see a duck.', tr: { ru: 'Я вижу утку.' } }
+
+- id: cat
+  kind: word
+  lang: en
+  headword: cat
+  pos: noun
+  ipa: /kæt/
+  translations: { ru: [кошка, кот] }
+  examples:
+    - { text: 'The cat can jump.', tr: { ru: 'Кошка умеет прыгать.' } }
+
+- id: and
+  kind: word
+  lang: en
+  headword: and
+  pos: conjunction
+  ipa: /ænd/
+  translations: { ru: [и] }
+  examples:
+    - { text: 'A cat and a fish.', tr: { ru: 'Кошка и рыбка.' } }
+
+- id: fish
+  kind: word
+  lang: en
+  headword: fish
+  pos: noun
+  ipa: /fɪʃ/
+  translations: { ru: [рыба, рыбка] }
+  rules: [sh]
+  examples:
+    - { text: 'My fish is green.', tr: { ru: 'Моя рыбка зелёная.' } }
+
+- id: is
+  kind: word
+  lang: en
+  headword: is
+  pos: verb
+  ipa: /ɪz/
+  translations: { ru: [есть, является] }
+  examples:
+    - { text: 'The cake is sweet.', tr: { ru: 'Торт сладкий.' } }
+
+- id: black
+  kind: word
+  lang: en
+  headword: black
+  pos: adjective
+  ipa: /blæk/
+  translations: { ru: [чёрный] }
+  rules: [ck]
+  examples:
+    - { text: 'My cat is black.', tr: { ru: 'Моя кошка чёрная.' } }
+
+- id: green
+  kind: word
+  lang: en
+  headword: green
+  pos: adjective
+  ipa: /ɡriːn/
+  translations: { ru: [зелёный] }
+  rules: [ee]
+  examples:
+    - { text: 'The tree is green.', tr: { ru: 'Дерево зелёное.' } }
+
+- id: the
+  kind: word
+  lang: en
+  headword: the
+  pos: article
+  ipa: /ðə/
+  translations: { ru: [этот (определённый артикль)] }
+  examples:
+    - { text: 'The fish can swim.', tr: { ru: 'Рыбка умеет плавать.' } }
+
+- id: can
+  kind: word
+  lang: en
+  headword: can
+  pos: verb
+  ipa: /kæn/
+  translations: { ru: [мочь, уметь] }
+  examples:
+    - { text: 'I can run.', tr: { ru: 'Я умею бегать.' } }
+
+- id: swim
+  kind: word
+  lang: en
+  headword: swim
+  pos: verb
+  ipa: /swɪm/
+  translations: { ru: [плавать] }
+  examples:
+    - { text: 'Ducks can swim.', tr: { ru: 'Утки умеют плавать.' } }
+
+- id: run
+  kind: word
+  lang: en
+  headword: run
+  pos: verb
+  ipa: /rʌn/
+  translations: { ru: [бегать, бежать] }
+  examples:
+    - { text: 'We run in the park.', tr: { ru: 'Мы бегаем в парке.' } }
+
+- id: jump
+  kind: word
+  lang: en
+  headword: jump
+  pos: verb
+  ipa: /dʒʌmp/
+  translations: { ru: [прыгать] }
+  examples:
+    - { text: 'The cat can jump.', tr: { ru: 'Кошка умеет прыгать.' } }
+
+- id: like
+  kind: word
+  lang: en
+  headword: like
+  pos: verb
+  ipa: /laɪk/
+  translations: { ru: [любить, нравиться] }
+  examples:
+    - { text: 'I like cake.', tr: { ru: 'Я люблю торт.' } }
+
+- id: me
+  kind: word
+  lang: en
+  headword: me
+  pos: pronoun
+  ipa: /miː/
+  translations: { ru: [меня, мне] }
+  examples:
+    - { text: 'My cat likes me.', tr: { ru: 'Моя кошка любит меня.' } }
+
+# Урок 2: в парке
+- id: we
+  kind: word
+  lang: en
+  headword: we
+  pos: pronoun
+  ipa: /wiː/
+  translations: { ru: [мы] }
+  examples:
+    - { text: 'We like the park.', tr: { ru: 'Мы любим парк.' } }
+
+- id: go
+  kind: word
+  lang: en
+  headword: go
+  pos: verb
+  ipa: /ɡəʊ/
+  translations: { ru: [идти, ехать] }
+  examples:
+    - { text: 'We go to the lake.', tr: { ru: 'Мы идём к озеру.' } }
+
+- id: to
+  kind: word
+  lang: en
+  headword: to
+  pos: preposition
+  ipa: /tuː/
+  translations: { ru: [к, в (куда)] }
+  examples:
+    - { text: 'I go to the park.', tr: { ru: 'Я иду в парк.' } }
+
+- id: park
+  kind: word
+  lang: en
+  headword: park
+  pos: noun
+  ipa: /pɑːk/
+  translations: { ru: [парк] }
+  examples:
+    - { text: 'The park is big.', tr: { ru: 'Парк большой.' } }
+
+- id: sit
+  kind: word
+  lang: en
+  headword: sit
+  pos: verb
+  ipa: /sɪt/
+  translations: { ru: [сидеть] }
+  examples:
+    - { text: 'We sit on the grass.', tr: { ru: 'Мы сидим на траве.' } }
+
+- id: under
+  kind: word
+  lang: en
+  headword: under
+  pos: preposition
+  ipa: /ˈʌndə/
+  translations: { ru: [под] }
+  examples:
+    - { text: 'The cat is under the tree.', tr: { ru: 'Кошка под деревом.' } }
+
+- id: big
+  kind: word
+  lang: en
+  headword: big
+  pos: adjective
+  ipa: /bɪɡ/
+  translations: { ru: [большой] }
+  examples:
+    - { text: 'I see a big duck.', tr: { ru: 'Я вижу большую утку.' } }
+
+- id: tree
+  kind: word
+  lang: en
+  headword: tree
+  pos: noun
+  ipa: /triː/
+  translations: { ru: [дерево] }
+  rules: [ee]
+  examples:
+    - { text: 'The tree is big.', tr: { ru: 'Дерево большое.' } }
+
+- id: this
+  kind: word
+  lang: en
+  headword: this
+  pos: pronoun
+  ipa: /ðɪs/
+  translations: { ru: [это, этот] }
+  examples:
+    - { text: 'This is my pet.', tr: { ru: 'Это мой питомец.' } }
+
+- id: mum
+  kind: word
+  lang: en
+  headword: mum
+  pos: noun
+  ipa: /mʌm/
+  translations: { ru: [мама] }
+  examples:
+    - { text: 'Mum has a cake.', tr: { ru: 'У мамы есть торт.' } }
+
+- id: she
+  kind: word
+  lang: en
+  headword: she
+  pos: pronoun
+  ipa: /ʃiː/
+  translations: { ru: [она] }
+  rules: [sh]
+  examples:
+    - { text: 'She can swim.', tr: { ru: 'Она умеет плавать.' } }
+
+- id: cake
+  kind: word
+  lang: en
+  headword: cake
+  pos: noun
+  ipa: /keɪk/
+  translations: { ru: [торт, пирог] }
+  rules: [magic-e]
+  examples:
+    - { text: 'The cake is sweet.', tr: { ru: 'Торт сладкий.' } }
+
+- id: sweet
+  kind: word
+  lang: en
+  headword: sweet
+  pos: adjective
+  ipa: /swiːt/
+  translations: { ru: [сладкий] }
+  rules: [ee]
+  examples:
+    - { text: 'I like sweet cake.', tr: { ru: 'Я люблю сладкий торт.' } }
+
+- id: see
+  kind: word
+  lang: en
+  headword: see
+  pos: verb
+  ipa: /siː/
+  translations: { ru: [видеть] }
+  rules: [ee]
+  examples:
+    - { text: 'I see a tree.', tr: { ru: 'Я вижу дерево.' } }
+
+- id: three
+  kind: word
+  lang: en
+  headword: three
+  pos: numeral
+  ipa: /θriː/
+  translations: { ru: [три] }
+  rules: [ee]
+  examples:
+    - { text: 'I have three fish.', tr: { ru: 'У меня три рыбки.' } }
+
+- id: duck
+  kind: word
+  lang: en
+  headword: duck
+  pos: noun
+  ipa: /dʌk/
+  translations: { ru: [утка] }
+  rules: [ck]
+  examples:
+    - { text: 'The duck can swim.', tr: { ru: 'Утка умеет плавать.' } }
+
+- id: 'on'
+  kind: word
+  lang: en
+  headword: 'on'
+  pos: preposition
+  ipa: /ɒn/
+  translations: { ru: [на] }
+  examples:
+    - { text: 'The duck is on the lake.', tr: { ru: 'Утка на озере.' } }
+
+- id: lake
+  kind: word
+  lang: en
+  headword: lake
+  pos: noun
+  ipa: /leɪk/
+  translations: { ru: [озеро] }
+  rules: [magic-e]
+  examples:
+    - { text: 'The lake is big.', tr: { ru: 'Озеро большое.' } }
+
+- id: say
+  kind: word
+  lang: en
+  headword: say
+  pos: verb
+  ipa: /seɪ/
+  translations: { ru: [говорить, сказать] }
+  examples:
+    - { text: 'I say thank you.', tr: { ru: 'Я говорю спасибо.' } }

@@ -1,0 +1,16 @@
+format_version: 1
+id: dev.rnd-center.sample-math
+version: 0.1.0
+title: { ru: 'Математика: знакомство с дробями' }
+subject: math
+content_lang: ru
+ui_lang: ru
+age: [8, 11]
+authors: ['My Personal Tutor contributors']
+license: CC-BY-4.0
+lessons:
+  - lessons/01-fractions
+exams:
+  - exams/unit-1.yaml
+tts:
+  voices: { ru: ru_RU-dmitri-medium }

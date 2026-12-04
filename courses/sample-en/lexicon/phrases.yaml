@@ -1,0 +1,26 @@
+- id: look-at
+  kind: phrase
+  lang: en
+  headword: 'look at'
+  translations: { ru: ['смотреть на', 'посмотри на'] }
+  grammar: { ru: 'После look ставим at, если говорим, на кого или на что смотрим.' }
+  examples:
+    - { text: 'Look at my cat!', tr: { ru: 'Посмотри на мою кошку!' } }
+
+- id: good-morning
+  kind: phrase
+  lang: en
+  headword: 'good morning'
+  translations: { ru: ['доброе утро'] }
+  grammar: { ru: 'Так здороваются утром, до обеда.' }
+  examples:
+    - { text: 'Good morning, Mum!', tr: { ru: 'Доброе утро, мама!' } }
+
+- id: thank-you
+  kind: phrase
+  lang: en
+  headword: 'thank you'
+  translations: { ru: ['спасибо'] }
+  grammar: { ru: 'Вежливое «спасибо»; короче и проще — thanks.' }
+  examples:
+    - { text: 'Thank you, Mum!', tr: { ru: 'Спасибо, мама!' } }

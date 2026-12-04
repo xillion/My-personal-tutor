@@ -1,0 +1,61 @@
+- id: park-cake-sound
+  type: single_choice
+  prompt: { ru: 'Как читается слово cake? Послушай и выбери транскрипцию.' }
+  prompt_audio: cake
+  options: ['/kæk/', '/keɪk/', '/kekə/']
+  answer: 1
+  targets: [cake]
+  hint: { ru: 'Вспомни правило про немую e на конце слова.' }
+  explain: { ru: 'Буква e на конце не читается, а a звучит как /eɪ/: /keɪk/.' }
+
+- id: park-ducks
+  type: numeric
+  prompt: { ru: 'Сколько уток на озере в тексте? Напиши число.' }
+  answer: 3
+  tolerance: 0
+  targets: [duck, three]
+  hint: { ru: 'Найди предложение I see ... ducks on the lake.' }
+  explain: { ru: 'I see three ducks — я вижу трёх уток. Three — это три.' }
+
+- id: park-thanks
+  type: type_answer
+  prompt: { ru: 'Напиши по-английски: спасибо' }
+  accept: ['thank you', 'thanks', 'thank you!', 'thanks!']
+  targets: [thank-you]
+  hint: { ru: 'Вспомни, что говорят маме в конце текста.' }
+  explain: { ru: 'Спасибо — thank you. Можно и короче: thanks.' }
+
+- id: park-assemble
+  type: assemble
+  prompt: { ru: 'Собери предложение: Мы сидим под деревом.' }
+  tokens: [We, sit, under, a, tree]
+  distractors: ['on', see]
+  targets: [we, sit, under, tree]
+  hint: { ru: '«Под» по-английски — under.' }
+  explain: { ru: 'We sit under a tree. Перед словом tree стоит a, потому что дерево одно.' }
+
+- id: park-magic-e
+  type: multi_choice
+  prompt: { ru: 'В каких словах a читается как /eɪ/, а e на конце молчит? Выбери все.' }
+  options: [cake, cat, lake, park]
+  answers: [0, 2]
+  targets: [cake, lake]
+  hint: { ru: 'Ищи слова, которые кончаются на a + согласная + e.' }
+  explain: { ru: 'Cake и lake кончаются на немую e. В cat и park её нет.' }
+
+- id: park-pairs
+  type: match_pairs
+  prompt: { ru: 'Соедини слово и перевод.' }
+  pairs: [[duck, утка], [lake, озеро], [tree, дерево], [cake, торт]]
+  targets: [duck, lake, tree, cake]
+  explain: { ru: 'Отлично! Все эти слова встречались на прогулке в парке.' }
+
+- id: park-listen-three
+  type: listen_choose
+  prompt: { ru: 'Послушай и выбери слово.' }
+  prompt_audio: three
+  options: [three, tree, see]
+  answer: 0
+  targets: [three]
+  hint: { ru: 'В начале слова кончик языка между зубами: звук /θ/.' }
+  explain: { ru: 'Это three — три. Не путай с tree — дерево.' }

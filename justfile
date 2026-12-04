@@ -31,7 +31,7 @@ tts-setup:
     node scripts/tts-setup.mjs
 
 # Все проверки, как в CI; останавливается на первой ошибке
-check: lint typecheck test gen-check offline licenses
+check: lint typecheck test gen-check course-sample-check offline licenses
 
 # Отформатировать Rust и фронтенд
 fmt:
@@ -93,6 +93,10 @@ licenses:
 e2e: build-e2e
     pnpm test:e2e
 
-# Собрать эталонные курсы в dist/courses (заглушка до T-107)
+# Собрать эталонные курсы в dist/courses и пакеты для E2E (T-107; нужен `just tts-setup`)
 course-sample:
-    @echo 'course-sample: появится в T-107'
+    node scripts/course-sample.mjs
+
+# Закоммиченные пакеты эталонных курсов собраны из текущих исходников (T-107)
+course-sample-check:
+    node scripts/course-sample.mjs --check
