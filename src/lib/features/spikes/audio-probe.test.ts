@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe('AudioProbe (blob source)', () => {
-  it('builds the Blob URL from spike_media_bytes and does not depend on fetch', async () => {
+  it('builds the Blob URL from platform_media_bytes and does not depend on fetch', async () => {
     const calls: unknown[] = [];
     mockIPC((cmd, args) => {
       calls.push({ cmd, args });
@@ -50,7 +50,7 @@ describe('AudioProbe (blob source)', () => {
     await vi.waitFor(() => {
       expect(probe.result.assetFetch).toBe('failed');
     });
-    expect(calls).toEqual([{ cmd: 'spike_media_bytes', args: { name: 'speech.m4a' } }]);
+    expect(calls).toEqual([{ cmd: 'platform_media_bytes', args: { name: 'speech.m4a' } }]);
     expect(probe.result.bytesIsArrayBuffer).toBe(true);
     expect(probe.result.blobBytes).toBe(4);
     expect(probe.result.bytesError).toBeNull();
@@ -94,7 +94,7 @@ describe('AudioProbe (blob source)', () => {
 describe('AudioSpike.report', () => {
   it('does not leak the OS user name', async () => {
     mockIPC((cmd) => {
-      if (cmd === 'spike_prepare_media') {
+      if (cmd === 'platform_prepare_media') {
         return { dir: '/home/alice/.local/share/app/courses/_spike', files: [FILE] };
       }
       return new ArrayBuffer(4);

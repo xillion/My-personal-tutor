@@ -12,9 +12,9 @@ function hrefs(): string[] {
 }
 
 describe('start page dev links', () => {
-  it('shows both dev links in vite dev', () => {
+  it('shows only the /dev link in vite dev', () => {
     render(Page);
-    expect(hrefs()).toEqual(['/dev', '/dev/spikes']);
+    expect(hrefs()).toEqual(['/dev']);
   });
 
   it('shows only /dev in the E2E build (VITE_MPT_E2E=1)', () => {
@@ -22,13 +22,6 @@ describe('start page dev links', () => {
     vi.stubEnv('VITE_MPT_E2E', '1');
     render(Page);
     expect(hrefs()).toEqual(['/dev']);
-  });
-
-  it('shows only /dev/spikes in the spikes build (VITE_MPT_SPIKES=1)', () => {
-    vi.stubEnv('DEV', false);
-    vi.stubEnv('VITE_MPT_SPIKES', '1');
-    render(Page);
-    expect(hrefs()).toEqual(['/dev/spikes']);
   });
 
   it('shows no dev links in a release build', () => {

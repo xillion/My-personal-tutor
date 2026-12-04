@@ -9,7 +9,11 @@
   }: { id: string; title: string; result: () => object; children: Snippet } = $props();
 </script>
 
-<section aria-labelledby="{id}-title" class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow">
+<section
+  {id}
+  aria-labelledby="{id}-title"
+  class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow"
+>
   <h2 id="{id}-title" class="text-2xl font-bold">{title}</h2>
   {@render children()}
   <pre

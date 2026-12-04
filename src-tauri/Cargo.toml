@@ -48,10 +48,6 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-# Системный TTS (ADR-13) для спайка T-004; только с feature `spikes` — в релизе не линкуется
-# (на Linux тянет libspeechd). Переход на постоянное использование — T-305.
-tts = { workspace = true, optional = true }
-
 [dev-dependencies]
 # Настоящая `rusqlite::Error` в тестах отображения `StorageError` → `AppError`.
 rusqlite.workspace = true
@@ -61,8 +57,5 @@ workspace = true
 
 [features]
 default = []
-# Спайк-команды `spike_*` (T-004, `docs/01_ARCHITECTURE.md` §4a): выключена по умолчанию и в
-# релизе. Включается в `just dev`, `just gen` (второй файл `bindings.spikes.ts`) и CI.
-spikes = ["dep:tts"]
 # Бинарь `gen_bindings` (`just gen`); в `tauri build` не включается.
 gen-bindings = []

@@ -1,6 +1,5 @@
 // Раздел (1): подготовка тестового аудио и набор проверок «файл × способ загрузки».
-import type { AppError } from '#lib/ipc/client.js';
-import { spikePrepareMedia, type SpikeMediaDto } from '#lib/ipc/spikes.js';
+import { platformPrepareMedia, type AppError, type PlatformMediaDto } from '#lib/ipc/client.js';
 import { AudioProbe, type AudioProbeResult } from './audio-probe.svelte.js';
 import { redactReport } from './redact.js';
 
@@ -13,7 +12,7 @@ export interface AudioReport {
 
 export class AudioSpike {
   preparing = $state(false);
-  media = $state<SpikeMediaDto | null>(null);
+  media = $state<PlatformMediaDto | null>(null);
   error = $state<AppError | null>(null);
   probes = $state<AudioProbe[]>([]);
 
@@ -21,7 +20,7 @@ export class AudioSpike {
     if (this.preparing) return;
     this.preparing = true;
     try {
-      const result = await spikePrepareMedia();
+      const result = await platformPrepareMedia();
       this.dispose();
       if (result.ok) {
         this.media = result.data;

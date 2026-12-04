@@ -4,12 +4,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  FORBIDDEN_MARKERS,
-  REQUIRED_MARKERS,
-  REQUIRED_SPIKES_MARKER,
-  findMarkers,
-} from './check-release-bundle.mjs';
+import { FORBIDDEN_MARKERS, REQUIRED_MARKERS, findMarkers } from './check-release-bundle.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SCRIPT = fileURLToPath(new URL('./check-release-bundle.mjs', import.meta.url));
@@ -34,91 +29,71 @@ function runBundle(files, args = []) {
 }
 
 describe('findMarkers', () => {
-  it('reports spike command names and the stand component', () => {
-    expect(findMarkers('invoke("spike_tts_speak")')).toEqual(['spike_']);
-    expect(findMarkers('import("./SpikesStand.js")')).toEqual(['SpikesStand']);
-  });
-
-  it('reports the /dev page markup (open only in the E2E build)', () => {
+  it('reports the /dev page markup (open only in dev and the E2E build)', () => {
     expect(findMarkers('<p aria-live="polite" data-testid="ping-output">')).toEqual([
       'ping-output',
     ]);
   });
 
-  it('accepts the author showcase markup (present in every build)', () => {
-    expect(findMarkers('<section data-testid="showcase-buttons">')).toEqual([]);
+  it('accepts the author pages markup (present in every build)', () => {
+    expect(
+      findMarkers('<section data-testid="showcase-buttons"><main data-testid="platform-stand">'),
+    ).toEqual([]);
   });
 
-  it('accepts release code without stand markers', () => {
-    expect(findMarkers('invoke("app_ping"); const spikesPageEnabled = !1;')).toEqual([]);
-  });
-});
-
-// alpha-сборка (ADR-26): стенд разрешён, страница /dev — нет.
-describe('findMarkers with allowSpikes', () => {
-  it('accepts the spikes stand', () => {
-    expect(findMarkers('invoke("spike_tts_speak"); SpikesStand', { allowSpikes: true })).toEqual(
-      [],
-    );
-  });
-
-  it('still reports the /dev page markup', () => {
-    expect(findMarkers('data-testid="ping-output"', { allowSpikes: true })).toEqual([
-      'ping-output',
-    ]);
-  });
-
-  it('requires a marker that the stand bindings actually contain', () => {
-    expect(read('src/lib/ipc/bindings.spikes.ts')).toContain(REQUIRED_SPIKES_MARKER);
+  it('accepts release code without dev page markers', () => {
+    expect(findMarkers('invoke("app_ping"); const devPageEnabled = !1;')).toEqual([]);
   });
 });
 
 // Маркер, который исчез из исходников, молча делает гейт всегда зелёным (ревью T-007).
 describe('markers stay in sync with the sources they guard', () => {
-  it('every forbidden marker still occurs in the guarded source files', () => {
-    const sources = [
-      read('src/routes/dev/+page.svelte'),
-      read('src/routes/dev/spikes/+page.svelte'),
-      read('src/lib/ipc/bindings.spikes.ts'),
-    ].join('\n');
-    for (const marker of FORBIDDEN_MARKERS) expect(sources).toContain(marker);
+  it('every forbidden marker still occurs in the guarded source file', () => {
+    const source = read('src/routes/dev/+page.svelte');
+    for (const marker of FORBIDDEN_MARKERS) expect(source).toContain(marker);
   });
 
-  it('every required marker occurs in the author showcase source', () => {
-    const source = read('src/routes/author/ui/+page.svelte');
+  it('every required marker occurs in the author page sources', () => {
+    const source = [
+      read('src/routes/author/ui/+page.svelte'),
+      read('src/lib/features/spikes/SpikesStand.svelte'),
+    ].join('\n');
     for (const marker of REQUIRED_MARKERS) expect(source).toContain(marker);
   });
 });
 
 describe('check-release-bundle exit codes', () => {
-  it('fails when the showcase marker is missing', () => {
-    const result = runBundle({ 'app.js': 'console.log("no showcase here")' });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'check-release-bundle: в сборке нет витрины /author/ui (маркер "showcase-buttons")',
-    );
-  });
-
-  it('passes with the showcase and without the /dev page markup', () => {
-    const result = runBundle({ 'app.js': 'const id = "showcase-buttons";' });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain('витрина /author/ui есть');
-  });
-
-  it('still fails on the /dev page markup', () => {
+  it('fails on the /dev page markup even when both author markers are present', () => {
     const result = runBundle({
-      'app.js': 'const id = "showcase-buttons"; const ping = "ping-output";',
+      'app.js': 'const a = "showcase-buttons"; const b = "platform-stand"; b + "ping-output";',
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('ping-output');
   });
 
-  it('requires the showcase in the --allow-spikes build too', () => {
-    const result = runBundle({ 'app.js': 'invoke("spike_tts_speak");' }, ['--allow-spikes']);
+  it('passes with both author markers and without the /dev page markup', () => {
+    const result = runBundle({
+      'app.js': 'const a = "showcase-buttons"; const b = "platform-stand";',
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('страницы автора есть');
+  });
+
+  it('fails when the platform stand marker is missing', () => {
+    const result = runBundle({ 'app.js': 'const id = "showcase-buttons";' });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
-      'check-release-bundle: в сборке нет витрины /author/ui (маркер "showcase-buttons")',
+      'check-release-bundle: в сборке нет страницы автора (маркер "platform-stand")',
     );
+  });
+
+  it('ignores an unknown --allow-spikes flag: the /dev markup stays forbidden', () => {
+    const result = runBundle(
+      { 'app.js': 'const a = "showcase-buttons"; const b = "platform-stand"; b + "ping-output";' },
+      ['--allow-spikes'],
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('ping-output');
   });
 });
 

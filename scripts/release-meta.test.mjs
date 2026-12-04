@@ -94,13 +94,3 @@ describe('renderNotes', () => {
     }
   });
 });
-
-// tauri.alpha.conf.json заменяет массив `depends` целиком (JSON Merge Patch): зависимости .deb
-// alpha-сборки = зависимости dist-сборки + libspeechd (крейт `tts` за feature `spikes`).
-describe('tauri.alpha.conf.json', () => {
-  it('keeps every .deb dependency of the dist overlay', () => {
-    const deps = (path) => JSON.parse(read(path)).bundle.linux.deb.depends;
-    const dist = deps('src-tauri/tauri.dist.conf.json');
-    expect(deps('src-tauri/tauri.alpha.conf.json')).toEqual([...dist, 'libspeechd2']);
-  });
-});

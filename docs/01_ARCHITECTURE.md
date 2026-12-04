@@ -154,11 +154,10 @@ cmd quiz_finish(session_id) → QuizSummary
   `mpt_app::export_bindings()` (тот же `specta_builder()`, что в `run()`), окно не создаёт.
   `just gen-check` = `just gen` + `node scripts/check-generated.mjs`: пустой
   `git status --porcelain -- src/lib/ipc/bindings.ts schemas/` (видит и неотслеживаемые файлы).
-- **Спайк-команды (`spike_*`, T-004.1)** — за cargo-feature `spikes` (§4a). `bindings.ts`
-  генерируется без неё и `spike_*` не содержит никогда; второй запуск `just gen`
-  (`--features spikes`) пишет только `src/lib/ipc/bindings.spikes.ts` (спайк-команды и их типы,
-  своя копия `AppError`; новых `AppErrorCode` спайк не вводит). Оба файла коммитятся и
-  проверяются `gen-check`; `bindings.spikes.ts` импортирует только `src/lib/ipc/spikes.ts`.
+- **Команды стенда «Проверка платформы» (`platform_*`, T-004.5)** — в общем `bindings.ts`:
+  `platform_prepare_media` (копирует встроенное аудио в `$APPDATA/courses/_spike/`) и
+  `platform_media_bytes` (байты `speech.m4a` для Blob URL). Стенд есть во всех сборках и
+  открывается ролью автора (§4a); новых `AppErrorCode` он не вводит.
 - Пакет `src-tauri` называется `mpt-app` (lib + bin): `lib.rs` содержит `run()` и
   `specta_builder()`, `src/bin/gen_bindings.rs` экспортирует bindings без запуска окна.
 - `Clock`: трейт `mpt_core::clock::Clock { fn now_ms(&self) -> i64 }` и фиктивные часы для тестов —
@@ -250,36 +249,36 @@ impl AppState {
   `'unsafe-inline'` в `style-src` нужен KaTeX (inline-стили); `unsafe-eval` запрещён.
   `frame-src` расширяется для `mptgame:` только в Фазе 7.
 - В `tauri dev` на десктопе CSP не применяется (WebView грузит `devUrl` напрямую). Проверки CSP
-  (спайки T-004, E2E T-007) выполняются на сборке `tauri build --debug`, а не только в dev.
-- **Роль автора (ADR-30, T-008).** Витрина UI — `/author/ui`: она есть **во всех** сборках, а
-  `load()` маршрута открывает её только при `global`/`app.role = "author"`, иначе — `redirect`
-  на `/`. Пункт «Для авторов» появляется в навигации только в режиме автора. Стенд
-  `/dev/spikes` переедет в `/author/platform` в T-004.5; тогда же feature `spikes` и
-  `VITE_MPT_SPIKES` уйдут.
-- Dev-маршруты (`/dev`, `/dev/spikes`) доступны только при `import.meta.env.DEV`;
-  исключения — `/dev` в E2E-сборке (ниже) и `/dev/spikes` в сборке `just build-spikes` (`VITE_MPT_SPIKES=1`,
-  `src/lib/features/dev/gate.ts`), чтобы проверять спайки под настоящей CSP; в `pnpm build` — 404,
-  а код стенда (`SpikesStand.svelte`, `spike_*`) в `build/` не попадает (`import()` за константой
-  сборки + плагин `stubSpikesStandInRelease` в `vite.config.ts`).
-  Спайк-команды Rust — за cargo-feature `spikes`, выключенной по умолчанию и в релизе.
-- **Предварительные сборки (T-409, ADR-26).** alpha — release-сборка с feature `spikes` и
-  `VITE_MPT_SPIKES=1`: стенд `/dev/spikes` раздаётся тестировщикам, `/dev` закрыт
-  (`pnpm check:alpha-bundle`: маркер `spike_` обязателен, `ping-output` запрещён). beta и
-  стабильные релизы — без стенда (`pnpm check:release-bundle`). Спайк-команды пишут и читают
-  только встроенное тестовое аудио в `$APPDATA/courses/_spike/`, синтез речи — системный, в сеть
-  они не ходят, поэтому поставка стенда тестировщикам допустима (не детям: канал alpha).
+  (стенд «Проверка платформы», E2E T-007) выполняются на сборке `tauri build --debug`, а не
+  только в dev.
+- **Роль автора (ADR-30, T-008, T-004.5).** Витрина UI — `/author/ui`, стенд «Проверка
+  платформы» — `/author/platform`. Обе страницы есть **во всех** сборках, а `load()` маршрута
+  открывает их только при `global`/`app.role = "author"`, иначе — `redirect` на `/`. Пункт
+  «Для авторов» появляется в навигации только в режиме автора, а в меню — карточки «Проверка
+  платформы» и «Витрина UI». Ни feature-флага, ни cargo-feature, ни Vite-плагина у стенда нет.
+- Dev-маршрут `/dev` доступен только при `import.meta.env.DEV` или в E2E-сборке (ниже); в
+  `pnpm build` — 404, а его разметка (`ping-output`) в `build/` не попадает
+  (`pnpm check:release-bundle`).
+- **Предварительные сборки (T-409, ADR-26).** alpha = beta (ADR-30 п. 4): одна и та же
+  release-сборка без feature-флагов и без `VITE_MPT_*`; стенд «Проверка платформы» есть в любой
+  сборке и открывается ролью автора. `/dev` закрыт в обоих каналах. `pnpm check:release-bundle`
+  проверяет, что страницы автора на месте (маркеры `showcase-buttons`, `platform-stand`), а
+  разметки `/dev` (`ping-output`) нет. Команды стенда пишут и читают только встроенное тестовое
+  аудио в `$APPDATA/courses/_spike/`, в сеть не ходят.
 - **E2E-сборка (T-007).** `just build-e2e` = `tauri build --debug --no-bundle` с
-  `VITE_MPT_E2E=1`: CSP действует, открыта только страница `/dev` (смоук жмёт `app_ping`),
-  `/dev/spikes` и feature `spikes` не включаются. Отдельный флаг, а не
+  `VITE_MPT_E2E=1`: CSP действует, открыта только страница `/dev` (смоук жмёт `app_ping`).
+  Отдельный флаг, а не
   `vite build --mode development`: бандл остаётся production-сборкой, а флаг открывает только
-  этот маршрут. Витрина `/author/ui` доступна во всех сборках; touch-targets включает режим
-  автора через `settings_set` (ADR-30) и меряет её кнопки (T-005.4, T-008).
-  Защита релиза та же, что у стенда: шаблон `/dev` обёрнут в условие из литералов сборки
+  этот маршрут. Витрина `/author/ui` и стенд `/author/platform` доступны во всех сборках;
+  touch-targets включает режим автора через `settings_set` (ADR-30), открывает стенд и меряет
+  кнопки витрины (T-005.4, T-008, T-004.5).
+  Защита релиза: шаблон `/dev` обёрнут в условие из литералов сборки
   (`import.meta.env.DEV || import.meta.env.VITE_MPT_E2E === '1'`) и в `pnpm build` вырезается;
   `pnpm check:release-bundle` (в `just check`) падает, если в `build/` есть разметка `/dev`
-  (маркер `ping-output`) или стенда спайков, и **требует** маркер `showcase-buttons` витрины
-  `/author/ui` в обеих сборках — иначе страница молча выпала бы из релиза. `load()` `/dev`
-  отвечает 404 (`devPageEnabled()` в `gate.ts`), а `/author/ui` перенаправляет ученика на `/`.
+  (маркер `ping-output`), и **требует** маркеры `showcase-buttons` и `platform-stand` страниц
+  автора — иначе страница молча выпала бы из релиза. `load()` `/dev` отвечает 404
+  (`devPageEnabled()` в `gate.ts`), а `/author/ui` и `/author/platform` перенаправляют ученика
+  на `/`.
   Вырезается только разметка `/dev`: скрипт страницы (`DevState`) остаётся в чанке маршрута,
   но не исполняется. Тест `scripts/check-release-bundle.test.mjs` следит, что запрещённые и
   обязательные маркеры есть в исходниках, а окно оверлея совпадает с `tauri.conf.json`.

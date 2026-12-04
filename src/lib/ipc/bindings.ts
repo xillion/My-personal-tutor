@@ -70,6 +70,25 @@ export const commands = {
 	 *  `app.invalid_argument` (`scope`, `key`, `value`), `db.not_found` (профиль `scope`), `db.*`.
 	 */
 	settingsSet: (scope: string, key: string, value: JsonValue, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("settings_set", { scope, key, value }, options)),
+	/**
+	 *  Копирует тестовое аудио (`speech.m4a`) в `$APPDATA/courses/_spike/` и возвращает путь —
+	 *  проверка настоящего asset scope. Повторный вызов перезаписывает файл.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `app.internal`: ОС не сообщила каталог данных или запись не удалась.
+	 */
+	platformPrepareMedia: (options?: InvokeOptions) => typedError<PlatformMediaDto, AppError>(__TAURI_INVOKE("platform_prepare_media", undefined, options)),
+	/**
+	 *  Байты встроенного тестового аудио `name` (`speech.m4a`) — чтобы стенд строил `Blob` URL
+	 *  без `fetch` к asset-URL (его блокирует CSP `connect-src`). MIME — `audio/mp4` (см.
+	 *  `platform_prepare_media`). Данные встроены в бинарник, ФС не читается.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `app.invalid_argument`: имя не из фиксированного списка (сравнение точное, без путей).
+	 */
+	platformMediaBytes: (name: string, options?: InvokeOptions) => typedError<ArrayBuffer, AppError>(__TAURI_INVOKE("platform_media_bytes", { name }, options)),
 };
 
 /* Types */
@@ -152,6 +171,26 @@ export type NewProfileDto = {
 	avatar: string,
 	/**  Уровень интерфейса. */
 	uiLevel: UiLevelDto,
+};
+
+/**  Результат `platform_prepare_media`. */
+export type PlatformMediaDto = {
+	/**  Каталог `$APPDATA/courses/_spike`. */
+	dir: string,
+	/**  Файлы: один `speech.m4a` (AAC-LC). */
+	files: PlatformMediaFileDto[],
+};
+
+/**  Записанный тестовый медиафайл. */
+export type PlatformMediaFileDto = {
+	/**  Имя файла (`speech.m4a`). */
+	name: string,
+	/**  MIME-тип (`audio/mp4`). */
+	mime: string,
+	/**  Абсолютный путь внутри `$APPDATA/courses/_spike/` — для `convertFileSrc`. */
+	path: string,
+	/**  Размер, байт. */
+	sizeBytes: number,
 };
 
 /**  Активный профиль для UI. Архивные профили в IPC не отдаются, поэтому `archivedAtMs` нет. */

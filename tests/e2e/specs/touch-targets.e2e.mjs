@@ -1,8 +1,8 @@
 // Зоны нажатия ≥ 48×48 px в реальном WebView и переход по навигации (T-005.4, T-008).
 // Экран профилей (выбор и создание), пункты навигации, клавиши ParentGate на `/settings`,
-// режим автора (пункт меню `/author` и витрина `/author/ui`). Витрина есть во всех сборках,
-// но открывается ролью: тест включает `app.role` через `settings_set` (ADR-30) и в конце
-// возвращает `student`. Селекторы — data-testid и href, не текст UI. Окно 1024×768 — боковая
+// режим автора (пункт меню `/author`, витрина `/author/ui` и стенд `/author/platform`).
+// Страницы автора есть во всех сборках, но открываются ролью: тест включает `app.role` через
+// `settings_set` (ADR-30) и в конце возвращает `student`. Селекторы — data-testid и href, не текст UI. Окно 1024×768 — боковая
 // навигация (нижняя — при ширине < 900 px).
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -33,6 +33,33 @@ async function waitForPath(path) {
     timeout: TIMEOUT_MS,
     timeoutMsg: `не открылся маршрут ${path}`,
   });
+}
+
+/**
+ * Роль из настроек: тестовый доступ к `settings_set` (ESLint-правило IPC покрывает только `src/`).
+ * @param {'author' | 'student'} role
+ */
+async function setRole(role) {
+  await app.browser.execute(
+    (value) =>
+      window.__TAURI_INTERNALS__.invoke('settings_set', {
+        scope: 'global',
+        key: 'app.role',
+        value,
+      }),
+    role,
+  );
+}
+
+/** Клиентский переход по временной ссылке: URL схемы приложения на Linux и Windows разные. */
+async function navigate(href) {
+  await app.browser.execute((path) => {
+    const a = document.createElement('a');
+    a.href = path;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }, href);
 }
 
 /** Проверяет форму создания профиля: аватарки, уровни, поле имени и кнопки. */
@@ -145,30 +172,20 @@ describe('touch targets and navigation (T-005.4)', () => {
     await assertTouchTargets(browser, '[data-testid^="parent-gate-key-"]', { count: 12 });
   });
 
-  it('author mode: nav item and /author/ui showcase', async () => {
+  it('student is redirected from /author/platform', async () => {
+    await setRole('student');
+    // Ссылки на `/author` у ученика нет — тот же клиентский переход, что в тесте режима автора.
+    await navigate('/author/platform');
+    await waitForPath('/');
+  });
+
+  it('author mode: nav item, /author/ui showcase and /author/platform stand', async () => {
     const { browser } = app;
-    // Тестовый доступ к настройке: ESLint-правило IPC покрывает только `src/`.
-    const setRole = (role) =>
-      browser.execute(
-        (value) =>
-          window.__TAURI_INTERNALS__.invoke('settings_set', {
-            scope: 'global',
-            key: 'app.role',
-            value,
-          }),
-        role,
-      );
     await setRole('author');
     try {
       // Ссылки на `/author` до включения роли нет: временная ссылка — клиентский переход
       // SvelteKit, без перезагрузки (URL схемы приложения на Linux и Windows разные).
-      await browser.execute(() => {
-        const a = document.createElement('a');
-        a.href = '/author';
-        document.body.append(a);
-        a.click();
-        a.remove();
-      });
+      await navigate('/author');
       // `load()` маршрута перечитывает настройку, поэтому пункт появляется после перехода.
       await waitForPath('/author');
       await browser.$('nav a[href="/author"]').waitForDisplayed({ timeout: TIMEOUT_MS });
@@ -183,6 +200,18 @@ describe('touch targets and navigation (T-005.4)', () => {
       await assertTouchTargets(browser, '[data-testid="showcase-icon-buttons"] button', {
         count: 5,
       });
+
+      // Назад в меню автора и стенд «Проверка платформы» (T-004.5, ADR-30).
+      await browser.back();
+      await waitForPath('/author');
+      const platform = browser.$('a[href="/author/platform"]');
+      await platform.waitForClickable({ timeout: TIMEOUT_MS });
+      await platform.click();
+      await waitForPath('/author/platform');
+      await browser.$('[data-testid="platform-stand"]').waitForDisplayed({ timeout: TIMEOUT_MS });
+      for (const id of ['audio', 'jitter', 'karaoke', 'pointer', 'katex', 'csp']) {
+        await browser.$(`#spike-${id}`).waitForDisplayed({ timeout: TIMEOUT_MS });
+      }
     } finally {
       // E2E-каталог данных на Windows может пережить прогон (KI-024) — не оставляем автора.
       await setRole('student');

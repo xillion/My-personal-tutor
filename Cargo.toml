@@ -58,8 +58,6 @@ uuid = { version = "1.29", default-features = false, features = ["std", "v7"] }
 # и без `env-filter` (тянет regex); уровень фиксирован в коде. Файловые логи — отдельной задачей.
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
-# Системный TTS (ADR-13, ADR-23: 0.26); в `mpt-app` — только за feature `spikes` (T-004).
-tts = "0.26"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

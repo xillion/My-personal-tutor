@@ -36,10 +36,4 @@ describe('/dev page outside vite dev', () => {
       expect(isHttpError(loadError(), 404)).toBe(true);
     }
   });
-
-  it('is not opened by the spikes build flag', () => {
-    vi.stubEnv('DEV', false);
-    vi.stubEnv('VITE_MPT_SPIKES', '1');
-    expect(isHttpError(loadError(), 404)).toBe(true);
-  });
 });

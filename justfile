@@ -12,30 +12,19 @@ set windows-shell := ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-Comm
 default:
     @just --list --unsorted
 
-# Запустить приложение в режиме разработки (tauri dev) со спайк-командами (feature `spikes`)
+# Запустить приложение в режиме разработки (tauri dev)
 dev:
-    pnpm tauri dev --features spikes
+    pnpm tauri dev
 
-# Собрать приложение и установщики (tauri build, без feature `spikes`)
+# Собрать приложение и установщики (tauri build); стенд проверки платформы входит во все сборки
 build:
     pnpm tauri build
 
-# Debug-сборка со спайк-командами без установщиков — для ручных прогонов T-004 (CSP действует).
-# VITE_MPT_SPIKES=1 открывает страницу /dev/spikes вне `vite dev` (src/lib/features/dev/gate.ts);
-# атрибут `[env]` задаёт переменную одинаково для sh и pwsh.
-[env("VITE_MPT_SPIKES", "1")]
-build-spikes:
-    pnpm tauri build --debug --no-bundle --features spikes
-
-# Debug-сборка для E2E без установщиков и без спайк-команд (T-007): CSP действует, страница
-# /dev открыта (VITE_MPT_E2E=1, src/lib/features/dev/gate.ts); в `pnpm build` её нет.
+# Debug-сборка для E2E без установщиков (T-007): CSP действует, страница /dev открыта
+# (VITE_MPT_E2E=1, src/lib/features/dev/gate.ts); в `pnpm build` её нет.
 [env("VITE_MPT_E2E", "1")]
 build-e2e:
     pnpm tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json
-
-# Пересоздать тестовое аудио src-tauri/spikes/ (espeak-ng/say + ffmpeg; только Linux/macOS)
-spike-audio:
-    bash scripts/make-spike-audio.sh
 
 # Все проверки, как в CI; останавливается на первой ошибке
 check: lint typecheck test gen-check offline licenses
@@ -49,11 +38,11 @@ fmt:
 fmt-check:
     cargo fmt --all --check
 
-# Clippy по всему workspace, предупреждения — ошибки; затем mpt-app со спайк-командами и
-# бинарём `gen_bindings` (он за feature `gen-bindings`, ADR-26)
+# Clippy по всему workspace, предупреждения — ошибки; затем mpt-app с бинарём `gen_bindings`
+# (он за feature `gen-bindings`, ADR-26)
 clippy:
     cargo clippy --workspace --all-targets --locked '--' -D warnings
-    cargo clippy -p mpt-app --all-targets --locked --features spikes,gen-bindings '--' -D warnings
+    cargo clippy -p mpt-app --all-targets --locked --features gen-bindings '--' -D warnings
 
 # Линтеры: rustfmt --check, clippy, Prettier --check, ESLint
 lint: fmt-check clippy
@@ -66,28 +55,25 @@ typecheck:
 # Все тесты: cargo test и Vitest
 test: test-rust test-js
 
-# Тесты Rust; затем mpt-app со спайк-командами (feature `spikes`)
+# Тесты Rust
 test-rust:
     cargo test --workspace --locked
-    cargo test -p mpt-app --locked --features spikes
 
 # Тесты фронтенда и скриптов (Vitest)
 test-js:
     pnpm test
 
-# Сгенерировать src/lib/ipc/bindings.ts и bindings.spikes.ts (tauri-specta; второй — спайк-команды
-# с feature `spikes`, bindings.ts он не трогает) и schemas/*.schema.json (schemars, `mptc schema`)
+# Сгенерировать src/lib/ipc/bindings.ts (tauri-specta) и schemas/*.schema.json (schemars)
 gen:
     cargo run --locked -p mpt-app --features gen-bindings --bin gen_bindings
-    cargo run --locked -p mpt-app --features spikes,gen-bindings --bin gen_bindings
     cargo run --locked -p mptc '--' schema --out schemas
 
-# Проверить, что сгенерированные файлы актуальны: после `just gen` в bindings*.ts и schemas/
+# Проверить, что сгенерированные файлы актуальны: после `just gen` в bindings.ts и schemas/
 # нет изменений и новых неотслеживаемых файлов (`git status --porcelain`)
 gen-check: gen
     node scripts/check-generated.mjs
 
-# Собрать фронтенд и проверить, что в build/ нет внешних URL (ADR-21) и стенда спайков
+# Собрать фронтенд и проверить, что в build/ нет внешних URL (ADR-21) и страницы /dev
 offline:
     pnpm build
     pnpm check:offline

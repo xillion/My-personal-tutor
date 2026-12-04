@@ -37,7 +37,7 @@ cargo install --locked just cargo-deny   # либо пакетом ОС / гот
 5. Node 24, pnpm, just: например, `winget install OpenJS.NodeJS.LTS`, затем `npm i -g pnpm@12`,
    `winget install Casey.Just`.
 
-Системный TTS (WinRT) и декодер AAC встроены в Windows, дополнительных пакетов не нужно.
+Декодер AAC встроен в Windows, дополнительных пакетов не нужно.
 
 ### Linux — Ubuntu 24.04 / Debian
 
@@ -45,7 +45,6 @@ cargo install --locked just cargo-deny   # либо пакетом ОС / гот
 sudo apt-get update
 sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev \
   libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-  libspeechd-dev libclang-dev \
   gstreamer1.0-plugins-good gstreamer1.0-libav
 ```
 
@@ -54,17 +53,13 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file lib
 ```bash
 sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel \
   librsvg2-devel libxdo-devel \
-  speech-dispatcher-devel clang \
   gstreamer1-plugins-good gstreamer1-plugin-libav
 sudo dnf group install c-development
 ```
 
 Пояснения для Linux:
-- `libspeechd-dev`/`speech-dispatcher-devel` и `libclang-dev`/`clang` (libclang для bindgen) нужны для системного
-  TTS стенда спайков (cargo-feature `spikes`). Её включают `just dev`, `just check`, `just gen`.
 - Плагины GStreamer нужны WebKitGTK для воспроизведения аудио, в том числе AAC (`.m4a`).
   Состав для поставки приложения решается в T-004 (ADR-24: GStreamer в AppImage).
-- Для голоса TTS должен работать speech-dispatcher с модулем синтеза (по умолчанию espeak-ng).
 
 ### macOS 13+
 
@@ -72,7 +67,7 @@ sudo dnf group install c-development
 2. Rust через rustup, Node 24, pnpm, just (например, `brew install node@24 just`, затем
    `npm i -g pnpm@12`).
 
-Системный TTS (AVFoundation) и AAC встроены в macOS.
+Декодер AAC встроен в macOS.
 
 ## 3. Получить код и зависимости
 
@@ -86,11 +81,10 @@ pnpm install --frozen-lockfile
 
 | Команда | Что получается | Когда использовать |
 |---------|----------------|--------------------|
-| `just dev` | Приложение в режиме разработки с горячей перезагрузкой, feature `spikes`. **CSP не действует** | разработка, быстрая проверка UI |
-| `just build-spikes` | Debug-бинарь со стендом спайков без установщика: `target/debug/my-personal-tutor` (`.exe` на Windows). CSP действует, `/dev/spikes` открыт | ручные прогоны T-004, проверка CSP |
-| `just build-e2e` | Debug-бинарь для E2E без установщика и без спайков: CSP действует, `/dev` открыт (`VITE_MPT_E2E=1`) | E2E (`just e2e`), ручной смоук на macOS |
+| `just dev` | Приложение в режиме разработки с горячей перезагрузкой. **CSP не действует** | разработка, быстрая проверка UI |
+| `just build-e2e` | Debug-бинарь для E2E без установщика: CSP действует, `/dev` открыт (`VITE_MPT_E2E=1`) | E2E (`just e2e`), ручной смоук на macOS |
 | `just e2e` | `build-e2e` + E2E-тесты WebdriverIO + `tauri-driver` (Linux, Windows) | сквозные сценарии; драйверы — `tests/e2e/README.md` |
-| `just build` | Релизная сборка и установщики (без спайков) в `target/release/bundle/` | проверка установки и релизного поведения |
+| `just build` | Релизная сборка и установщики в `target/release/bundle/`; стенд «Проверка платформы» входит в неё | проверка установки и релизного поведения |
 | `just check` | Все проверки, как в CI | перед коммитом |
 
 Что создаёт `just build` (`bundle.targets = "all"`):
@@ -105,9 +99,10 @@ pnpm install --frozen-lockfile
 
 ## 5. Запуск для тестирования
 
-- **Стенд спайков:** запустить `just dev` или собранный `target/debug/my-personal-tutor`, на главной
-  нажать «Стенд спайков» (ссылка видна только в dev и спайк-сборке). Внизу страницы — «Скопировать
-  результат в JSON».
+- **Стенд «Проверка платформы»:** запустить `just dev` или любую собранную версию
+  (`target/debug/my-personal-tutor`, `target/release/my-personal-tutor`). В «Настройках» включить
+  режим автора, затем «Для авторов» → «Проверка платформы». Внизу страницы — «Скопировать
+  результат в JSON». Стенд есть во всех сборках (ADR-30) и открывается только ролью автора.
 - **Данные приложения** (`app_data_dir`, identifier `dev.rnd-center.mpt`):
   - Windows: `%APPDATA%\dev.rnd-center.mpt\`
   - Linux: `~/.local/share/dev.rnd-center.mpt/`
@@ -122,15 +117,16 @@ pnpm install --frozen-lockfile
 
 ## 6. Готовая сборка из CI (без установки инструментов)
 
-Каждый push в `main` и в ветки `task/**` собирает на Windows debug-бинарь со стендом спайков и
-прикладывает его к запуску CI как артефакт `mpt-spikes-windows-debug-<sha>` (хранится 14 дней).
+Каждый push в `main` и в ветки `task/**` собирает на Windows debug-бинарь и прикладывает его к
+запуску CI как артефакт `mpt-windows-debug-<sha>` (хранится 14 дней). Стенд «Проверка
+платформы» в нём доступен через режим автора.
 
 - Через сайт: GitHub → **Actions** → нужный запуск CI → блок **Artifacts** → скачать zip,
   распаковать, запустить `my-personal-tutor.exe` (нужен WebView2).
 - Через `gh`:
   ```bash
   gh run list -R xillion/My-personal-tutor --limit 5
-  gh run download <run-id> -R xillion/My-personal-tutor -n mpt-spikes-windows-debug-<sha>
+  gh run download <run-id> -R xillion/My-personal-tutor -n mpt-windows-debug-<sha>
   ```
 
 Установщики для всех трёх ОС собирает workflow предварительных сборок (§6a).
@@ -141,8 +137,8 @@ Workflow `.github/workflows/prerelease.yml` собирает установщи�
 
 | Канал | Тег | Что внутри |
 |-------|-----|------------|
-| alpha | `vX.Y.Z-alpha.N` | release-сборка + feature `spikes` и `VITE_MPT_SPIKES=1`: на главной кнопка «Стенд спайков», `/dev` закрыт |
-| beta | `vX.Y.Z-beta.N` | обычная релизная сборка без dev-страниц |
+| alpha | `vX.Y.Z-alpha.N` | обычная релизная сборка: стенд «Проверка платформы» открывается ролью автора, `/dev` закрыт |
+| beta | `vX.Y.Z-beta.N` | то же, что alpha (ADR-30 п. 4): без dev-страниц, стенд — через роль автора |
 
 | ОС (раннер) | Файл |
 |-------------|------|
@@ -198,6 +194,5 @@ gh run download <run-id> -R xillion/My-personal-tutor -p 'prerelease-*'
 | `pnpm: command not found` | pnpm установлен под другую версию Node: `nvm use` в корне проекта или `nvm alias default 24` |
 | `just` падает на `[env(...)]` | старая версия just — нужна ≥ 1.59 |
 | На Windows `just` не находит `pwsh` | установите PowerShell 7+ |
-| Сборка на Linux: ошибка про `libspeechd.h` или `libclang` | не установлены `libspeechd-dev`/`speech-dispatcher-devel` и `libclang-dev`/`clang` |
-| Нет звука в стенде на Linux | проверьте плагины GStreamer (`gst-inspect-1.0 avdec_aac`); для TTS — что speech-dispatcher запущен (`spd-say test`) |
+| Нет звука в стенде на Linux | проверьте плагины GStreamer (`gst-inspect-1.0 avdec_aac`) |
 | `gen-check` падает после изменения команд | выполните `just gen` и закоммитьте `src/lib/ipc/bindings*.ts` |

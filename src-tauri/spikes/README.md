@@ -8,4 +8,3 @@
 - Атрибуция голоса (CC BY 4.0): Synthesized speech: Piper voice en_GB-alba-medium (alba dataset,
   University of Edinburgh DataShare, handle 10283/3270; base model hifi_tts_92, Hi-Fi TTS),
   CC BY 4.0.
-- `speech.ogg` — прежняя озвучка `espeak-ng` для сравнения Opus; удаляется в T-004.5.

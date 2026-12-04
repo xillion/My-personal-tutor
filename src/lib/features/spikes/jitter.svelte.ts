@@ -1,8 +1,7 @@
 // Раздел (2): джиттер `audio.currentTime`, считанного в rAF, за 10 с воспроизведения.
 // Источник выбирается на каждый файл: `asset` (`convertFileSrc`) или `blob` (байты из
-// `spike_media_bytes` → Blob URL, как в аудио-пробе). Ошибка одного источника не мешает другому.
-import { mediaSrc } from '#lib/ipc/client.js';
-import { spikeMediaBytes, type SpikeMediaFileDto } from '#lib/ipc/spikes.js';
+// `platform_media_bytes` → Blob URL, как в аудио-пробе). Ошибка одного источника не мешает другому.
+import { mediaSrc, platformMediaBytes, type PlatformMediaFileDto } from '#lib/ipc/client.js';
 import type { AudioSourceKind } from './audio-probe.svelte.js';
 import { describeError, waitForEvent } from './media-events.js';
 import { analyzeJitter, type FrameSample, type JitterStats } from './stats.js';
@@ -33,7 +32,7 @@ export class JitterSpike {
 
   /** Измеряет файл по очереди из каждого источника (по умолчанию — оба). */
   async measureAll(
-    file: SpikeMediaFileDto,
+    file: PlatformMediaFileDto,
     sources: readonly AudioSourceKind[] = JITTER_SOURCES,
   ): Promise<void> {
     if (this.running !== null) return;
@@ -45,7 +44,7 @@ export class JitterSpike {
   }
 
   /** Воспроизводит файл из `source` 10 с и считает статистику по кадрам rAF. */
-  async measure(file: SpikeMediaFileDto, source: AudioSourceKind): Promise<void> {
+  async measure(file: PlatformMediaFileDto, source: AudioSourceKind): Promise<void> {
     if (this.running !== null) return;
     this.running = { file: file.name, source };
     this.elapsedMs = 0;
@@ -55,7 +54,7 @@ export class JitterSpike {
     try {
       let url = mediaSrc(file.path);
       if (source === 'blob') {
-        const bytes = await spikeMediaBytes(file.name);
+        const bytes = await platformMediaBytes(file.name);
         if (!bytes.ok) throw new Error(`${bytes.error.code}: ${bytes.error.message}`);
         blobUrl = URL.createObjectURL(new Blob([bytes.data], { type: file.mime }));
         url = blobUrl;

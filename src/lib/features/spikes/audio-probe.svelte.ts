@@ -1,6 +1,5 @@
 // Раздел (1): воспроизведение одного файла одним способом — `convertFileSrc` или Blob URL.
-import { mediaSrc } from '#lib/ipc/client.js';
-import { spikeMediaBytes, type SpikeMediaFileDto } from '#lib/ipc/spikes.js';
+import { mediaSrc, platformMediaBytes, type PlatformMediaFileDto } from '#lib/ipc/client.js';
 import {
   describeError,
   measurePlaybackRate,
@@ -21,7 +20,7 @@ export interface AudioProbeResult {
   /** `canPlayType(mime)`: `''`, `'maybe'` или `'probably'`. */
   canPlayType: string;
   /**
-   * Blob URL: байты из `spike_media_bytes` (IPC, без `fetch`). `bytesIsArrayBuffer` — пришёл ли
+   * Blob URL: байты из `platform_media_bytes` (IPC, без `fetch`). `bytesIsArrayBuffer` — пришёл ли
    * именно `ArrayBuffer`; `blobBytes` — его `byteLength`; `bytesError` — ошибка команды.
    */
   bytesIsArrayBuffer: boolean | null;
@@ -64,7 +63,7 @@ export class AudioProbe {
   #loadStarted = 0;
 
   constructor(
-    readonly file: SpikeMediaFileDto,
+    readonly file: PlatformMediaFileDto,
     readonly source: AudioSourceKind,
   ) {
     this.result = $state({
@@ -93,7 +92,7 @@ export class AudioProbe {
     });
   }
 
-  /** Создаёт `<audio>` и назначает `src`; Blob URL — из байтов `spike_media_bytes`. */
+  /** Создаёт `<audio>` и назначает `src`; Blob URL — из байтов `platform_media_bytes`. */
   async load(): Promise<void> {
     if (this.#audio !== null) return;
     const assetUrl = mediaSrc(this.file.path);
@@ -198,7 +197,7 @@ export class AudioProbe {
   }
 
   async #blobUrlFromBytes(): Promise<string | null> {
-    const result = await spikeMediaBytes(this.file.name);
+    const result = await platformMediaBytes(this.file.name);
     if (!result.ok) {
       this.result.bytesError = `${result.error.code}: ${result.error.message}`;
       return null;

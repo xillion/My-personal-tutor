@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CspSpike } from './csp.svelte.js';
 import { widen } from './pointer.svelte.js';
-import { voicesFor } from './tts.svelte.js';
 
 describe('widen', () => {
   it('extends an empty range and keeps min/max', () => {
@@ -9,18 +8,6 @@ describe('widen', () => {
     range = widen(range, 0.2);
     range = widen(range, 0.9);
     expect(range).toEqual({ min: 0.2, max: 0.9 });
-  });
-});
-
-describe('voicesFor', () => {
-  it('matches language prefixes case-insensitively', () => {
-    const voices = [
-      { id: '1', name: 'A', language: 'en-US' },
-      { id: '2', name: 'B', language: 'EN-gb' },
-      { id: '3', name: 'C', language: 'ru-RU' },
-    ];
-    expect(voicesFor(voices, 'en').map((v) => v.id)).toEqual(['1', '2']);
-    expect(voicesFor(voices, 'ru').map((v) => v.id)).toEqual(['3']);
   });
 });
 

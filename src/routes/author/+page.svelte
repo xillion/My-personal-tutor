@@ -11,10 +11,16 @@
 
 <ul class="flex max-w-2xl flex-col gap-3">
   <li>
+    <a href={resolve('/author/platform')} class={card}>
+      <span class="font-reading text-body font-bold">{m.author_tool_platform_title()}</span>
+      <span class="font-reading text-body text-ink-muted">{m.author_tool_platform_desc()}</span>
+    </a>
+  </li>
+  <li>
     <a href={resolve('/author/ui')} class={card}>
       <span class="font-reading text-body font-bold">{m.author_tool_ui_title()}</span>
       <span class="font-reading text-body text-ink-muted">{m.author_tool_ui_desc()}</span>
     </a>
   </li>
-  <!-- T-004.5: Проверка платформы → /author/platform; T-203: Курс из папки -->
+  <!-- T-203: Курс из папки -->
 </ul>

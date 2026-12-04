@@ -5,9 +5,9 @@ import { JitterSpike } from './jitter.svelte.js';
 import { measurePlaybackRate } from './media-events.js';
 
 const FILE = {
-  name: 'speech.ogg',
-  mime: 'audio/ogg',
-  path: '/home/alice/.local/share/app/courses/_spike/speech.ogg',
+  name: 'speech.m4a',
+  mime: 'audio/mp4',
+  path: '/home/alice/.local/share/app/courses/_spike/speech.m4a',
   sizeBytes: 4,
 };
 
@@ -92,8 +92,8 @@ describe('JitterSpike', () => {
     expect(runs[0]?.error).toContain('NotSupportedError');
     expect(runs[1]?.error).toBeNull();
     expect(runs[1]?.stats).not.toBeNull();
-    expect(calls).toEqual([{ cmd: 'spike_media_bytes', args: { name: 'speech.ogg' } }]);
-    expect(createObjectURL.mock.calls[0]?.[0].type).toBe('audio/ogg');
+    expect(calls).toEqual([{ cmd: 'platform_media_bytes', args: { name: 'speech.m4a' } }]);
+    expect(createObjectURL.mock.calls[0]?.[0].type).toBe('audio/mp4');
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:x/2');
     expect(jitter.running).toBeNull();
   });
@@ -106,13 +106,13 @@ describe('JitterSpike', () => {
     expect(jitter.report().map((r) => r.source)).toEqual(['asset', 'blob']);
   });
 
-  it('reports a spike_media_bytes error for the blob source', async () => {
+  it('reports a platform_media_bytes error for the blob source', async () => {
     mockIPC(() => rejectWith({ code: 'app.invalid_argument', message: 'unknown name' }));
     const jitter = new JitterSpike();
     await jitter.measure(FILE, 'blob');
     expect(jitter.report()).toEqual([
       {
-        file: 'speech.ogg',
+        file: 'speech.m4a',
         source: 'blob',
         stats: null,
         error: 'Error: app.invalid_argument: unknown name',

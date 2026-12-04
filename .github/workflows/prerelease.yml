@@ -112,8 +112,6 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
-            libspeechd-dev \
-            libclang-dev \
             xdg-utils \
             gstreamer1.0-plugins-base \
             gstreamer1.0-plugins-good \
@@ -144,8 +142,8 @@ jobs:
       - name: Install npm dependencies
         run: pnpm install --frozen-lockfile
 
-      # alpha: feature `spikes` + VITE_MPT_SPIKES=1 (стенд спайков с главной), beta — без них.
-      # `/dev` закрыт в обоих каналах (VITE_MPT_E2E не задаётся).
+      # alpha и beta собираются одинаково (ADR-30 п. 4): стенд «Проверка платформы» есть
+      # во всех сборках и открывается ролью автора. `/dev` закрыт (VITE_MPT_E2E не задаётся).
       - name: Build installers (tauri build)
         shell: bash
         env:
@@ -153,10 +151,6 @@ jobs:
         run: |
           read -r -a args <<< "$MATRIX_ARGS"
           args+=(--ci --config src-tauri/tauri.dist.conf.json)
-          if [ "$CHANNEL" = alpha ]; then
-            export VITE_MPT_SPIKES=1
-            args+=(--config src-tauri/tauri.alpha.conf.json --features spikes)
-          fi
           echo "pnpm tauri build ${args[*]}"
           pnpm tauri build "${args[@]}"
 
@@ -164,7 +158,7 @@ jobs:
         shell: bash
         run: |
           pnpm check:offline
-          if [ "$CHANNEL" = alpha ]; then pnpm check:alpha-bundle; else pnpm check:release-bundle; fi
+          pnpm check:release-bundle
 
       - name: Collect installers
         shell: bash
@@ -319,12 +313,13 @@ jobs:
           name: licenses-${{ needs.meta.outputs.channel }}-appimage
           path: ${{ runner.temp }}/appimage
 
-      # Feature `spikes` — надмножество крейтов обоих каналов; все целевые ОС в одном файле.
+      # Один манифест `mpt-app` покрывает крейты всех целевых ОС: alpha и beta собираются
+      # одинаково (ADR-30 п. 4).
       - name: Generate THIRD_PARTY_NOTICES.txt
         run: |
           cargo fetch --locked
           "$RUNNER_TEMP/cargo-about" generate --locked --offline -c licenses/about.toml \
-            -m src-tauri/Cargo.toml --features spikes licenses/rust.hbs -o "$RUNNER_TEMP/rust.txt"
+            -m src-tauri/Cargo.toml licenses/rust.hbs -o "$RUNNER_TEMP/rust.txt"
           pnpm licenses list --prod --json > "$RUNNER_TEMP/npm.json"
           mkdir -p notices
           node scripts/third-party-notices.mjs --tag "v$VERSION" --repo "$GITHUB_REPOSITORY" \

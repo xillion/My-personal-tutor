@@ -11,6 +11,8 @@ import {
   type AppInfoDto,
   type JsonValue,
   type NewProfileDto,
+  type PlatformMediaDto,
+  type PlatformMediaFileDto,
   type ProfileDto,
   type ProfilePatchDto,
   type UiLevelDto,
@@ -23,6 +25,8 @@ export type {
   AppInfoDto,
   JsonValue,
   NewProfileDto,
+  PlatformMediaDto,
+  PlatformMediaFileDto,
   ProfileDto,
   ProfilePatchDto,
   UiLevelDto,
@@ -124,4 +128,14 @@ export function errorMessage(code: AppErrorCode): string {
  */
 export function mediaSrc(path: string): string {
   return convertFileSrc(path);
+}
+
+/** Копирует тестовое аудио стенда в `$APPDATA/courses/_spike/` и возвращает путь (ADR-30). */
+export function platformPrepareMedia(): Promise<Result<PlatformMediaDto>> {
+  return call(() => commands.platformPrepareMedia());
+}
+
+/** Байты встроенного тестового аудио (`speech.m4a`) для Blob URL. */
+export function platformMediaBytes(name: string): Promise<Result<ArrayBuffer>> {
+  return call(() => commands.platformMediaBytes(name));
 }

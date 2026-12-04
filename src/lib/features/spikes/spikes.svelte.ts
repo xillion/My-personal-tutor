@@ -1,19 +1,19 @@
-// Состояние стенда `/dev/spikes` (T-004.1): шесть разделов и общий JSON-отчёт.
+// Состояние стенда «Проверка платформы» (`/author/platform`, T-004.5): шесть разделов и JSON.
 import { createContext } from 'svelte';
 import { AudioSpike } from './audio.svelte.js';
 import { CspSpike } from './csp.svelte.js';
 import { JitterSpike } from './jitter.svelte.js';
+import { KaraokeSpike } from './karaoke.svelte.js';
 import { KatexSpike } from './katex.svelte.js';
 import { PointerSpike } from './pointer.svelte.js';
 import { redactReport } from './redact.js';
-import { TtsSpike } from './tts.svelte.js';
 
 export type CopyStatus = 'idle' | 'copied' | 'manual';
 
 export class SpikesState {
   readonly audio = new AudioSpike();
   readonly jitter = new JitterSpike();
-  readonly tts = new TtsSpike();
+  readonly karaoke = new KaraokeSpike();
   readonly pointer = new PointerSpike();
   readonly katex = new KatexSpike();
   readonly csp = new CspSpike();
@@ -24,7 +24,7 @@ export class SpikesState {
   /** Все строки обезличены (`redact.ts`): разделы делают это сами, здесь — страховка. */
   report(): object {
     return redactReport({
-      task: 'T-004.1',
+      task: 'T-004.5',
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- момент снимка, не реактивное значение
       generatedAt: new Date().toISOString(),
       userAgent: navigator.userAgent,
@@ -33,7 +33,6 @@ export class SpikesState {
       build: {
         dev: import.meta.env.DEV,
         mode: import.meta.env.MODE,
-        spikesFlag: import.meta.env.VITE_MPT_SPIKES ?? null,
       },
       screen: {
         devicePixelRatio: window.devicePixelRatio,
@@ -43,7 +42,7 @@ export class SpikesState {
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       audio: this.audio.report(),
       jitter: this.jitter.report(),
-      tts: this.tts.report(),
+      karaoke: this.karaoke.report(),
       pointer: this.pointer.report(),
       katex: this.katex.report(),
       csp: this.csp.report(),
@@ -70,6 +69,7 @@ export class SpikesState {
   dispose(): void {
     this.audio.dispose();
     this.jitter.cancel();
+    this.karaoke.dispose();
   }
 }
 

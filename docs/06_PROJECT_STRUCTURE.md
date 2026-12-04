@@ -75,22 +75,22 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `src/lib.rs` | есть | `run()` — запуск приложения (в `setup` — `AppState::open`); `init_tracing()`; `specta_builder()` — единый реестр команд для `run()` и генерации; `export_bindings()` |
 | `src/main.rs` | есть | Точка входа: `init_tracing()`, затем `run()`, возвращает `ExitCode` |
 | `src/error.rs` | есть | `AppError { code, message, details? }`, `AppErrorCode` (`app.*`, `db.*`, `profile.invalid_name`; новые коды добавляются вместе с командой), `From<StorageError>` |
-| `src/commands/mod.rs` | есть | Сбор команд (`collect_commands!`); spike-команды — только с feature `spikes` |
+| `src/commands/mod.rs` | есть | Сбор команд (`collect_commands!`), включая `platform_prepare_media`/`platform_media_bytes`; без feature-флагов |
 | `src/commands/app.rs` | есть | `app_ping` (эхо), `app_info` (версия, ОС, архитектура, пути данных, время сборки) |
-| `src/commands/spike.rs`, `src/spikes.rs` | есть, feature `spikes` | Спайки T-004: копирование тестового аудио, байты медиа, TTS (голоса, речь, скорость). В релиз не попадает |
+| `src/commands/platform.rs`, `src/platform.rs` | есть (T-004.5) | Стенд «Проверка платформы»: копирование встроенного аудио `speech.m4a`, байты медиа. Есть во всех сборках |
 | `src/commands/profile.rs` | есть (T-006) | `profile_list/create/update/archive`, DTO профиля; сервисные функции `(&Db, &dyn Clock, …)` с тестами |
 | `src/commands/settings.rs` | есть (T-006) | `settings_get/set`, `JsonValue`; `null` в `settings_set` отвергается |
 | `src/commands/{library,reader,vocab,quiz,review,tts,games}.rs` | план T-201…T-702 | Команды фич |
 | `src/state.rs` | есть (T-006) | `AppState { db, clock, paths }`, `AppPaths` (`data_dir/mpt.sqlite3`), `with_db` (`spawn_blocking` под замком) |
 | `src/protocols/mptgame.rs` | план T-701 | Протокол `mptgame://` для песочницы мини-игр (ADR-17) |
-| `src/bin/gen_bindings.rs` | есть | За feature `gen-bindings` (не попадает в установщики, ADR-26). `just gen`: пишет `src/lib/ipc/bindings.ts` (без feature) и `bindings.spikes.ts` (с feature `spikes`), без окна |
+| `src/bin/gen_bindings.rs` | есть | За feature `gen-bindings` (не попадает в установщики, ADR-26). `just gen`: пишет `src/lib/ipc/bindings.ts`, без окна |
 | `build.rs` | есть | `tauri-build`; время сборки `MPT_BUILT_AT_MS`; манифест Windows для всех целей, включая тесты |
 | `tauri.conf.json` | есть | Identifier `dev.rnd-center.mpt`, окно, CSP и asset scope (`01_ARCHITECTURE.md §4a`) |
-| `tauri.dist.conf.json`, `tauri.alpha.conf.json` | есть (T-409) | Оверлеи предварительных сборок CI (`tauri build --config`, ADR-26): GStreamer в AppImage, зависимости `.deb`, ad-hoc подпись macOS; alpha — `libspeechd2` |
+| `tauri.dist.conf.json` | есть (T-409) | Оверлей предварительных сборок CI (`tauri build --config`, ADR-26): GStreamer в AppImage, зависимости `.deb`, ad-hoc подпись macOS. alpha и beta собираются одинаково (ADR-30 п. 4) |
 | `capabilities/default.json` | есть | Права окна: только `core:default` |
 | `windows-app-manifest.xml` | есть | Манифест Windows (Common-Controls v6) |
-| `spikes/speech.{m4a,ogg}` | есть | Тестовое аудио спайков (собственный синтез, `scripts/make-spike-audio.sh`) |
-| `tests/` | есть | Интеграционные тесты контракта ошибок и логики спайков |
+| `spikes/speech.m4a` | есть | Встроенное тестовое аудио стенда — запись Piper (AAC-LC); `speech.json` — её таймкоды в формате `mptc tts --say` |
+| `tests/` | есть | Интеграционные тесты контракта ошибок |
 | `icons/` | есть (временные) | Иконки шаблона Tauri — заменить до релиза (KI-004, T-408) |
 
 ## Фронтенд: `src/` (SvelteKit 3 SPA, Svelte 5 runes)
@@ -99,11 +99,9 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 
 | Путь | Статус | Назначение |
 |------|--------|------------|
-| `app.html`, `app.css`, `app.d.ts` | есть | HTML-оболочка, подключение Tailwind и токенов, типы env (`VITE_MPT_SPIKES`) |
+| `app.html`, `app.css`, `app.d.ts` | есть | HTML-оболочка, подключение Tailwind и токенов, типы env (`VITE_MPT_E2E`) |
 | `lib/ipc/bindings.ts` | есть, генерируется | Типизированные команды и DTO из Rust (`just gen`; руками не править) |
-| `lib/ipc/bindings.spikes.ts` | есть, генерируется | То же для spike-команд |
 | `lib/ipc/client.ts` | есть | `call()` → `{ ok, data } \| { ok, error }`, нормализация ошибок, `errorMessage(code)` с исчерпывающим `switch`, `mediaSrc()`. Единственная точка входа фич в IPC |
-| `lib/ipc/spikes.ts` | есть | Обёртки spike-команд (единственный импорт `bindings.spikes.ts`) |
 | `lib/ui/tokens.css` | есть | Дизайн-токены Tailwind v4 `@theme`: цвета, шрифт `--font-reading`, размеры, зона нажатия |
 | `lib/ui/fonts.css` | есть | `@font-face` Andika и OpenDyslexic; переключение `data-font="dyslexic"` |
 | `lib/ui/*` компоненты | есть (T-005.1) | Button, IconButton, Card, ProgressBar, EmptyState, Toast, Dialog, Sheet, Popover; `motion.svelte.ts`; `index.ts` |
@@ -111,21 +109,20 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `lib/paraglide/` | генерируется, не в git | Скомпилированные сообщения Paraglide |
 | `lib/features/shell/` | есть (T-005.2) | Оболочка: `AppShell` (nav + `<main>`), `AppNav` (ссылки с `aria-current`), `LayoutState` в `layout.svelte.ts` (`matchMedia` ≥ 900 px → боковая панель, иначе нижняя; context), `nav.ts` (пункты, активность), `NavIcon` (свои SVG); необязательный сниппет `account` (блок профиля в навигации) |
 | `lib/features/profile/` | есть (T-005.3) | `SessionState` в `session.svelte.ts` (активный профиль, `uiLevel`, `data-ui-level` на `<html>`, `global`/`session.last_profile_id`; context), `ProfilePickerState` (список, предвыбор, создание, тексты ошибок `profile.invalid_name` по `details.reason`), `SessionGate` (выбор профиля до оболочки), `ProfilePicker`, `ProfileCreateForm`, `ProfileSwitch` (в навигации, читает `getLayoutState`), `Avatar` + `avatars.ts` (свои SVG, id = `profiles.avatar`, первый `fox`) |
-| `lib/features/dev/` | есть | Состояние страницы `/dev`; gate dev-маршрутов (`DEV` или `VITE_MPT_SPIKES`) |
-| `lib/features/spikes/` | есть | Стенд T-004: разделы аудио, джиттер, TTS, перо, KaTeX, CSP; отчёт JSON |
+| `lib/features/dev/` | есть | Состояние страницы `/dev`; gate dev-маршрута (`DEV` или `VITE_MPT_E2E`) |
+| `lib/features/spikes/` | есть (T-004.5) | Стенд «Проверка платформы»: аудио, джиттер, караоке, перо, KaTeX, CSP; отчёт JSON |
 | `lib/features/reader/katex-trust.ts` | есть | Безопасный рендер формул KaTeX: разрешён только `\htmlData`; постоянный код для T-302 |
 | `lib/features/reader/` (остальное) | план T-302…T-304 | LessonRenderer, Popover карточки, AudioPlayer и караоке |
 | `lib/features/{library,vocab,quiz,review,settings}/` | план T-201…T-406 | Фичи MVP |
 | `lib/features/parent-gate/` | есть (T-005.4) | Родительский шлюз: `ParentGate.svelte`, `gate-state.svelte.ts` — пример на умножение, клавиатура, разблокировка на 10 мин, пауза 30 с после 3 ошибок |
 | `lib/features/{canvas,games}/` | план T-501, T-702 | Планшет и песочница игр |
 | `lib/features/author/` | есть (T-008) | Роль «Автор курсов» (`AppRoleState`, `global`/`app.role`), гейт маршрутов `/author/**` (ADR-30) |
-| `routes/author/` | есть (T-008), план T-004.5, T-203 | Меню «Для авторов»: `/author/ui` (витрина), `/author/platform` (стенд проверок), позже T-203 |
+| `routes/author/` | есть (T-008, T-004.5), план T-203 | Меню «Для авторов»: `/author/platform` (стенд проверок), `/author/ui` (витрина), позже T-203 |
 | `routes/+layout.ts` | есть | `ssr = false` (SPA) |
 | `routes/+layout.svelte` | есть | Корневой layout: стили, локаль, заголовок окна; `AppShell` для всех маршрутов, кроме `/dev` и `/dev/*` |
 | `routes/+page.svelte` | есть | Стартовая страница (временная), внутри оболочки; ни один пункт навигации не активен |
 | `routes/{courses,vocab,review,settings}/` | есть (T-005.2) | Разделы-заглушки с EmptyState; наполнение — T-301, T-401, T-402…; `/settings` закрыт ParentGate (T-005.4) |
 | `routes/dev/` | есть, только DEV | Проверка IPC: `app_ping`, `app_info` |
-| `routes/dev/spikes/` | есть, DEV или сборка спайков | Стенд платформенных спайков |
 | `test/` | есть | Настройка Vitest и хелперы mockIPC |
 
 Граница IPC проверяется ESLint: `@tauri-apps/*` и `bindings*` разрешены только в `src/lib/ipc/`,
@@ -143,17 +140,16 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 
 | Путь | Назначение |
 |------|------------|
-| `justfile` | Единая точка входа: `dev` (с feature `spikes`), `build`, `build-spikes`, `build-e2e`, `check`, `gen`, `gen-check`, `fmt`, `lint`, `typecheck`, `test`, `offline`, `licenses`, `e2e`, `course-sample` (T-107). Windows — PowerShell 7 |
+| `justfile` | Единая точка входа: `dev`, `build`, `build-e2e`, `check`, `gen`, `gen-check`, `fmt`, `lint`, `typecheck`, `test`, `offline`, `licenses`, `e2e`, `course-sample` (T-107). Windows — PowerShell 7 |
 | `scripts/check-generated.mjs` | `gen-check`: сгенерированные файлы не изменены и не появились новые |
 | `scripts/check-messages.mjs` | Полнота переводов во всех локалях |
 | `scripts/check-no-external-urls.mjs` | Офлайн-сборка: в `build/` нет внешних URL (ADR-21) |
-| `scripts/check-release-bundle.mjs` | Релизная сборка: в `build/` нет стенда спайков (страховка Vite-плагина `stubSpikesStandInRelease`) и разметки `/dev` (открыта только в `just build-e2e`); `--allow-spikes` (`pnpm check:alpha-bundle`) — стенд обязателен, `/dev` запрещён |
+| `scripts/check-release-bundle.mjs` | Релизная сборка: в `build/` нет разметки `/dev` (`ping-output`), а страницы автора обязательны (маркеры `showcase-buttons`, `platform-stand`) |
 | `scripts/third-party-notices.mjs` | `THIRD_PARTY_NOTICES.txt` предварительного релиза: пакеты Ubuntu в AppImage, Rust (`cargo-about`), npm, шрифты (ADR-26) |
 | `licenses/about.toml`, `licenses/rust.hbs` | Конфигурация и текстовый шаблон `cargo-about` для нотисов Rust-крейтов |
 | `scripts/release-meta.mjs` | Предварительные сборки (ADR-26): сверка тега с версией `Cargo.toml`/`package.json`, канал alpha/beta, описание релиза из `.github/prerelease-notes.md` |
 | `scripts/check-npm-licenses.mjs` | Лицензии prod-зависимостей npm по allowlist ADR-24 |
 | `scripts/prepare.mjs` | `pnpm install`: `svelte-kit sync` и компиляция Paraglide |
-| `scripts/make-spike-audio.sh` | Генерация тестового аудио спайков (espeak-ng + ffmpeg) |
 | `deny.toml` | `cargo deny check licenses`: allowlist лицензий Rust (ADR-24) |
 | `.github/workflows/ci.yml` | `just check` на ubuntu-24.04 / windows-latest / macos-latest; job `e2e` на ubuntu-24.04 (`xvfb-run`, WebKitWebDriver) и windows-latest (msedgedriver по версии WebView2 раннера); actionlint; Windows-артефакт со спайками |
 | `.github/workflows/prerelease.yml` | Предварительные сборки alpha/beta (T-409, ADR-26): тег `v*-alpha.*`/`v*-beta.*` → NSIS, AppImage + `.deb`, universal `.dmg` → черновик pre-release; `workflow_dispatch` — пробный прогон без публикации |

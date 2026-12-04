@@ -23,12 +23,12 @@ tests/e2e/
 `just e2e` = `just build-e2e` (`tauri build --debug --no-bundle` с `VITE_MPT_E2E=1`) +
 `pnpm test:e2e`. Флаг открывает страницу `/dev` вне `vite dev`, чтобы смоук проверял IPC под
 настоящей CSP. Витрина `/author/ui` есть во всех сборках: touch-targets включает режим автора
-через `settings_set` и меряет её кнопки (`docs/01_ARCHITECTURE.md` §4a, ADR-30). Спайк-команд в
-этой сборке нет; в обычном `pnpm build` `/dev` отвечает 404, а её разметки нет в `build/`
-(`pnpm check:release-bundle`).
+через `settings_set`, открывает стенд «Проверка платформы» `/author/platform` и меряет кнопки
+витрины (`docs/01_ARCHITECTURE.md` §4a, ADR-30). Стенд есть во всех сборках, но в обычном
+`pnpm build` `/dev` отвечает 404, а её разметки нет в `build/` (`pnpm check:release-bundle`).
 
-Бинарь — `target/debug/my-personal-tutor[.exe]`; `just build-spikes` пишет тот же файл, поэтому
-`just e2e` всегда пересобирает. Прогон уже собранного бинаря: `pnpm test:e2e`.
+Бинарь — `target/debug/my-personal-tutor[.exe]`; `just build` собирает release-бинарь, поэтому
+`just e2e` всегда пересобирает debug-бинарь. Прогон уже собранного бинаря: `pnpm test:e2e`.
 
 ## Установка драйверов
 

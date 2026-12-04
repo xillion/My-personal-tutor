@@ -1,14 +1,14 @@
-<!-- Стенд спайков T-004.1 (/dev/spikes). Загружается динамически только при spikesPageEnabled(). -->
+<!-- Стенд «Проверка платформы» (`/author/platform`, ADR-30). Есть во всех сборках, вход — роль автора. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { m } from '#lib/paraglide/messages.js';
   import AudioSection from './AudioSection.svelte';
   import CspSection from './CspSection.svelte';
   import JitterSection from './JitterSection.svelte';
+  import KaraokeSection from './KaraokeSection.svelte';
   import KatexSection from './KatexSection.svelte';
   import PointerSection from './PointerSection.svelte';
   import { setSpikes, SpikesState } from './spikes.svelte.js';
-  import TtsSection from './TtsSection.svelte';
   import { BUTTON } from './ui.js';
 
   const spikes = setSpikes(new SpikesState());
@@ -16,14 +16,16 @@
   // onMount, а не $effect: методы читают собственный $state, эффект подписался бы на него.
   onMount(() => {
     void spikes.audio.prepare();
-    void spikes.tts.loadVoices();
     return () => {
       spikes.dispose();
     };
   });
 </script>
 
-<main class="mx-auto flex max-w-5xl flex-col gap-6 p-6 text-body text-ink">
+<main
+  class="mx-auto flex max-w-5xl flex-col gap-6 p-6 text-body text-ink"
+  data-testid="platform-stand"
+>
   <header class="flex flex-wrap items-center justify-between gap-3">
     <h1 class="text-3xl font-bold">{m.spike_title()}</h1>
     <div class="flex items-center gap-3">
@@ -47,7 +49,7 @@
   {/if}
   <AudioSection />
   <JitterSection />
-  <TtsSection />
+  <KaraokeSection />
   <PointerSection />
   <KatexSection />
   <CspSection />
