@@ -3,9 +3,21 @@
 //! Интеграционные тесты бинаря `mptc`.
 
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
+
+#[cfg(unix)]
+use mpt_core::model::{
+    Block, CompiledExam, CompiledLesson, CompiledLexicon, Inline, LexiconEntry, Manifest,
+};
+#[cfg(unix)]
+use mpt_core::package::{content_hash, sha256_tag};
+#[cfg(unix)]
+use std::collections::BTreeMap;
+#[cfg(unix)]
+use std::io::Read;
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 
@@ -353,24 +365,25 @@ fn media_without_directory_is_usage_error() {
     assert!(stderr.contains("mptc media <dir>"), "stderr: {stderr}");
 }
 
-/// Копия фикстуры во временный каталог: тесты `tts` не пишут кэш в репозиторий.
-fn copy_fixture(name: &str) -> std::path::PathBuf {
-    fn copy(from: &std::path::Path, to: &std::path::Path) {
-        std::fs::create_dir_all(to).expect("create dir");
-        for entry in std::fs::read_dir(from).expect("read fixture dir") {
-            let entry = entry.expect("fixture entry");
-            let target = to.join(entry.file_name());
-            if entry.file_type().expect("fixture type").is_dir() {
-                copy(&entry.path(), &target);
-            } else {
-                std::fs::copy(entry.path(), &target).expect("copy fixture file");
-            }
+/// Рекурсивная копия каталога.
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("create dir");
+    for entry in std::fs::read_dir(from).expect("read fixture dir") {
+        let entry = entry.expect("fixture entry");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("fixture type").is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), &target).expect("copy fixture file");
         }
     }
+}
 
+/// Копия фикстуры во временный каталог: тесты `tts` не пишут кэш в репозиторий.
+fn copy_fixture(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mptc-cli-tts-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    copy(&std::path::Path::new(FIXTURES).join(name), &dir);
+    copy_dir(&Path::new(FIXTURES).join(name), &dir);
     dir
 }
 
@@ -428,4 +441,361 @@ fn say_rejects_unknown_voice_and_incomplete_flags() {
         .expect("run mptc");
     assert_eq!(out.status.code(), Some(2));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Временный каталог сборки пакета (курс, инструменты и результаты — рядом).
+#[cfg(unix)]
+fn build_work_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("mptc-cli-build-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create build work dir");
+    dir
+}
+
+/// Фейковые ffmpeg/ffprobe: ffmpeg дописывает `fake:` к содержимому входа, ffprobe даёт 1.25 с.
+#[cfg(unix)]
+fn fake_media_tools(dir: &Path) -> (PathBuf, PathBuf) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let ffmpeg = dir.join("fake-ffmpeg.sh");
+    std::fs::write(
+        &ffmpeg,
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"-version\" ]; then exit 0; fi\n\
+         input=\nlast=\nprev=\n\
+         for arg in \"$@\"; do\n\
+         \x20 if [ \"$prev\" = \"-i\" ]; then input=\"$arg\"; fi\n\
+         \x20 prev=\"$arg\"\n\
+         \x20 last=\"$arg\"\n\
+         done\n\
+         printf 'fake:' > \"$last\"\n\
+         cat \"$input\" >> \"$last\"\n",
+    )
+    .expect("write fake ffmpeg");
+    let ffprobe = dir.join("fake-ffprobe.sh");
+    std::fs::write(
+        &ffprobe,
+        "#!/bin/sh\nif [ \"$1\" = \"-version\" ]; then exit 0; fi\nprintf '1.25\\n'\n",
+    )
+    .expect("write fake ffprobe");
+    for script in [&ffmpeg, &ffprobe] {
+        let mut permissions = std::fs::metadata(script)
+            .expect("script metadata")
+            .permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(script, permissions).expect("chmod script");
+    }
+    (ffmpeg, ffprobe)
+}
+
+/// Запускает `mptc build <course> -o <out>` с фейковыми инструментами.
+#[cfg(unix)]
+fn run_build(course: &Path, out: &Path, epoch: &str, tools: &(PathBuf, PathBuf)) -> Output {
+    mptc()
+        .arg("build")
+        .arg(course)
+        .arg("-o")
+        .arg(out)
+        .env("MPTC_FFMPEG", &tools.0)
+        .env("MPTC_FFPROBE", &tools.1)
+        .env("SOURCE_DATE_EPOCH", epoch)
+        .output()
+        .expect("run mptc")
+}
+
+/// Все записи zip: имя → байты.
+#[cfg(unix)]
+fn zip_entries(path: &Path) -> BTreeMap<String, Vec<u8>> {
+    let file = std::fs::File::open(path).expect("open zip");
+    let mut archive = zip::ZipArchive::new(file).expect("read zip");
+    let mut entries = BTreeMap::new();
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).expect("zip entry");
+        let name = entry.name().expect("entry name").into_owned();
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).expect("read entry");
+        entries.insert(name, bytes);
+    }
+    entries
+}
+
+#[cfg(unix)]
+fn lesson_media_refs(lesson: &CompiledLesson, out: &mut BTreeSet<String>) {
+    fn collect_block(block: &Block, out: &mut BTreeSet<String>) {
+        match block {
+            Block::Heading { inlines, .. } | Block::Paragraph { inlines } => {
+                inlines_media(inlines, out);
+            }
+            Block::List { items, .. } => {
+                for item in items {
+                    for block in item {
+                        collect_block(block, out);
+                    }
+                }
+            }
+            Block::Table { head, rows, .. } => {
+                for cell in head {
+                    inlines_media(cell, out);
+                }
+                for row in rows {
+                    for cell in row {
+                        inlines_media(cell, out);
+                    }
+                }
+            }
+            Block::Image { src, .. } => {
+                out.insert(src.clone());
+            }
+            Block::Reading {
+                audio, sentences, ..
+            } => {
+                if let Some(audio) = audio {
+                    out.insert(audio.src.clone());
+                }
+                for sentence in sentences {
+                    inlines_media(&sentence.inlines, out);
+                }
+            }
+            Block::Theory { blocks } | Block::Callout { blocks, .. } => {
+                for block in blocks {
+                    collect_block(block, out);
+                }
+            }
+            Block::MathBlock { .. } | Block::Practice { .. } => {}
+        }
+    }
+
+    fn inlines_media(inlines: &[Inline], out: &mut BTreeSet<String>) {
+        for inline in inlines {
+            match inline {
+                Inline::Image { src, .. } => {
+                    out.insert(src.clone());
+                }
+                Inline::Span { children, .. } | Inline::Link { children, .. } => {
+                    inlines_media(children, out);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    for block in &lesson.blocks {
+        collect_block(block, out);
+    }
+}
+
+#[cfg(unix)]
+fn lexicon_media_refs(lexicon: &CompiledLexicon, out: &mut BTreeSet<String>) {
+    for entry in &lexicon.entries {
+        let (audio, image) = match entry {
+            LexiconEntry::Word(word) => (word.audio.as_deref(), word.image.as_deref()),
+            LexiconEntry::Phrase(phrase) => (phrase.audio.as_deref(), phrase.image.as_deref()),
+            LexiconEntry::Term(term) => (None, term.image.as_deref()),
+            _ => (None, None),
+        };
+        if let Some(audio) = audio {
+            out.insert(audio.to_owned());
+        }
+        if let Some(image) = image {
+            out.insert(image.to_owned());
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn build_is_byte_identical_on_warm_cache() {
+    let work = build_work_dir("deterministic");
+    let course = work.join("course");
+    copy_dir(&Path::new(FIXTURES).join("build-sample"), &course);
+    let tools = fake_media_tools(&work);
+    let first_out = work.join("first.mpt");
+    let second_out = work.join("second.mpt");
+
+    let first = run_build(&course, &first_out, "1795000000", &tools);
+    assert_eq!(
+        first.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let second = run_build(&course, &second_out, "1795000000", &tools);
+    assert_eq!(
+        second.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+
+    assert_eq!(
+        std::fs::read(&first_out).expect("first package"),
+        std::fs::read(&second_out).expect("second package"),
+        "two builds with a warm cache must be byte-identical"
+    );
+
+    let file = std::fs::File::open(&first_out).expect("open package");
+    let mut archive = zip::ZipArchive::new(file).expect("read package");
+    {
+        let entry = archive.by_index(0).expect("first entry");
+        assert_eq!(entry.name().expect("name").as_ref(), "manifest.json");
+    }
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index).expect("zip entry");
+        assert_eq!(
+            entry.last_modified(),
+            Some(zip::DateTime::default()),
+            "{}",
+            entry.name().expect("name")
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&work);
+}
+
+#[cfg(unix)]
+#[test]
+fn build_manifest_lists_hashes_of_all_files() {
+    let work = build_work_dir("manifest");
+    let course = work.join("course");
+    copy_dir(&Path::new(FIXTURES).join("build-sample"), &course);
+    let tools = fake_media_tools(&work);
+    let out = work.join("course.mpt");
+
+    let output = run_build(&course, &out, "1795000000", &tools);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let entries = zip_entries(&out);
+    let manifest: Manifest =
+        serde_json::from_slice(entries.get("manifest.json").expect("manifest"))
+            .expect("parse manifest");
+
+    assert_eq!(manifest.format_version, mpt_core::model::FORMAT_VERSION);
+    assert_eq!(manifest.id, "org.example.build");
+    assert_eq!(manifest.built_at, "2026-11-18T11:06:40Z");
+    assert_eq!(manifest.tts_voices.len(), 0);
+    assert_eq!(manifest.signature, None);
+    assert_eq!(
+        manifest.compiler.version,
+        env!("CARGO_PKG_VERSION"),
+        "compiler version"
+    );
+    assert_eq!(entries.len(), manifest.files.len() + 1);
+
+    for (path, hash) in &manifest.files {
+        let bytes = entries
+            .get(path)
+            .unwrap_or_else(|| panic!("missing `{path}`"));
+        assert_eq!(hash, &sha256_tag(bytes), "{path}");
+    }
+    assert_eq!(manifest.content_hash, content_hash(&manifest.files));
+
+    let mut media = BTreeSet::new();
+    for lesson_ref in &manifest.lessons {
+        let lesson: CompiledLesson =
+            serde_json::from_slice(entries.get(&lesson_ref.file).expect("lesson file"))
+                .expect("parse lesson");
+        assert_eq!(lesson.id, lesson_ref.id);
+        assert!(
+            !lesson.quiz.is_empty(),
+            "{}: quiz is needed by Rust",
+            lesson.id
+        );
+        lesson_media_refs(&lesson, &mut media);
+    }
+    for exam_ref in &manifest.exams {
+        let exam: CompiledExam =
+            serde_json::from_slice(entries.get(&exam_ref.file).expect("exam file"))
+                .expect("parse exam");
+        assert_eq!(exam.id, exam_ref.id);
+        assert_eq!(exam.kind, exam_ref.kind);
+    }
+    let lexicon: CompiledLexicon =
+        serde_json::from_slice(entries.get("lexicon.json").expect("lexicon"))
+            .expect("parse lexicon");
+    lexicon_media_refs(&lexicon, &mut media);
+    assert!(!media.is_empty(), "fixture must reference media");
+    for path in &media {
+        assert!(
+            entries.contains_key(path),
+            "media reference `{path}` must be in the package"
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&work);
+}
+
+#[cfg(unix)]
+#[test]
+fn build_rejects_invalid_course() {
+    let work = build_work_dir("invalid");
+    let course = work.join("course");
+    copy_dir(&Path::new(FIXTURES).join("bad-yaml"), &course);
+    let out = work.join("course.mpt");
+
+    let output = mptc()
+        .arg("build")
+        .arg(&course)
+        .arg("-o")
+        .arg(&out)
+        .output()
+        .expect("run mptc");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("yaml.invalid"),
+        "stdout: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    assert!(!out.exists(), "no package on invalid course");
+
+    let _ = std::fs::remove_dir_all(&work);
+}
+
+#[cfg(unix)]
+#[test]
+fn build_rejects_bad_source_date_epoch() {
+    let work = build_work_dir("epoch");
+    let course = work.join("course");
+    copy_dir(&Path::new(FIXTURES).join("build-sample"), &course);
+    let tools = fake_media_tools(&work);
+    let out = work.join("course.mpt");
+
+    for epoch in ["abc", "-5"] {
+        let output = run_build(&course, &out, epoch, &tools);
+        assert_eq!(output.status.code(), Some(1), "epoch `{epoch}`");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("mptc: invalid SOURCE_DATE_EPOCH"),
+            "epoch `{epoch}`: {stderr}"
+        );
+        assert!(!out.exists(), "no package for epoch `{epoch}`");
+    }
+
+    let _ = std::fs::remove_dir_all(&work);
+}
+
+#[test]
+fn build_without_dir_is_usage_error() {
+    let out = mptc().arg("build").output().expect("run mptc");
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
+    assert!(
+        stderr.contains("mptc build <dir> [-o <file>]"),
+        "stderr: {stderr}"
+    );
+
+    let out = mptc().args(["build", "a", "b"]).output().expect("run mptc");
+    assert_eq!(out.status.code(), Some(2));
+
+    let out = mptc()
+        .args(["build", "a", "-o"])
+        .output()
+        .expect("run mptc");
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8(out.stderr).expect("utf-8 stderr");
+    assert!(stderr.contains("-o requires a value"), "stderr: {stderr}");
 }

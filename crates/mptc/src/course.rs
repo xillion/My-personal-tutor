@@ -7,9 +7,10 @@ use std::path::Path;
 
 use mpt_core::markup::{LessonContext, parse_lesson, parse_yaml};
 use mpt_core::model::{
-    CompiledLesson, CourseSource, LexiconEntry, QuizItem, Rule, TimingOverride, TimingsOverride,
+    CompiledLesson, CourseSource, ExamSpec, LexiconEntry, QuizItem, Rule, TimingOverride,
+    TimingsOverride,
 };
-use mpt_core::validate::{CheckReport, CourseSources, check_course};
+use mpt_core::validate::{CheckReport, CourseSources, check_course, resolve_path};
 
 use crate::check;
 
@@ -35,6 +36,8 @@ pub(crate) struct LoadedCourse {
     pub(crate) entries: Vec<LexiconEntry>,
     /// Правила `lexicon/rules.yaml`.
     pub(crate) rules: Vec<Rule>,
+    /// Экзамены в порядке `course.exams`.
+    pub(crate) exams: Vec<ExamSpec>,
     /// Уроки в порядке `course.lessons`.
     pub(crate) lessons: Vec<LoadedLesson>,
 }
@@ -83,6 +86,12 @@ fn parse_sources(sources: &CourseSources) -> Option<LoadedCourse> {
         }
     }
 
+    let mut exams = Vec::with_capacity(course.exams.len());
+    for raw in &course.exams {
+        let path = resolve_path("", raw, false).unwrap_or_else(|| raw.clone());
+        exams.push(parse_yaml::<ExamSpec>(sources.texts.get(&path)?).ok()?);
+    }
+
     let mut lessons = Vec::with_capacity(course.lessons.len());
     for raw in &course.lessons {
         let dir = lesson_dir(raw);
@@ -115,6 +124,7 @@ fn parse_sources(sources: &CourseSources) -> Option<LoadedCourse> {
         course,
         entries,
         rules,
+        exams,
         lessons,
     })
 }
@@ -171,5 +181,7 @@ mod tests {
         assert_eq!(course.rules.len(), 1);
         assert_eq!(course.lessons[0].quiz.len(), 2);
         assert_eq!(course.lessons[0].overrides.len(), 1);
+        assert_eq!(course.exams.len(), 1);
+        assert_eq!(course.exams[0].id, "unit-1");
     }
 }

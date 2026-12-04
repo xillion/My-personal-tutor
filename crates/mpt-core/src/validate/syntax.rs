@@ -99,7 +99,7 @@ pub(crate) fn is_semver(version: &str) -> bool {
 /// `/`, со схемой (`^[A-Za-z][A-Za-z0-9+.-]*:`), результат пуст или выходит за корень. Пустые
 /// сегменты и `.` пропускаются.
 /// При `allow_parent = false` любой сегмент `..` — `None`.
-pub(crate) fn resolve_path(base: &str, rel: &str, allow_parent: bool) -> Option<String> {
+pub fn resolve_path(base: &str, rel: &str, allow_parent: bool) -> Option<String> {
     if rel.is_empty() {
         return None;
     }
@@ -135,7 +135,7 @@ pub(crate) fn resolve_path(base: &str, rel: &str, allow_parent: bool) -> Option<
 /// Сопоставление glob пула экзамена с путём: `*` — любые символы, кроме `/` (в том числе
 /// ни одного), `?` — один символ, кроме `/`; остальное — буквально. Сегменты сравниваются
 /// по числу: `*` не пересекает `/`.
-pub(crate) fn glob_match(pattern: &str, path: &str) -> bool {
+pub fn glob_match(pattern: &str, path: &str) -> bool {
     let mut patterns = pattern.split('/');
     let mut segments = path.split('/');
     loop {

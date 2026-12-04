@@ -16,6 +16,7 @@ use std::fmt;
 use crate::markup::{DiagnosticKind, Pos, Severity};
 
 pub(crate) use self::syntax::is_well_formed_lang;
+pub use self::syntax::{glob_match, resolve_path};
 use crate::model::EntryKind;
 
 /// Расширения аудио, которые принимает компилятор (перекодирует T-104), в нижнем регистре.

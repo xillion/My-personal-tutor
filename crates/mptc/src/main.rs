@@ -1,9 +1,10 @@
 //! `mptc` — CLI-компилятор курсов My Personal Tutor.
 //!
 //! Подкоманды: `schema --out <dir>` (T-101), `check <dir> [--json]` (T-103),
-//! `media <dir>` (T-104), `tts <dir>` и `tts --say …` (T-108.4). `align`, `build` появятся в
-//! T-105, T-106.
+//! `media <dir>` (T-104), `tts <dir>` и `tts --say …` (T-108.4), `build <dir>` (T-106).
+//! `align` появится в T-105.
 
+mod build;
 mod check;
 mod course;
 mod media;
@@ -16,15 +17,15 @@ use std::process::ExitCode;
 
 use mpt_core::align::MIN_COVERAGE;
 
-use course::LoadError;
+use course::{LoadError, LoadedCourse};
 use media::MediaCache;
 use tts::TtsCache;
-use tts::voice::{say, voice_course};
+use tts::voice::{VoiceReport, say, voice_course};
 
 /// Код выхода при ошибке использования CLI (как у `clap`).
 const USAGE_ERROR: u8 = 2;
 
-const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>\n       mptc check <dir> [--json]\n       mptc media <dir>\n       mptc tts <dir>\n       mptc tts --say <text> --voice <id> -o <base>";
+const USAGE: &str = "usage: mptc [--version | --help]\n       mptc schema --out <dir>\n       mptc check <dir> [--json]\n       mptc media <dir>\n       mptc tts <dir>\n       mptc tts --say <text> --voice <id> -o <base>\n       mptc build <dir> [-o <file>]";
 
 /// Результат разбора аргументов командной строки.
 #[derive(Debug, PartialEq, Eq)]
@@ -46,6 +47,11 @@ enum Action {
     },
     /// Озвучить курс или одну фразу.
     Tts(TtsAction),
+    /// Собрать курс в пакет `.mpt`.
+    Build {
+        dir: PathBuf,
+        out: Option<PathBuf>,
+    },
 }
 
 /// Режим `mptc tts`.
@@ -93,6 +99,7 @@ fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Action, ArgsE
         Some("check") => parse_check_args(&mut args)?,
         Some("media") => parse_media_args(&mut args)?,
         Some("tts") => parse_tts_args(&mut args)?,
+        Some("build") => parse_build_args(&mut args)?,
         _ => return Err(unknown(&first)),
     };
     match args.next() {
@@ -210,6 +217,32 @@ fn parse_tts_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action, A
     Ok(Action::Tts(TtsAction::Course { dir }))
 }
 
+/// `build <dir> [-o <file>]`; флаг `-o` может стоять до или после каталога.
+fn parse_build_args(args: &mut impl Iterator<Item = OsString>) -> Result<Action, ArgsError> {
+    let mut dir = None;
+    let mut out = None;
+    while let Some(arg) = args.next() {
+        match arg.to_str() {
+            Some("-o") => {
+                if out.is_some() {
+                    return Err(unknown(&arg));
+                }
+                let value = args.next().ok_or(ArgsError::MissingValue("-o"))?;
+                out = Some(PathBuf::from(value));
+            }
+            _ if arg.to_string_lossy().starts_with('-') => return Err(unknown(&arg)),
+            _ => {
+                if dir.is_some() {
+                    return Err(unknown(&arg));
+                }
+                dir = Some(PathBuf::from(arg));
+            }
+        }
+    }
+    let dir = dir.ok_or(ArgsError::Missing)?;
+    Ok(Action::Build { dir, out })
+}
+
 fn unknown(arg: &OsString) -> ArgsError {
     ArgsError::Unknown(arg.to_string_lossy().into_owned())
 }
@@ -227,13 +260,16 @@ fn run_tts(action: TtsAction) -> ExitCode {
     }
 }
 
-/// `mptc tts <dir>`: озвучить курс, напечатать покрытие и проверить порог 95%.
-fn run_tts_course(root: &Path) -> ExitCode {
-    let (mut course, report) = match course::load_course(root) {
-        Ok(loaded) => loaded,
+/// Загружает курс для `tts`/`build`: при ошибке печатает отчёт как `mptc check` и `None`.
+pub(crate) fn load_course_report(root: &Path) -> Option<LoadedCourse> {
+    match course::load_course(root) {
+        Ok((course, report)) => {
+            print!("{}", check::render_human(&check::root_label(root), &report));
+            Some(course)
+        }
         Err(LoadError::NotADirectory(message)) => {
             eprintln!("mptc: {message}");
-            return ExitCode::FAILURE;
+            None
         }
         Err(LoadError::Invalid(report)) => {
             print!("{}", check::render_human(&check::root_label(root), &report));
@@ -242,22 +278,13 @@ fn run_tts_course(root: &Path) -> ExitCode {
                 report.errors(),
                 report.warnings()
             );
-            return ExitCode::FAILURE;
+            None
         }
-    };
-    print!("{}", check::render_human(&check::root_label(root), &report));
+    }
+}
 
-    let absolute = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
-    let mut tts = TtsCache::new(absolute.join(".mptc-cache/tts"), None);
-    let mut media = MediaCache::new(absolute.join(".mptc-cache/media"), None);
-    let report = match voice_course(&mut course, &mut tts, &mut media) {
-        Ok(report) => report,
-        Err(err) => {
-            eprintln!("mptc: {err}");
-            return ExitCode::FAILURE;
-        }
-    };
-
+/// Печатает покрытие таймкодами; `false`, если хотя бы один урок ниже `MIN_COVERAGE`.
+pub(crate) fn print_coverage(report: &VoiceReport) -> bool {
     let mut below = Vec::new();
     for coverage in &report.lessons {
         if coverage.total == 0 {
@@ -279,16 +306,39 @@ fn run_tts_course(root: &Path) -> ExitCode {
         report.entry_audio.len(),
         below.len()
     );
-    if below.is_empty() {
-        return ExitCode::SUCCESS;
+    if !below.is_empty() {
+        for (coverage, percent) in &below {
+            eprintln!(
+                "mptc: {}: coverage {percent:.1}% < 95%: fix the text or add timings.override.yaml",
+                coverage.dir
+            );
+        }
     }
-    for (coverage, percent) in below {
-        eprintln!(
-            "mptc: {}: coverage {percent:.1}% < 95%: fix the text or add timings.override.yaml",
-            coverage.dir
-        );
+    below.is_empty()
+}
+
+/// `mptc tts <dir>`: озвучить курс, напечатать покрытие и проверить порог 95%.
+fn run_tts_course(root: &Path) -> ExitCode {
+    let mut course = match load_course_report(root) {
+        Some(course) => course,
+        None => return ExitCode::FAILURE,
+    };
+
+    let absolute = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut tts = TtsCache::new(absolute.join(".mptc-cache/tts"), None);
+    let mut media = MediaCache::new(absolute.join(".mptc-cache/media"), None);
+    let report = match voice_course(&mut course, &mut tts, &mut media) {
+        Ok(report) => report,
+        Err(err) => {
+            eprintln!("mptc: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if !print_coverage(&report) {
+        return ExitCode::FAILURE;
     }
-    ExitCode::FAILURE
+    ExitCode::SUCCESS
 }
 
 /// `mptc tts --say <text> --voice <id> -o <base>`.
@@ -358,6 +408,7 @@ fn main() -> ExitCode {
         Ok(Action::Check { dir, json }) => check::run(&dir, json),
         Ok(Action::Media { dir }) => media::run(&dir),
         Ok(Action::Tts(action)) => run_tts(action),
+        Ok(Action::Build { dir, out }) => build::run(&dir, out.as_deref()),
         Err(err) => {
             eprintln!("{err}");
             ExitCode::from(USAGE_ERROR)

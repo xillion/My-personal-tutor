@@ -1,0 +1,8 @@
+id: unit-1
+kind: minor
+title: { ru: "Проверка" }
+pools:
+  - { from: "lessons/01-knight/quiz.yaml", pick: 2 }
+  - { from: "lessons/*/quiz.yaml", pick: 2, types: [single_choice] }
+pass_ratio: 0.7
+time_limit_min: 15

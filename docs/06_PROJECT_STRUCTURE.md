@@ -44,6 +44,7 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mpt-core/src/markup/` | есть (T-102) | `parse_lesson` (`lesson.md` → `CompiledLesson` + медиа + диагностики `line:col`), `parse_yaml`; внутри: `diag` (`Pos`, `Diagnostic`, `LineIndex`), `source` (frontmatter, секции `:::`), `attrs`, `inline` (`RawInline`), `lexindex`, `blocks`, `reading` (ADR-04, ADR-27) |
 | `mpt-core/src/tokenize/` | есть (T-102) | `tokenize`, `normalize`, `sentence_ends` — слова UAX #29 + правила ADR-27 (ADR-05) |
 | `mpt-core/src/align.rs` | есть (T-108.3) | `align_sentence`, `split_interval`: интервалы слов по фонемам синтеза (ADR-29 п. 4) |
+| `mpt-core/src/package.rs` | есть (T-106) | Чистая сборка пакета: `compile_exam` (пулы экзамена), `sha256_tag`, `content_hash` (`02_COURSE_FORMAT.md` §3.1) |
 | `mpt-core/tests/golden/` | план T-102.6 | Golden-снапшоты `insta`: `lesson.md` → AST JSON |
 | `mpt-core/src/validate/` | есть (T-103) | `check_course(&CourseSources) -> CheckReport` (ADR-28): `CourseDiagnostic` с файлом, `line:col`, кодом; внутри: `syntax` (BCP-47, id, semver, пути, glob, медиа), `items` (упражнение, экзамен, таймкод), `course` (весь курс) |
 | `mpt-core/src/quiz/` | план T-401, T-403 | Проверка ответов, сессии квизов и экзаменов (ADR-14) |
@@ -54,16 +55,17 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `crates/mpt-storage/` | есть (T-003) | SQLite (`rusqlite` bundled + `rusqlite_migration`): `Db::open`, прагмы, миграции `migrations/`, репозитории `profiles`, `settings`; `SystemClock`, `StorageError` |
 | `crates/mpt-importer/` | есть (каркас) | Безопасный импорт `.mpt`: лимиты, zip-slip, sha256, атомарная установка и обновление (план T-201, ADR-18) |
 | `crates/mpt-services/` | есть (каркас) | Внешние сервисы: TTS-каскад (T-305), LLM (T-602), SecretStore (T-601), кэши |
-| `crates/mptc/` | есть: `--version`, `--help`, `schema --out <dir>` (T-101), `check` (T-103), `media` (T-104) | CLI-компилятор курсов: `check` (T-103), `tts` (T-108, ADR-29), `build` (T-106), `align` (T-105, после MVP) |
+| `crates/mptc/` | есть: `--version`, `--help`, `schema --out <dir>` (T-101), `check` (T-103), `media` (T-104), `tts` (T-108), `build` (T-106) | CLI-компилятор курсов: `check` (T-103), `tts` (T-108, ADR-29), `build` (T-106), `align` (T-105, после MVP) |
 | `mptc/src/schema.rs` | есть (T-101) | `mptc schema`: пишет `schemas/*.schema.json`, удаляет устаревшие |
 | `mptc/src/check.rs` | есть (T-103) | `mptc check <dir> [--json]`: снимок каталога → `check_course` → вывод (§2.2 формата) |
 | `mptc/src/media.rs` | есть (T-104) | ffmpeg-конвейер медиа, кэш `.mptc-cache/media` |
-| `mptc/src/course.rs` | есть (T-108.4) | `load_course`: снимок → `check_course` → разобранные уроки (общая часть `tts` и `build`) |
+| `mptc/src/course.rs` | есть (T-108.4) | `load_course`: снимок → `check_course` → разобранные уроки и экзамены (общая часть `tts` и `build`) |
+| `mptc/src/build.rs` | есть (T-106) | `mptc build <dir> [-o <file>]`: озвучка → медиа → `manifest.json`/JSON/`media/` → детерминированный zip `<out>.tmp` → `<out>` |
 | `mptc/src/tts/` | есть (T-108.4) | Озвучка Piper: запуск помощника, кэш `.mptc-cache/tts`, озвучка курса и `--say` (ADR-29) |
 | `mpt-core/src/align/` | план T-108.3 | Выравнивание слов-токенов с фонемами Piper (позже — со словами WhisperX, T-105) |
 | `tools/mptc-tts/` | есть (T-108.1) | Python-помощник синтеза (`piper-tts` закреплён), скачивание голосов с SHA-256; в приложение не входит |
 | `mptc/tests/cli.rs` | есть | Интеграционные тесты бинаря: коды выхода, не-UTF-8 аргументы |
-| `mptc/tests/fixtures/` | есть (T-103) | Курсы `good-minimal`, `warn-unused`, `bad-*` — по одному коду ошибки на курс |
+| `mptc/tests/fixtures/` | есть (T-103) | Курсы `good-minimal`, `build-sample` (T-106), `warn-unused`, `bad-*` — по одному коду ошибки на курс |
 
 ## Rust: `src-tauri/` (пакет `mpt-app`)
 

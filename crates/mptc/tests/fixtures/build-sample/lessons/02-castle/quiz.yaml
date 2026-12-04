@@ -1,0 +1,7 @@
+- id: q3
+  type: single_choice
+  prompt: { ru: "Что это?" }
+  prompt_audio: sword
+  options: [sword, castle]
+  answer: 0
+  targets: [sword]

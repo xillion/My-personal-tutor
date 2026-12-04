@@ -8,6 +8,7 @@ pub mod align;
 pub mod clock;
 pub mod markup;
 pub mod model;
+pub mod package;
 pub mod tokenize;
 pub mod validate;
 

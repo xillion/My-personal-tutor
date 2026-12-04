@@ -109,6 +109,10 @@
   с выравниванием слов, кэшем и порогом покрытия 95%; `just tts-setup` готовит venv и голоса.
 - Стенд «Проверка платформы» на Piper (T-004.5, ADR-30): `/author/platform` во всех сборках,
   открывается ролью автора; секция системного TTS заменена караоке по `speech.m4a`/`speech.json`.
+- `mptc build <курс> [-o <файл>]` (T-106): пакет `.mpt` — словарь, уроки с упражнениями,
+  развёрнутые экзамены, медиа `media/<sha256>`, манифест с SHA-256 файлов и `content_hash`;
+  детерминированный zip (время 1980-01-01, `SOURCE_DATE_EPOCH` для `built_at`). Зависимость
+  `zip` 9 только с Deflate на чистом Rust (`flate2` + `miniz_oxide`).
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,
