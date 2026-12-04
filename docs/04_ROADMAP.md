@@ -612,7 +612,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 
 Приёмка: `cargo check --workspace --all-targets`, `pnpm check`, `gen-check` зелёные.
 
-#### [ ] T-201.2 Чтение и проверка пакета — `dsh` · M
+#### [x] T-201.2 Чтение и проверка пакета — `dsh` · M
 Зависит от: T-201.1
 - `mpt-importer`: `stage_package`, `check_app_version`, `check_upgrade` (ADR-31 п. 3–5);
   тестовый сборщик zip-фикстур в `tests/`.
@@ -631,7 +631,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 Приёмка: тесты на временных каталогах: `activate` поверх остатка, `commit` удаляет прежнюю
 версию и не трогает чужие пути, `rollback`, `sweep` не трогает `_spike` и `keep`.
 
-#### [ ] T-201.4 Репозиторий курсов — `dsh` · M
+#### [x] T-201.4 Репозиторий курсов — `dsh` · M
 Зависит от: T-201.1
 - `mpt-storage::Courses` (`list`, `get`, `install`, `remove`, `lesson_statuses`) по ADR-31
   п. 8–9 и `03_DATA_MODEL.md`.

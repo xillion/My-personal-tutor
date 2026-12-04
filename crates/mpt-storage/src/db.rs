@@ -101,6 +101,15 @@ impl Db {
 }
 
 #[cfg(test)]
+impl Db {
+    /// Соединение для тестов репозиториев, которым нужен сырой SQL (`vocab`, `cards`,
+    /// `review_log`, `lesson_progress`): публичного API для них пока нет (T-402).
+    pub(crate) const fn raw_conn(&self) -> &Connection {
+        &self.conn
+    }
+}
+
+#[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

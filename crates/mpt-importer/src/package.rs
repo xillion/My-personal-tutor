@@ -1,8 +1,15 @@
 //! Чтение и проверка `.mpt` в staging-каталог (ADR-18, ADR-31 п. 2, 5).
 
+mod content;
+mod extract;
+mod manifest_check;
+mod scan;
+
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use mpt_core::model::{CompiledLexicon, Manifest};
+use mpt_core::package::content_hash;
 
 use crate::{CourseLayout, ImportError, Limits};
 
@@ -80,7 +87,6 @@ impl StagedPackage {
 /// # Errors
 ///
 /// Любой вариант [`ImportError`], кроме `Downgrade`. При ошибке staging-каталог удалён.
-#[allow(clippy::todo)] // реализация — T-201.2
 pub fn stage_package(
     src: &Path,
     layout: &CourseLayout,
@@ -88,6 +94,127 @@ pub fn stage_package(
     app_version: &str,
     progress: &mut dyn FnMut(ImportProgress),
 ) -> Result<StagedPackage, ImportError> {
-    let _ = (src, layout, limits, app_version, progress);
-    todo!("T-201.2")
+    let metadata = std::fs::metadata(src).map_err(|source| ImportError::Io {
+        context: "open_package",
+        source,
+    })?;
+    if !metadata.is_file() {
+        return Err(ImportError::NotAPackage(
+            "source is not a regular file".to_owned(),
+        ));
+    }
+    let archive_len = metadata.len();
+    if archive_len > limits.max_archive_bytes {
+        return Err(ImportError::LimitExceeded {
+            limit: crate::LimitKind::ArchiveSize,
+            actual: archive_len,
+            max: limits.max_archive_bytes,
+        });
+    }
+
+    let file = File::open(src).map_err(|source| ImportError::Io {
+        context: "open_package",
+        source,
+    })?;
+    let mut archive =
+        zip::ZipArchive::new(file).map_err(|err| ImportError::NotAPackage(err.to_string()))?;
+    if archive.len() as u64 > limits.max_entries {
+        return Err(ImportError::LimitExceeded {
+            limit: crate::LimitKind::EntryCount,
+            actual: archive.len() as u64,
+            max: limits.max_entries,
+        });
+    }
+    match archive.has_overlapping_entries() {
+        Ok(true) => {
+            return Err(ImportError::UnsafeEntry {
+                path: String::new(),
+                issue: crate::EntryIssue::Overlapping,
+            });
+        }
+        Ok(false) => {}
+        Err(err) => return Err(ImportError::NotAPackage(err.to_string())),
+    }
+    progress(ImportProgress {
+        phase: ImportPhase::Checking,
+        done: 0,
+        total: 0,
+    });
+
+    let scanned = scan::scan(&mut archive, limits)?;
+    let manifest_entry = scanned
+        .manifest()
+        .ok_or_else(|| ImportError::BadManifest("missing manifest.json".to_owned()))?;
+    let manifest = manifest_check::read(&mut archive, manifest_entry, limits, app_version)?;
+    manifest_check::validate(&manifest)?;
+    check_integrity(&manifest, &scanned)?;
+
+    let mut extracted =
+        extract::extract(&mut archive, &manifest, &scanned, layout, limits, progress)?;
+    let lexicon = content::validate(&manifest, &extracted.json, progress)?;
+
+    extracted.guard.disarm();
+    let extract::Extracted {
+        staging_dir,
+        unpacked_bytes,
+        ..
+    } = extracted;
+
+    tracing::debug!(
+        package = %src.display(),
+        files = manifest.files.len(),
+        bytes = unpacked_bytes,
+        "package staged"
+    );
+
+    Ok(StagedPackage {
+        manifest,
+        lexicon,
+        staging_dir,
+        unpacked_bytes,
+    })
+}
+
+fn check_integrity(manifest: &Manifest, scanned: &scan::Scanned) -> Result<(), ImportError> {
+    for (path, tag) in &manifest.files {
+        if !is_sha256_tag(tag) {
+            return Err(ImportError::Integrity {
+                path: path.clone(),
+                issue: crate::IntegrityIssue::BadHashFormat,
+            });
+        }
+    }
+    if content_hash(&manifest.files) != manifest.content_hash {
+        return Err(ImportError::Integrity {
+            path: "manifest.json".to_owned(),
+            issue: crate::IntegrityIssue::ContentHashMismatch,
+        });
+    }
+    for path in manifest.files.keys() {
+        if !scanned.entries.contains_key(path) {
+            return Err(ImportError::Integrity {
+                path: path.clone(),
+                issue: crate::IntegrityIssue::MissingFile,
+            });
+        }
+    }
+    for path in &scanned.order {
+        if path != "manifest.json" && !manifest.files.contains_key(path) {
+            return Err(ImportError::Integrity {
+                path: path.clone(),
+                issue: crate::IntegrityIssue::UnlistedFile,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn is_sha256_tag(value: &str) -> bool {
+    let Some(hex) = value.strip_prefix("sha256:") else {
+        return false;
+    };
+    hex.len() == 64
+        && hex
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }

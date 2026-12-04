@@ -1,6 +1,6 @@
 //! Сравнение версий (ADR-31 п. 3–4): `min_app_version` и понижение версии курса.
 
-use mpt_core::model::{InstalledCourse, Manifest};
+use mpt_core::model::{CourseStatus, InstalledCourse, Manifest};
 
 use crate::ImportError;
 
@@ -30,10 +30,25 @@ pub enum UpgradeKind {
 /// `AppTooOld`, если ядро `min_app_version` больше ядра `app_version`; `BadManifest`, если
 /// `min_app_version` не semver. `app_version` не semver — инвариант сборки (версия из
 /// `Cargo.toml`), такой случай тоже даёт `BadManifest` с пометкой `app_version`.
-#[allow(clippy::todo)] // реализация — T-201.2
 pub fn check_app_version(min_app_version: &str, app_version: &str) -> Result<(), ImportError> {
-    let _ = (min_app_version, app_version);
-    todo!("T-201.2")
+    let required = semver::Version::parse(min_app_version).map_err(|err| {
+        ImportError::BadManifest(format!(
+            "invalid min_app_version {min_app_version:?}: {err}"
+        ))
+    })?;
+    let current = semver::Version::parse(app_version).map_err(|err| {
+        ImportError::BadManifest(format!("invalid app_version {app_version:?}: {err}"))
+    })?;
+
+    let required_core = (required.major, required.minor, required.patch);
+    let current_core = (current.major, current.minor, current.patch);
+    if required_core > current_core {
+        return Err(ImportError::AppTooOld {
+            required: min_app_version.to_owned(),
+            current: app_version.to_owned(),
+        });
+    }
+    Ok(())
 }
 
 /// Решает, что делать с пакетом `incoming` при строке курса `installed` из БД (`None` —
@@ -46,11 +61,37 @@ pub fn check_app_version(min_app_version: &str, app_version: &str) -> Result<(),
 /// # Errors
 ///
 /// `Downgrade`; `BadManifest`, если версии не semver.
-#[allow(clippy::todo)] // реализация — T-201.2
 pub fn check_upgrade(
     installed: Option<&InstalledCourse>,
     incoming: &Manifest,
 ) -> Result<UpgradeKind, ImportError> {
-    let _ = (installed, incoming);
-    todo!("T-201.2")
+    let Some(installed) = installed else {
+        return Ok(UpgradeKind::Install);
+    };
+    if installed.status == CourseStatus::Removed {
+        return Ok(UpgradeKind::Install);
+    }
+    if installed.manifest.content_hash == incoming.content_hash {
+        return Ok(UpgradeKind::Unchanged);
+    }
+
+    let installed_version = semver::Version::parse(&installed.manifest.version).map_err(|err| {
+        ImportError::BadManifest(format!(
+            "invalid installed version {:?}: {err}",
+            installed.manifest.version
+        ))
+    })?;
+    let incoming_version = semver::Version::parse(&incoming.version).map_err(|err| {
+        ImportError::BadManifest(format!(
+            "invalid package version {:?}: {err}",
+            incoming.version
+        ))
+    })?;
+    if incoming_version < installed_version {
+        return Err(ImportError::Downgrade {
+            installed: installed.manifest.version.clone(),
+            incoming: incoming.version.clone(),
+        });
+    }
+    Ok(UpgradeKind::Update)
 }
