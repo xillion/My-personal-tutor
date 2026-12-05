@@ -33,7 +33,7 @@ pub enum StorageError {
     /// Запись не найдена (или профиль архивный там, где нужен активный).
     #[error("{entity} not found: {id}")]
     NotFound {
-        /// Сущность: `"profile"`, `"course"`.
+        /// Сущность: `"profile"`, `"course"`, `"vocab_entry"`, `"content_item"`.
         entity: &'static str,
         /// Искомый id.
         id: String,
@@ -66,6 +66,13 @@ pub enum StorageError {
         len: usize,
         /// Допустимый максимум.
         max: usize,
+    },
+    /// Данные записи словаря ученика отвергнуты: `kind` не совпадает с записью, пустой
+    /// заголовок, имя медиа не `<sha256>.<ext>` (ADR-32).
+    #[error("invalid vocabulary entry: {reason}")]
+    InvalidVocabEntry {
+        /// `"kind_mismatch"` | `"empty_headword"` | `"media_name"`.
+        reason: &'static str,
     },
     /// В БД лежат данные, которые не разбираются (неизвестный `ui_level`, битый JSON).
     #[error("corrupt data in {table}: {detail}")]

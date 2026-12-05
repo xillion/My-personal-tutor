@@ -74,6 +74,38 @@ impl LexiconEntry {
         }
     }
 
+    /// Язык элемента: только у слов и фраз (`content_items.lang`, `vocab_entries.lang`).
+    #[must_use]
+    pub fn lang(&self) -> Option<&str> {
+        match self {
+            Self::Word(e) => Some(e.lang.as_str()),
+            Self::Phrase(e) => Some(e.lang.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Заголовок для поиска и показа (`content_items.headword`, `vocab_entries.headword`): у
+    /// слов и фраз — `headword`; у прочих видов — значение для `content_lang` курса, затем
+    /// `ui_lang`, затем первое по ключу, затем id элемента.
+    #[must_use]
+    pub fn display_headword(&self, content_lang: &str, ui_lang: &str) -> String {
+        let localized = match self {
+            Self::Word(e) => return e.headword.clone(),
+            Self::Phrase(e) => return e.headword.clone(),
+            Self::Term(e) => &e.headword,
+            Self::Formula(e) => &e.headword,
+            Self::Constant(e) => &e.headword,
+            Self::Law(e) => &e.headword,
+            Self::Definition(e) => &e.headword,
+        };
+        localized
+            .get(content_lang)
+            .or_else(|| localized.get(ui_lang))
+            .or_else(|| localized.values().next())
+            .cloned()
+            .unwrap_or_else(|| self.id().to_owned())
+    }
+
     /// Шаблоны карточек, заданные автором; `None` — набор по умолчанию для `kind`.
     #[must_use]
     pub fn cards(&self) -> Option<&[CardTemplate]> {

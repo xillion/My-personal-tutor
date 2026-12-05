@@ -17,6 +17,7 @@ pub mod profile;
 pub mod quiz;
 pub mod schema;
 pub mod tts;
+pub mod vocab;
 
 pub use common::{CardTemplate, EntryKind, EntryRef, LocalizedList, LocalizedText, Timing};
 pub use course::{
@@ -40,4 +41,8 @@ pub use quiz::{
 pub use tts::{
     DEFAULT_TTS_RATE_PERCENT, TTS_RATE_PERCENT_RANGE, TTS_VOICES, TtsConfig, TtsVoice,
     TtsVoiceCredit, tts_voice,
+};
+pub use vocab::{
+    VOCAB_MEDIA_EXTENSIONS, VocabAddOutcome, VocabAdded, VocabEntry, VocabOrigin, VocabSource,
+    headword_key, is_valid_media_name,
 };

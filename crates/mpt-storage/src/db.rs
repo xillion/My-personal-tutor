@@ -10,8 +10,11 @@ use crate::courses::Courses;
 use crate::error::StorageError;
 use crate::profiles::Profiles;
 use crate::settings::Settings;
+use crate::vocab::Vocab;
 
 /// Встроенные миграции, только вперёд (ADR-09). Новая миграция — новый элемент в конце.
+/// `002_student_vocab.sql` (ADR-32) подключает T-400.2 вместе с `.foreign_key_check()` и
+/// `SCHEMA_VERSION = 2`; до этого `Courses` ещё пишет в старые `vocab`/`cards`.
 const MIGRATION_LIST: &[M<'static>] = &[M::up(include_str!("../migrations/001_init.sql"))];
 
 /// Миграции в виде, который принимает `rusqlite_migration` (для `to_latest` и `validate`).
@@ -64,6 +67,12 @@ impl Db {
     #[must_use]
     pub fn courses(&self) -> Courses<'_> {
         Courses::new(&self.conn)
+    }
+
+    /// Репозиторий словаря ученика (ADR-32).
+    #[must_use]
+    pub fn vocab(&self) -> Vocab<'_> {
+        Vocab::new(&self.conn)
     }
 
     /// Репозиторий настроек.

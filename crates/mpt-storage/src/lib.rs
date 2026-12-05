@@ -12,6 +12,7 @@ mod db;
 mod error;
 mod profiles;
 mod settings;
+mod vocab;
 
 pub use clock::SystemClock;
 pub use courses::{CourseInstall, Courses, InstallReport};
@@ -19,6 +20,10 @@ pub use db::{Db, SCHEMA_VERSION};
 pub use error::StorageError;
 pub use profiles::Profiles;
 pub use settings::{SETTINGS_KEY_MAX_LEN, SETTINGS_VALUE_MAX_BYTES, Settings, SettingsScope};
+pub use vocab::{
+    CourseEntryAdd, CourseEntrySync, CourseSyncTarget, EntryMedia, Vocab, VocabEdit,
+    VocabSyncReport,
+};
 
 /// Версия крейта `mpt-storage` (совпадает с версией workspace).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

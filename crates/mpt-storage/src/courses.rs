@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use mpt_core::clock::Clock;
 use mpt_core::model::{
     CompiledLexicon, CourseStatus, EntryKind, InstalledCourse, LessonProgressStatus, LexiconEntry,
-    LocalizedText, Manifest,
+    Manifest,
 };
 use rusqlite::{Connection, Row, params, params_from_iter};
 
@@ -195,8 +195,8 @@ impl<'c> Courses<'c> {
                     course_id,
                     entry.id(),
                     kind_str(entry.kind()),
-                    entry_lang(entry),
-                    entry_headword(entry, manifest),
+                    entry.lang(),
+                    entry.display_headword(&manifest.content_lang, &manifest.ui_lang),
                     data_json,
                 ])?;
             }
@@ -306,6 +306,22 @@ impl<'c> Courses<'c> {
         Ok(previous)
     }
 
+    /// Активный элемент установленного курса по uid `<course_id>/<entry_id>` вместе с курсом
+    /// (для добавления в словарь ученика, ADR-32); курс `removed` или элемент `retired` —
+    /// `Ok(None)`.
+    ///
+    /// # Errors
+    ///
+    /// `Sqlite`; `Corrupt` — `data_json` или манифест не разбираются.
+    #[allow(clippy::todo)] // реализация — T-400.3
+    pub fn active_entry(
+        &self,
+        uid: &str,
+    ) -> Result<Option<(InstalledCourse, LexiconEntry)>, StorageError> {
+        let _ = (self.conn, uid);
+        todo!()
+    }
+
     /// Статусы уроков курса у профиля: только уроки со строкой в `lesson_progress`
     /// (отсутствующий ключ = `LessonProgressStatus::New`). Профиль не проверяется.
     ///
@@ -399,49 +415,6 @@ const fn kind_str(kind: EntryKind) -> &'static str {
     }
 }
 
-/// `content_items.lang`: только у слов и фраз; у прочих видов язык не задаётся.
-const fn entry_lang(entry: &LexiconEntry) -> Option<&str> {
-    match entry {
-        LexiconEntry::Word(word) => Some(word.lang.as_str()),
-        LexiconEntry::Phrase(phrase) => Some(phrase.lang.as_str()),
-        _ => None,
-    }
-}
-
-/// `content_items.headword`: у слов/фраз — словарная форма, у прочих — название для поиска.
-fn entry_headword(entry: &LexiconEntry, manifest: &Manifest) -> String {
-    let localized = match entry {
-        LexiconEntry::Word(word) => return word.headword.clone(),
-        LexiconEntry::Phrase(phrase) => return phrase.headword.clone(),
-        LexiconEntry::Term(item) => &item.headword,
-        LexiconEntry::Formula(item) => &item.headword,
-        LexiconEntry::Constant(item) => &item.headword,
-        LexiconEntry::Law(item) => &item.headword,
-        LexiconEntry::Definition(item) => &item.headword,
-    };
-    localized_value(
-        localized,
-        &manifest.content_lang,
-        &manifest.ui_lang,
-        entry.id(),
-    )
-}
-
-/// Значение `LocalizedText` по `content_lang`, затем `ui_lang`, затем первый ключ, затем
-/// `fallback`.
-fn localized_value(
-    text: &LocalizedText,
-    content_lang: &str,
-    ui_lang: &str,
-    fallback: &str,
-) -> String {
-    text.get(content_lang)
-        .or_else(|| text.get(ui_lang))
-        .or_else(|| text.values().next())
-        .cloned()
-        .unwrap_or_else(|| fallback.to_owned())
-}
-
 /// `serde_json`-сериализация полей в `TEXT`; ошибка (практически невозможна) — `Corrupt`.
 fn serialize(
     result: Result<String, serde_json::Error>,
@@ -467,7 +440,8 @@ mod tests {
     use mpt_core::clock::FixedClock;
     use mpt_core::model::profile::{NewProfile, UiLevel};
     use mpt_core::model::{
-        CompilerInfo, FormulaEntry, LessonRef, LocalizedList, Manifest, TermEntry, WordEntry,
+        CompilerInfo, FormulaEntry, LessonRef, LocalizedList, LocalizedText, Manifest, TermEntry,
+        WordEntry,
     };
     use rusqlite::params;
 

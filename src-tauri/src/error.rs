@@ -201,6 +201,10 @@ impl From<StorageError> for AppError {
                 AppErrorCode::InvalidArgument,
                 Some(json!({ "field": "value", "len": len, "max": max })),
             ),
+            StorageError::InvalidVocabEntry { reason } => (
+                AppErrorCode::InvalidArgument,
+                Some(json!({ "field": "vocab", "reason": reason })),
+            ),
         };
         Self {
             code,

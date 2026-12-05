@@ -148,6 +148,51 @@ CREATE TABLE tts_cache (
 );
 ```
 
+## 002_student_vocab.sql (словарь ученика, ADR-32)
+
+Файл: `crates/mpt-storage/migrations/002_student_vocab.sql` (в `MIGRATION_LIST` с T-400.2,
+`.foreign_key_check()`, `SCHEMA_VERSION = 2`). Таблицы `vocab` и `cards` из 001 заменяются:
+
+- `vocab_entries` — запись ученика: `id INTEGER PK`, `profile_id` (FK, CASCADE), `kind`,
+  `lang` (word/phrase, иначе NULL), `headword`, `headword_key`, `data_json` (`LexiconEntry` без
+  `aliases`/`audio`/`image`), `audio`/`image` (имя `<sha256>.<ext>` в `media/` профиля),
+  `user_edited 0|1`, `origin_course_id`/`origin_entry_id` (оба NULL — своё слово),
+  `added_at`, `updated_at`. Индексы `(profile_id, kind, headword_key)`,
+  `(origin_course_id, origin_entry_id)`.
+- `vocab_sources` — происхождение: PK `(profile_id, course_id, entry_id)`, `vocab_id` (FK,
+  CASCADE), `lesson_id`, `added_at`. Без FK на `courses`.
+- `cards` — пересоздана: `item_uid` → `vocab_id INTEGER REFERENCES vocab_entries(id) ON DELETE
+  CASCADE`, `UNIQUE (profile_id, vocab_id, template)`; id карточек сохранены, `suspended`
+  сброшен в 0 (теперь только ручная приостановка). `review_log` пересоздана без изменений
+  колонок (ссылка на новую `cards`), индекс `idx_review_log_card`.
+- Перенос: одна запись на `(profile_id, item_uid)` из старых `vocab` ∪ `cards`, источник —
+  этот элемент (`lesson_id` из `vocab.source_lesson`), `added_at` — минимум из
+  `vocab.added_at` и `COALESCE(last_review, due)` карточек; `headword_key = lower(trim())`
+  (приближение), медиа NULL, без слияния курсов.
+
+## Контракт словаря ученика (ADR-32, T-400)
+
+Код: `mpt-core::model::vocab::{VocabEntry, VocabOrigin, VocabSource, VocabAdded,
+VocabAddOutcome, headword_key, is_valid_media_name, VOCAB_MEDIA_EXTENSIONS}`,
+`LexiconEntry::{lang, display_headword}`, `mpt-storage::{Vocab, CourseEntryAdd,
+CourseEntrySync, CourseSyncTarget, EntryMedia, VocabEdit, VocabSyncReport}` (`Db::vocab()`),
+`Courses::active_entry` (активный элемент установленного курса).
+
+- Все методы, кроме `course_sync_targets`/`sync_from_course` (все профили), фильтруют по
+  `profile_id`; запись другого профиля — `NotFound { entity: "vocab_entry" }`.
+- `add_from_course` — дедупликация по ADR-32 п. 3; `already_present` ничего не меняет (урок
+  источника не переписывается). Профиль может быть архивным; нет строки — `NotFound
+  { entity: "profile" }`.
+- `edit` — данные целиком, `kind` обязан совпасть (`InvalidVocabEntry { reason:
+  "kind_mismatch" }`), пустой после `trim` заголовок — `"empty_headword"`; ставит
+  `user_edited = 1`, `updated_at = now`; медиа не меняет.
+- Имя медиа вне `is_valid_media_name` — `InvalidVocabEntry { reason: "media_name" }`.
+- `remove` — каскад на `vocab_sources`, `cards`, `review_log`.
+- `sync_from_course` — ADR-32 п. 4; `updated_at` меняется, только если данные, заголовок или
+  медиа действительно изменились.
+- Файлы: `<app_data>/profiles/<profile_id>/media/` — модуль `src-tauri/src/vocab_media.rs`
+  (T-400.3); байты медиа во фронтенд — через IPC (Blob URL).
+
 Таблицы следующих фаз (отдельными миграциями): `ai_items` (сгенерированные вопросы, жалобы),
 `game_sessions`, `stroke_samples` (по согласию — для улучшения шаблонов).
 
@@ -190,7 +235,7 @@ StorageError, SystemClock}`. Решения, зафиксированные `arc
 
 Код: `mpt-core::model::library::{InstalledCourse, CourseStatus, LessonProgressStatus}`,
 `mpt-storage::{Courses, CourseInstall, InstallReport}` (`Db::courses()`). Схема 001 не меняется.
-Семантика `install`/`remove` — ADR-31 п. 8–9; `install_path` — абсолютный путь каталога версии;
+Семантика `install`/`remove` — ADR-31 п. 8–9 с поправкой ADR-32 (прогресс не трогают); `install_path` — абсолютный путь каталога версии;
 `manifest_json` — источник истины, колонки `version`…`content_hash` — его копии для запросов;
 `content_items.headword` — `headword` слова/фразы, у остальных видов — значение для
 `content_lang` курса, иначе `ui_lang`, иначе первое по ключу. `NotFound` курса —
@@ -204,10 +249,13 @@ StorageError, SystemClock}`. Решения, зафиксированные `arc
   бинарь (`include_str!`), версия — `PRAGMA user_version` (механизм `rusqlite_migration`).
 - Миграции только вперёд (ADR-09): применённый файл миграции не редактируется даже до релиза 0.1 —
   иначе БД разработчиков молча разойдутся со схемой. Исправление = новая миграция.
-- Удаление курса **не удаляет** `vocab`/`cards`: сервис удаляет файлы курса, ставит
-  `courses.status = 'removed'`, элементы — `retired`, карточки — `suspended = 1`.
-  Повторная установка курса восстанавливает прогресс. `DELETE FROM courses` (с каскадом на
-  прогресс) выполняется только явным действием родителя «Удалить курс вместе с прогрессом».
+- Удаление курса не трогает словарь ученика и карточки (ADR-32): сервис удаляет файлы курса,
+  ставит `courses.status = 'removed'`, элементы и уроки — `retired`. Повторная установка
+  восстанавливает `lesson_progress`. `DELETE FROM courses` (каскад на `lessons`,
+  `content_items`) — только явным действием родителя; словарь и карточки он не удаляет.
 - Все запросы к прогрессу фильтруются по `profile_id` — тест на изоляцию профилей обязателен.
-- Экспорт профиля: JSON `{ format: "mpt-progress", version: 1, profile, vocab, cards, review_log,
-  quiz_attempts, lesson_progress, exam_results }` с ссылками по UID. Импорт идемпотентен.
+- Экспорт профиля: JSON `{ format: "mpt-progress", version: 1, profile, vocab_entries (с
+  `sources`), cards, review_log, quiz_attempts, lesson_progress, exam_results, media }`;
+  `cards.vocab_id` и `review_log.card_id` — локальные id экспорта, `media` — объект
+  `{ "<sha256>.<ext>": "<base64>" }` для файлов из `audio`/`image` записей. Импорт
+  идемпотентен (ключ записи — источники, для своих слов — `kind`+`lang`+`headword_key`).
