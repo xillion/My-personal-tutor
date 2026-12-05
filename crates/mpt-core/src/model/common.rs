@@ -61,7 +61,8 @@ impl Timing {
     }
 }
 
-/// Шаблон карточки SRS (ADR-07). Набор по умолчанию зависит от `kind` (T-401).
+/// Шаблон карточки SRS (ADR-07). Набор по умолчанию и применимость к `kind` —
+/// `mpt_core::cards` (ADR-33 п. 5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CardTemplate {
@@ -75,6 +76,20 @@ pub enum CardTemplate {
     FormulaMeaning,
     /// Смысл → формула.
     MeaningFormula,
+}
+
+impl CardTemplate {
+    /// Значение в форме формата (`recognize`, `meaning_formula`…); id карточного упражнения.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Recognize => "recognize",
+            Self::Recall => "recall",
+            Self::Listen => "listen",
+            Self::FormulaMeaning => "formula_meaning",
+            Self::MeaningFormula => "meaning_formula",
+        }
+    }
 }
 
 /// Помощник `skip_serializing_if` для `bool` со значением по умолчанию `false`.

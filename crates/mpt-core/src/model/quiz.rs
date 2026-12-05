@@ -12,7 +12,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::common::LocalizedText;
+use super::common::{CardTemplate, LocalizedText};
 
 /// Тип упражнения — значение `type`; фильтр `types` в пулах экзамена.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -309,7 +309,7 @@ pub struct ListenChooseItem {
 
 /// Упражнение для фронтенда: без ответов, `targets` и `explain` (правило 6).
 ///
-/// Строит `mpt-core::quiz` (T-401). `targets` скрыты, потому что id элемента часто и есть
+/// Строит `mpt_core::quiz::view` (ADR-33). `targets` скрыты, потому что id элемента часто и есть
 /// ответ (`Переведи: меч` → `sword`). Плитки `assemble` и колонки `match_pairs` перемешаны
 /// с seed сессии, иначе порядок выдаёт ответ. Поля IPC — camelCase (`01_ARCHITECTURE.md` §4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -325,6 +325,10 @@ pub struct QuizItemView {
     pub has_prompt_audio: bool,
     /// Подсказка.
     pub hint: Option<LocalizedText>,
+    /// Шаблон карточки SRS, из которой построено упражнение; `None` — упражнение курса.
+    /// Фронтенд по `(template, type)` выбирает строку-инструкцию i18n («Выбери перевод»):
+    /// `prompt` карточки — только стимул (слово, определение, формула), ADR-33 п. 5.
+    pub template: Option<CardTemplate>,
     /// Часть, зависящая от типа.
     #[serde(flatten)]
     pub body: QuizBodyView,
@@ -376,7 +380,9 @@ pub enum QuizBodyView {
 
 /// Ответ ребёнка или правильный ответ в той же форме — tag `type` = тип упражнения.
 ///
-/// Числа приходят текстом: разбор (`2,5` и `2.5`) — в Rust (T-401).
+/// Числа приходят текстом: разбор (`2,5` и `2.5`) — в Rust. Плитки и пары — тексты из вида
+/// (`tiles`, `left`/`right`), а не индексы: одинаковые тексты неразличимы для ребёнка, поэтому
+/// проверка сравнивает мультимножества (ADR-33 п. 3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
@@ -405,9 +411,9 @@ pub enum Answer {
         /// Тексты плиток.
         tokens: Vec<String>,
     },
-    /// Составленные пары `[левое, правое]`.
+    /// Составленные пары `[левое, правое]`, порядок пар не важен.
     MatchPairs {
-        /// Пары.
+        /// Пары: тексты из `left` и `right` вида.
         pairs: Vec<[String; 2]>,
     },
     /// Введённое число.
@@ -422,14 +428,34 @@ pub enum Answer {
     },
 }
 
-/// Результат `check_answer` (T-401). Срок следующего повторения добавляет DTO повторения
-/// (T-402), а не этот тип.
+impl Answer {
+    /// Тип упражнения, которому адресован ответ.
+    #[must_use]
+    pub const fn quiz_type(&self) -> QuizType {
+        match self {
+            Self::SingleChoice { .. } => QuizType::SingleChoice,
+            Self::MultiChoice { .. } => QuizType::MultiChoice,
+            Self::TypeAnswer { .. } => QuizType::TypeAnswer,
+            Self::Assemble { .. } => QuizType::Assemble,
+            Self::MatchPairs { .. } => QuizType::MatchPairs,
+            Self::Numeric { .. } => QuizType::Numeric,
+            Self::ListenChoose { .. } => QuizType::ListenChoose,
+        }
+    }
+}
+
+/// Результат `mpt_core::quiz::check_answer`. Срок следующего повторения добавляет DTO
+/// повторения (T-402), а не этот тип.
+///
+/// `check_answer` всегда заполняет `expected` и `explanation`; сессия квиза (T-403) обнуляет
+/// их, пока ребёнку положена ещё попытка (ADR-33 п. 4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnswerResult {
     /// Ответ верный.
     pub correct: bool,
     /// Правильный ответ; `None`, пока сессия даёт ещё попытку.
+    /// Индексы `multi_choice` — по возрастанию; `numeric` — текст числа (ADR-33 п. 4).
     pub expected: Option<Answer>,
     /// Пояснение (`explain` упражнения).
     pub explanation: Option<LocalizedText>,

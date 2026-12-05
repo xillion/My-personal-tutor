@@ -270,7 +270,10 @@ $$ {f=kinetic-energy}
 | `definition` | **id**, **headword**, **definition** |
 
 `cards` — шаблоны `recognize`, `recall`, `listen`, `formula_meaning`, `meaning_formula`
-(ADR-07); нет поля — набор по умолчанию для `kind` (T-401). `cloze` и другие шаблоны
+(ADR-07); нет поля — набор по умолчанию для `kind`: `word`, `phrase` — `recognize, recall,
+listen`; `term`, `definition`, `law`, `constant` — `recognize, recall`; `formula` —
+`formula_meaning, meaning_formula`. Применимость шаблонов к видам — ADR-33 п. 5 (`listen` —
+только слова и фразы; формульные шаблоны — `formula` и `law` с `latex`). `cloze` и другие шаблоны
 добавляются вместе с генератором карточек.
 
 ### 1.4 `quiz.yaml`
@@ -347,7 +350,13 @@ $$ {f=kinetic-energy}
 `assemble` (`tiles`), перемешанные колонки `match_pairs` (`left`, `right`), `unit` у `numeric`.
 Без `answer(s)`, `accept`, порядка `tokens`, `targets` (id элемента часто и есть ответ) и
 `explain`. Ответ ребёнка — `Answer` (tag `type` = тип упражнения; число — текстом, разбор в
-Rust), результат проверки — `AnswerResult { correct, expected?, explanation? }`.
+Rust; плитки и пары — тексты из вида), результат проверки —
+`AnswerResult { correct, expected?, explanation? }`. Правила проверки, нормализации и разбора
+чисел — ADR-33 п. 3.
+
+Формулы в строках упражнения (`prompt`, `hint`, `explain`, `options`, `tokens`,
+`distractors`, `pairs`) — инлайн `$…$` (KaTeX без `trust`, без `\htmlData`); `\$` — знак
+доллара (ADR-33 п. 5).
 
 ### 1.5 `exams/*.yaml`
 

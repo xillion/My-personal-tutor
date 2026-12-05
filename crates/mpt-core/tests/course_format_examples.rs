@@ -380,6 +380,7 @@ fn quiz_item_view_carries_no_answers() {
         prompt: q6.prompt.clone(),
         has_prompt_audio: true,
         hint: q6.hint.clone(),
+        template: None,
         body: QuizBodyView::ListenChoose {
             options: q6.options.clone(),
         },

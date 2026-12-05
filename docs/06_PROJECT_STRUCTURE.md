@@ -47,9 +47,10 @@ Cargo workspace (`Cargo.toml`, edition 2024, Rust 1.100 — ADR-23). Завис�
 | `mpt-core/src/package.rs` | есть (T-106) | Чистая сборка пакета: `compile_exam` (пулы экзамена), `sha256_tag`, `content_hash` (`02_COURSE_FORMAT.md` §3.1) |
 | `mpt-core/tests/golden/` | план T-102.6 | Golden-снапшоты `insta`: `lesson.md` → AST JSON |
 | `mpt-core/src/validate/` | есть (T-103) | `check_course(&CourseSources) -> CheckReport` (ADR-28): `CourseDiagnostic` с файлом, `line:col`, кодом; внутри: `syntax` (BCP-47, id, semver, пути, glob, медиа), `items` (упражнение, экзамен, таймкод), `course` (весь курс) |
-| `mpt-core/src/quiz/` | план T-401, T-403 | Проверка ответов, сессии квизов и экзаменов (ADR-14) |
+| `mpt-core/src/quiz/` | контракт T-401.1, реализация T-401.2 | `check_answer`, `view` (`QuizItem → QuizItemView`), `normalize`, числа `numeric` (ADR-14, ADR-33) |
+| `mpt-core/src/rng.rs` | есть (T-401.1) | `SeededRng` (SplitMix64, заморожен): перемешивание по seed (ADR-33 п. 1) |
 | `mpt-core/src/srs/` | план T-402 | Интервальное повторение FSRS, оценка из результата упражнения (ADR-08) |
-| `mpt-core/src/cards/` | план T-301 | Карточки слов и терминов для Popover |
+| `mpt-core/src/cards/` | контракт T-401.1, реализация T-401.3 | Карточки SRS → `QuizItem`: наборы шаблонов, дистракторы по ярусам (ADR-07, ADR-32, ADR-33). Карточка слова в Popover — T-301/T-303 |
 | `mpt-core/src/recognize/` | план T-502 | Распознавание рисунков `$Q` (ADR-19) |
 | `mpt-core/src/clock.rs` | план T-003 | Трейт `Clock` и фиктивные часы для тестов |
 | `crates/mpt-storage/` | есть (T-003) | SQLite (`rusqlite` bundled + `rusqlite_migration`): `Db::open`, прагмы, миграции `migrations/`, репозитории `profiles`, `settings`; `SystemClock`, `StorageError` |

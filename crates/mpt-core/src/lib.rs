@@ -5,10 +5,13 @@
 //! (`docs/01_ARCHITECTURE.md` §2). Весь код детерминирован.
 
 pub mod align;
+pub mod cards;
 pub mod clock;
 pub mod markup;
 pub mod model;
 pub mod package;
+pub mod quiz;
+pub mod rng;
 pub mod tokenize;
 pub mod validate;
 

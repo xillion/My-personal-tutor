@@ -793,19 +793,49 @@ Fedora, в AppImage и на Windows 10, на слух совпадает — ADR
 остаётся; интеграционный тест импорта `sample-en.mpt` → добавление слова → удаление курса →
 слово и аудио доступны; `just check` зелёный.
 
-### [ ] T-401 Проверка ответов — `rust-core` · M
+### [~] T-401 Проверка ответов — `rust-core` · M (разбита на T-401.1–T-401.3)
 Зависит от: T-101
-- `mpt-core::quiz::check_answer(&QuizItem, &Answer) -> AnswerResult` для всех типов MVP,
-  нормализация, `numeric` с допуском (число — текстом, `2,5` и `2.5`).
+- `mpt-core::quiz::check_answer(&QuizItem, &Answer) -> Result<AnswerResult, QuizError>` для
+  всех типов MVP, нормализация, `numeric` с допуском (число — текстом, `2,5` и `2.5`).
 - `QuizItem → QuizItemView` с перемешиванием плиток и колонок по seed (ADR-25, п. 2); тест: в
   JSON вида нет `answer(s)`, `accept`, `targets`, `explain`, порядок `tokens` не совпадает с ответом.
-- Заметка ревью T-101: рассмотреть `Answer::MatchPairs` по индексам колонок вида, а не по
-  текстам (дубликаты текстов в колонке неоднозначны); изменение `Answer` — через `architect`.
+- Заметка ревью T-101 (`Answer::MatchPairs` по индексам) рассмотрена: остаются тексты, проверка
+  мультимножеств (ADR-33 п. 3).
 - Генерация `QuizItem` из карточки (`mpt-core::cards`) для шаблонов `recognize`, `recall`,
   `listen`, `formula_meaning`, `meaning_formula` (дистракторы — из словаря ученика того же
-  kind/lang, при нехватке — из курсов-источников; ADR-32).
+  kind/lang, при нехватке — из курсов-источников; ADR-32, ADR-33 п. 5–6).
 
 Приёмка: табличные тесты; детерминированность генерации при фиксированном seed.
+
+#### [x] T-401.1 Контракт — `architect` · S
+- ADR-33; `mpt_core::rng::SeededRng` (реализован, эталонный тест); `Answer::quiz_type`,
+  `CardTemplate::as_str`, `QuizItemView.template`; модули `quiz` (`check_answer`, `view`,
+  `normalize`, `parse_number`, `numbers_match`, `format_number`, `QuizError`) и `cards`
+  (`default_templates`, `is_applicable`, `templates_for`, `generate`, `card_view`,
+  `DistractorPool`, `CardContext`, `CardQuiz`, `CardError`) с `todo!()`; `02_COURSE_FORMAT.md`
+  (наборы `cards`, `$…$` в упражнениях).
+
+#### [ ] T-401.2 Проверка ответов и вид упражнения — `dsh` · M
+Зависит от: T-401.1
+- `quiz::{normalize, parse_number, numbers_match, format_number, check_answer, view}` по
+  ADR-33 п. 2–4.
+
+Приёмка: табличные тесты на каждый тип и правило нормализации/разбора чисел; тест «в JSON вида
+нет полей ответа» для всех семи типов; порядок плиток/правой колонки не совпадает с ответом для
+seed 0..200; одинаковый seed — одинаковый вид; `cargo test -p mpt-core`, clippy `-D warnings`.
+
+#### [ ] T-401.3 Генерация упражнений из карточек — `dsh` · M
+Зависит от: T-401.2
+- `cards::{default_templates, is_applicable, templates_for, generate, card_view}` по ADR-33
+  п. 5–6.
+
+Приёмка: табличные тесты на каждую строку таблицы ADR-33 п. 5; ярусы дистракторов (второй —
+только при нехватке первого), отсев омонимов/омофонов/дубликатов; `NotEnoughDistractors`;
+детерминированность при фиксированном seed; `check_answer` на сгенерированном упражнении с
+`expected` даёт `correct`.
+
+- *После T-401 (в T-104/`mptc check` или отдельной задачей):* ошибка `lexicon.card_not_applicable`
+  для `cards`, неприменимых к `kind` (`cards::is_applicable`).
 
 ### [ ] T-402 SRS-движок — `rust-core` · M
 Зависит от: T-003, T-401, T-400
