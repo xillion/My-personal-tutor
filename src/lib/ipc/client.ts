@@ -2,14 +2,18 @@
 //
 // Фичи импортируют только `#lib/ipc/client.js`: сгенерированный `bindings.ts` напрямую не
 // используется, чтобы все вызовы проходили через `call()` и нормализацию ошибок.
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { Channel, convertFileSrc } from '@tauri-apps/api/core';
+import { open } from '@tauri-apps/plugin-dialog';
 import { m } from '#lib/paraglide/messages.js';
 import {
   commands,
   type AppError,
   type AppErrorCode,
   type AppInfoDto,
+  type ImportProgressDto,
+  type ImportResultDto,
   type JsonValue,
+  type LibraryCourseDto,
   type NewProfileDto,
   type PlatformMediaDto,
   type PlatformMediaFileDto,
@@ -23,7 +27,10 @@ export type {
   AppError,
   AppErrorCode,
   AppInfoDto,
+  ImportProgressDto,
+  ImportResultDto,
   JsonValue,
+  LibraryCourseDto,
   NewProfileDto,
   PlatformMediaDto,
   PlatformMediaFileDto,
@@ -59,6 +66,7 @@ const KNOWN_CODES = {
   'import.integrity': true,
   'import.bad_content': true,
   'import.downgrade': true,
+  'review.session_expired': true,
 } as const satisfies Record<AppErrorCode, true>;
 
 function isAppErrorCode(value: unknown): value is AppErrorCode {
@@ -144,6 +152,8 @@ export function errorMessage(code: AppErrorCode): string {
       return m.error_import_bad_content();
     case 'import.downgrade':
       return m.error_import_downgrade();
+    case 'review.session_expired':
+      return m.error_review_session_expired();
     default: {
       // Новый вариант `AppErrorCode` без ветки здесь — ошибка типов в `pnpm check`.
       const exhaustive: never = code;
@@ -168,4 +178,56 @@ export function platformPrepareMedia(): Promise<Result<PlatformMediaDto>> {
 /** Байты встроенного тестового аудио (`speech.m4a`) для Blob URL. */
 export function platformMediaBytes(name: string): Promise<Result<ArrayBuffer>> {
   return call(() => commands.platformMediaBytes(name));
+}
+
+/**
+ * Диалог выбора пакета курса `.mpt` (только `dialog:allow-open`, ADR-35). `data: null` —
+ * пользователь закрыл диалог. `title` и `filterName` — строки i18n вызывающего.
+ *
+ * Только в сборке `just build-e2e` (`VITE_MPT_E2E=1`): если тест положил путь в
+ * `window.__MPT_E2E_PICK__`, диалог не открывается, а путь забирается (одноразово) — нативный
+ * диалог WebDriver не видит. В релизе ветка вырезается, маркер проверяет
+ * `pnpm check:release-bundle`. Путь всё равно проверяет Rust (`library_import`).
+ */
+export async function pickCoursePackage(
+  title: string,
+  filterName: string,
+): Promise<Result<string | null>> {
+  if (import.meta.env.VITE_MPT_E2E === '1') {
+    const slot = globalThis as { __MPT_E2E_PICK__?: unknown };
+    const injected = slot.__MPT_E2E_PICK__;
+    delete slot.__MPT_E2E_PICK__;
+    if (typeof injected === 'string') return { ok: true, data: injected };
+  }
+  try {
+    const picked = await open({
+      title,
+      multiple: false,
+      directory: false,
+      filters: [{ name: filterName, extensions: ['mpt'] }],
+    });
+    return { ok: true, data: typeof picked === 'string' ? picked : null };
+  } catch (thrown: unknown) {
+    return { ok: false, error: toAppError(thrown) };
+  }
+}
+
+/** Импорт пакета по абсолютному пути; `onProgress` получает этапы из канала (ADR-31 п. 6). */
+export function libraryImport(
+  path: string,
+  onProgress: (progress: ImportProgressDto) => void,
+): Promise<Result<ImportResultDto>> {
+  const channel = new Channel<ImportProgressDto>();
+  channel.onmessage = onProgress;
+  return call(() => commands.libraryImport(path, channel));
+}
+
+/** Установленные курсы со статусами уроков профиля. */
+export function libraryList(profileId: string): Promise<Result<LibraryCourseDto[]>> {
+  return call(() => commands.libraryList(profileId));
+}
+
+/** Удаляет курс; прогресс сохраняется и вернётся при повторном импорте (ADR-31 п. 9). */
+export function libraryRemove(courseId: string): Promise<Result<null>> {
+  return call(() => commands.libraryRemove(courseId));
 }

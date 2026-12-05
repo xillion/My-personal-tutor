@@ -18,6 +18,7 @@ pub mod commands;
 pub mod error;
 pub mod library;
 pub mod platform;
+pub mod review;
 pub mod state;
 pub mod vocab;
 pub mod vocab_media;
@@ -95,7 +96,9 @@ fn context() -> tauri::Context<tauri::Wry> {
 pub fn run() -> tauri::Result<()> {
     let builder = specta_builder();
     let app = tauri::Builder::default();
-    app.invoke_handler(builder.invoke_handler())
+    // Диалог выбора `.mpt` (T-202, ADR-35); capability разрешает только `dialog:allow-open`.
+    app.plugin(tauri_plugin_dialog::init())
+        .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
             // Без каталога данных не работают ни БД, ни asset-scope: `setup` падает.
@@ -205,6 +208,12 @@ mod tests {
         );
         let default = std::fs::read_to_string(dir.join("default.json")).unwrap();
         assert!(default.contains("\"core:default\""));
+        // ADR-35: из плагина диалога — только `open` (без `save`, `message`, `ask`).
+        let default: serde_json::Value = serde_json::from_str(&default).unwrap();
+        assert_eq!(
+            default["permissions"],
+            serde_json::json!(["core:default", "dialog:allow-open"])
+        );
     }
 
     /// Лицензия фронтенда (`package.json`) и бандла совпадает с лицензией workspace (ADR-24).

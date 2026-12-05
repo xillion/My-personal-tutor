@@ -6,6 +6,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use rusqlite_migration::{M, Migrations};
 
+use crate::cards::{Cards, ReviewLog};
 use crate::courses::Courses;
 use crate::error::StorageError;
 use crate::profiles::Profiles;
@@ -74,6 +75,18 @@ impl Db {
     #[must_use]
     pub fn vocab(&self) -> Vocab<'_> {
         Vocab::new(&self.conn)
+    }
+
+    /// Репозиторий карточек SRS (T-402).
+    #[must_use]
+    pub fn cards(&self) -> Cards<'_> {
+        Cards::new(&self.conn)
+    }
+
+    /// Журнал повторений (T-402).
+    #[must_use]
+    pub fn review_log(&self) -> ReviewLog<'_> {
+        ReviewLog::new(&self.conn)
     }
 
     /// Репозиторий настроек.

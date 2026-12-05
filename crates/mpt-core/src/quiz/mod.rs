@@ -95,6 +95,16 @@ pub fn check_answer(item: &QuizItem, answer: &Answer) -> Result<AnswerResult, Qu
     })
 }
 
+/// Результат «не знаю» (ответа нет): `correct: false`, `expected` — правильный ответ в той же
+/// форме, что даёт [`check_answer`], `explanation` — `explain`; у `numeric` `fields` —
+/// `false` на каждое поле, у остальных пусто. Для повторения (T-402, ADR-34) и квизов (T-403).
+#[must_use]
+#[allow(clippy::todo)] // реализация — T-402.2
+pub fn reveal(item: &QuizItem) -> AnswerResult {
+    let _ = item;
+    todo!()
+}
+
 /// `explain` упражнения независимо от типа.
 fn explanation(item: &QuizItem) -> Option<LocalizedText> {
     match item {

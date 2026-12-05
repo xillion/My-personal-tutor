@@ -6,6 +6,7 @@
 //! Использование: `Db::open(path)?`, затем `db.profiles().list()?`,
 //! `db.settings().get(&SettingsScope::Global, "session.last_profile_id")?`.
 
+mod cards;
 mod clock;
 mod courses;
 mod db;
@@ -14,6 +15,7 @@ mod profiles;
 mod settings;
 mod vocab;
 
+pub use cards::{CardCounts, CardRow, Cards, ReviewLog, ReviewLogEntry, ReviewRecord};
 pub use clock::SystemClock;
 pub use courses::{CourseInstall, Courses, InstallReport};
 pub use db::{Db, SCHEMA_VERSION};

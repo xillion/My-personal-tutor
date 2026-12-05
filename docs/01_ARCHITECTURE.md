@@ -108,12 +108,17 @@ AudioPlayer (Svelte 5 class, .svelte.ts):
 
 ### 3.4 Изучение и повторение
 ```
-"Изучать" → cmd vocab_add(profile, uid) → создаются cards по шаблонам kind
-Повторение: cmd review_next(profile) → ReviewItem { card_id, quiz: QuizItemView }
-            cmd review_answer(card_id, answer, meta{duration_ms, hints, attempt})
-              → core::check_answer → core::srs::rating_from_outcome → fsrs → update card, log
-            ← AnswerResult { correct, expected, explanation } + nextDue в DTO повторения (T-402)
+"Изучать" → cmd vocab_add(profileId, uid, lessonId?) → VocabAddedDto; cards по templates_for
+Сводка:     cmd review_stats(profileId, utcOffsetMin) → ReviewStatsDto
+Повторение: cmd review_next(profileId, {nativeLang, utcOffsetMin}) → ReviewCardDto | null
+              { cardId, quiz: QuizItemViewDto, attempt, maxAttempts, isRepeat, progress }
+            cmd review_answer(profileId, cardId, answer | null («не знаю»), {durationMs, hintUsed})
+              → core::check_answer → SessionQueue::record_attempt
+              → (первый показ окончен) rating_from_outcome → Scheduler::review → Cards::record_review
+            ← ReviewAnswerDto { result: AnswerResultDto, retry, rating?, nextDueAtMs? }
+            cmd review_prompt_audio(profileId, cardId) → ArrayBuffer (listen; Blob URL)
 ```
+Сессия — в памяти `src-tauri`, одна на профиль; полный `QuizItem` остаётся в Rust (ADR-34).
 
 ### 3.5 Квиз урока / экзамен
 ```
@@ -141,7 +146,8 @@ cmd quiz_finish(session_id) → QuizSummary
   `switch` (проверка `never`), поэтому новый код без перевода ломает `pnpm check`.
 - Стартовый набор кодов (Фаза 0): `app.internal`, `app.invalid_argument` (T-002);
   `db.failed`, `db.not_found`, `db.migration_failed`, `profile.invalid_name` (T-006).
-  Новые коды добавляются вместе с командой, которой они нужны.
+  Новые коды добавляются вместе с командой, которой они нужны: `import.*` (T-201, ADR-31),
+  `review.session_expired` (T-402, ADR-34).
 - Результат команды в TS — `{ status: "ok", data } | { status: "error", error: AppError }`
   (`tauri-specta`); `client.ts` превращает его в `{ ok: true, data } | { ok: false, error }`.
 - Генерация, версии и правило чисел в DTO (≤ 2^53, время — unix ms как `number`) — ADR-23.

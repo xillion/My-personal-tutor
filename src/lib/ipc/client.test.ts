@@ -122,6 +122,7 @@ describe('errorMessage()', () => {
       'import.integrity': 'Файл курса повреждён или изменён после сборки. Скачайте его заново.',
       'import.bad_content': 'Файл курса повреждён: часть уроков не читается.',
       'import.downgrade': 'Уже установлена более новая версия этого курса.',
+      'review.session_expired': 'Эта тренировка закончилась. Давай начнём новую!',
     },
     en: {
       'app.internal': 'Oops, something went wrong. Please try again a little later.',
@@ -144,6 +145,7 @@ describe('errorMessage()', () => {
         'The course file is damaged or was changed after it was built. Download it again.',
       'import.bad_content': 'The course file is damaged: some lessons cannot be read.',
       'import.downgrade': 'A newer version of this course is already installed.',
+      'review.session_expired': 'This practice round has ended. Let’s start a new one!',
     },
   };
 

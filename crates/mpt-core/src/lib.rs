@@ -12,6 +12,7 @@ pub mod model;
 pub mod package;
 pub mod quiz;
 pub mod rng;
+pub mod srs;
 pub mod tokenize;
 pub mod validate;
 

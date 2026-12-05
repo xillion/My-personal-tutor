@@ -81,6 +81,72 @@ export const commands = {
 	 */
 	profileArchive: (id: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("profile_archive", { id }, options)),
 	/**
+	 *  Добавляет элемент установленного курса `uid` (`<course_id>/<entry_id>`) в словарь
+	 *  профиля (ADR-32 п. 2–3) и создаёт недостающие карточки по `cards::templates_for`.
+	 *  Идёт под замком библиотеки: медиа копируются из каталога курса.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `app.invalid_argument` (не каноничный `profile_id`), `db.not_found` (`profile`,
+	 *  `content_item`), `db.*`, `app.internal` (ФС).
+	 */
+	vocabAdd: (profileId: string, uid: string, lessonId: string | null, options?: InvokeOptions) => typedError<VocabAddedDto, AppError>(__TAURI_INVOKE("vocab_add", { profileId, uid, lessonId }, options)),
+	/**
+	 *  Удаляет запись словаря с карточками и журналом (каскад), убирает её из сессии
+	 *  повторения профиля и чистит медиа профиля.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `db.not_found` (`vocab_entry`, в т. ч. запись другого профиля), `db.*`.
+	 */
+	vocabRemove: (profileId: string, vocabId: DbId, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("vocab_remove", { profileId, vocabId }, options)),
+	/**
+	 *  Словарь профиля по времени добавления. `native_lang` — язык UI (BCP-47) для `gloss`.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `db.*`.
+	 */
+	vocabList: (profileId: string, nativeLang: string, options?: InvokeOptions) => typedError<VocabItemDto[], AppError>(__TAURI_INVOKE("vocab_list", { profileId, nativeLang }, options)),
+	/**
+	 *  Сводка на сегодня. Сессию не создаёт и не меняет.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `app.invalid_argument` (не каноничный `profile_id`), `db.*`.
+	 */
+	reviewStats: (profileId: string, utcOffsetMin: number, options?: InvokeOptions) => typedError<ReviewStatsDto, AppError>(__TAURI_INVOKE("review_stats", { profileId, utcOffsetMin }, options)),
+	/**
+	 *  Текущая карточка сессии повторения профиля; нет сессии или она окончена — строит новую
+	 *  по дневным лимитам. `None` — на сегодня всё. Повторный вызов без ответа возвращает ту же
+	 *  карточку с тем же видом.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `app.invalid_argument`, `db.*`.
+	 */
+	reviewNext: (profileId: string, context: ReviewContextDto, options?: InvokeOptions) => typedError<ReviewCardDto | null, AppError>(__TAURI_INVOKE("review_next", { profileId, context }, options)),
+	/**
+	 *  Ответ на текущую карточку; `answer: null` — «не знаю». Проверка — `quiz::check_answer`,
+	 *  на окончании первого показа — оценка, FSRS и запись `review_log` одной транзакцией.
+	 * 
+	 *  # Errors
+	 * 
+	 *  `review.session_expired` (нет сессии или `card_id` не текущая), `app.invalid_argument`
+	 *  (ответ не того типа или не из вида), `db.*`.
+	 */
+	reviewAnswer: (profileId: string, cardId: DbId, answer: AnswerDto | null, meta: ReviewAnswerMetaDto, options?: InvokeOptions) => typedError<ReviewAnswerDto, AppError>(__TAURI_INVOKE("review_answer", { profileId, cardId, answer, meta }, options)),
+	/**
+	 *  Аудио вопроса текущей карточки `listen` (медиа записи из `profiles/<id>/media`). Путь
+	 *  во фронтенд не уходит (ADR-32 п. 6); id записи — тоже (он и есть ответ).
+	 * 
+	 *  # Errors
+	 * 
+	 *  `review.session_expired` (карточка не текущая), `db.not_found` (нет аудио), `db.*`,
+	 *  `app.internal` (ФС).
+	 */
+	reviewPromptAudio: (profileId: string, cardId: DbId, options?: InvokeOptions) => typedError<ArrayBuffer, AppError>(__TAURI_INVOKE("review_prompt_audio", { profileId, cardId }, options)),
+	/**
 	 *  Значение настройки `key` в `scope` (`"global"` или id профиля); `null` — не задано.
 	 * 
 	 *  # Errors
@@ -118,6 +184,49 @@ export const commands = {
 };
 
 /* Types */
+/**  Ответ ребёнка (или правильный ответ в той же форме), tag `type`. */
+export type AnswerDto = 
+/**  Индекс варианта. */
+{ type: "single_choice"; 
+/**  С 0. */
+index: number } | 
+/**  Индексы вариантов. */
+{ type: "multi_choice"; 
+/**  С 0. */
+indices: number[] } | 
+/**  Текст. */
+{ type: "type_answer"; 
+/**  Как ввёл ребёнок. */
+text: string } | 
+/**  Плитки по порядку (тексты из вида). */
+{ type: "assemble"; 
+/**  Тексты плиток. */
+tokens: string[] } | 
+/**  Пары `[левое, правое]` (тексты из вида). */
+{ type: "match_pairs"; 
+/**  Пары. */
+pairs: ([string, string])[] } | 
+/**  Числа текстом, по полю. */
+{ type: "numeric"; 
+/**  Тексты. */
+values: string[] } | 
+/**  Индекс варианта. */
+{ type: "listen_choose"; 
+/**  С 0. */
+index: number };
+
+/**  Результат проверки. `expected`/`explanation` — `None`, пока положена ещё попытка. */
+export type AnswerResultDto = {
+	/**  Верно. */
+	correct: boolean,
+	/**  Правильный ответ (после последней попытки). */
+	expected: AnswerDto | null,
+	/**  Пояснение (после последней попытки). */
+	explanation: { [key in string]: string } | null,
+	/**  Верность полей `numeric`; у остальных типов пусто. */
+	fields: boolean[],
+};
+
 /**
  *  Ошибка команды Tauri: код, технический текст и необязательные структурированные детали.
  * 
@@ -176,7 +285,12 @@ export type AppErrorCode =
 /**  JSON содержимого курса некорректен. */
 "import.bad_content" | 
 /**  Установлена более новая версия курса. */
-"import.downgrade";
+"import.downgrade" | 
+/**
+ *  Сессии повторения профиля нет или карточка в ней не текущая (перезапуск приложения,
+ *  двойное нажатие): фронтенд молча зовёт `review_next` (ADR-34 п. 5).
+ */
+"review.session_expired";
 
 /**
  *  Сведения о приложении для экрана «О программе» и `/dev`.
@@ -198,6 +312,42 @@ export type AppInfoDto = {
 	/**  Время сборки, unix ms. В TS — `number` (ADR-23: значения < 2^53). */
 	builtAtMs: number,
 };
+
+/**  Шаблон карточки SRS. В TS — `"recognize" | "recall" | …`. */
+export type CardTemplateDto = 
+/**  Узнать: стимул — слово, выбрать перевод/определение. */
+"recognize" | 
+/**  Вспомнить: стимул — перевод/определение, ввести или выбрать слово. */
+"recall" | 
+/**  На слух. */
+"listen" | 
+/**  Формула → смысл. */
+"formula_meaning" | 
+/**  Смысл → формула. */
+"meaning_formula";
+
+/**
+ *  Id строки БД (`INTEGER PRIMARY KEY`) в аргументе команды: в TS — `number` (≤ 2^53,
+ *  ADR-23). Аргументы команд не принимают `#[specta(type = …)]`, поэтому — обёртка.
+ */
+export type DbId = number;
+
+/**  Вид записи. В TS — `"word" | "phrase" | …`. */
+export type EntryKindDto = 
+/**  Слово. */
+"word" | 
+/**  Фраза. */
+"phrase" | 
+/**  Термин. */
+"term" | 
+/**  Формула. */
+"formula" | 
+/**  Константа. */
+"constant" | 
+/**  Закон. */
+"law" | 
+/**  Определение. */
+"definition";
 
 /**  Итог импорта. В TS — `"installed" | "updated" | "unchanged"`. */
 export type ImportOutcomeDto = 
@@ -302,6 +452,17 @@ export type LibraryLessonDto = {
 	status: LessonStatusDto,
 };
 
+/**  Уровень усвоения (T-405: семечко → росток → куст → дерево). */
+export type MasteryDto = 
+/**  Ещё не повторялась. */
+"new" | 
+/**  Учится. */
+"learning" | 
+/**  Запоминается (стабильность ≥ 7 дней). */
+"young" | 
+/**  Выучено (стабильность ≥ 21 дня). */
+"mature";
+
 /**  Аргумент `profile_create`. Имя — как ввёл пользователь, нормализует хранилище. */
 export type NewProfileDto = {
 	/**  Имя до `trim`. */
@@ -311,6 +472,27 @@ export type NewProfileDto = {
 	/**  Уровень интерфейса. */
 	uiLevel: UiLevelDto,
 };
+
+/**  Поле ввода `numeric` без ответа. */
+export type NumericFieldViewDto = {
+	/**  Подпись поля. */
+	label: { [key in string]: string } | null,
+	/**  Единица измерения. */
+	unit: string | null,
+	/**  Требуемая запись. */
+	form: NumericFormDto,
+	/**  Требуется несократимая дробь. */
+	reduced: boolean,
+};
+
+/**  Требуемая запись числа. В TS — `"any" | "fraction" | "decimal"`. */
+export type NumericFormDto = 
+/**  Любая равная запись. */
+"any" | 
+/**  Дробь или смешанное число. */
+"fraction" | 
+/**  Десятичная запись. */
+"decimal";
 
 /**  Результат `platform_prepare_media`. */
 export type PlatformMediaDto = {
@@ -356,6 +538,143 @@ export type ProfilePatchDto = {
 	uiLevel?: UiLevelDto | null,
 };
 
+/**  Часть вида по типу упражнения, tag `type`. */
+export type QuizBodyViewDto = 
+/**  Один вариант. */
+{ type: "single_choice"; 
+/**  Варианты. */
+options: string[] } | 
+/**  Несколько вариантов. */
+{ type: "multi_choice"; 
+/**  Варианты. */
+options: string[] } | 
+/**  Ввод текста. */
+{ type: "type_answer" } | 
+/**  Сборка из плиток. */
+{ type: "assemble"; 
+/**  Плитки, перемешанные. */
+tiles: string[] } | 
+/**  Пары. */
+{ type: "match_pairs"; 
+/**  Левая колонка. */
+left: string[]; 
+/**  Правая колонка. */
+right: string[] } | 
+/**  Числа. */
+{ type: "numeric"; 
+/**  Поля. */
+fields: NumericFieldViewDto[] } | 
+/**  На слух. */
+{ type: "listen_choose"; 
+/**  Варианты. */
+options: string[] };
+
+/**  Упражнение для фронтенда (`QuizItemView`): без ответов, `targets`, `explain`. */
+export type QuizItemViewDto = {
+	/**  Id упражнения. */
+	id: string,
+	/**  Вопрос (может содержать инлайн `$…$`). */
+	prompt: { [key in string]: string } | null,
+	/**  Есть озвучка вопроса: звук — командой сессии (`review_prompt_audio`, T-403). */
+	hasPromptAudio: boolean,
+	/**  Подсказка. */
+	hint: { [key in string]: string } | null,
+	/**  Шаблон карточки; `None` — упражнение курса. */
+	template: CardTemplateDto | null,
+} & QuizBodyViewDto;
+
+/**  Оценка FSRS, выведенная из ответа (ADR-08). В TS — `"again" | "hard" | "good" | "easy"`. */
+export type RatingDto = 
+/**  Не вспомнил. */
+"again" | 
+/**  С трудом. */
+"hard" | 
+/**  Хорошо. */
+"good" | 
+/**  Легко. */
+"easy";
+
+/**  Результат `review_answer`. */
+export type ReviewAnswerDto = {
+	/**  Проверка. `expected`/`explanation` — только когда показ окончен (`retry == false`). */
+	result: AnswerResultDto,
+	/**  Неверно, есть ещё попытка: показать ту же карточку снова (без `review_next`). */
+	retry: boolean,
+	/**  Оценка, если это первый показ карточки в сессии и он окончен; повтор ошибки — `None`. */
+	rating: RatingDto | null,
+	/**  Новый срок карточки, если расписание изменилось. */
+	nextDueAtMs: number | null,
+};
+
+/**  Сведения об ответе от фронтенда. */
+export type ReviewAnswerMetaDto = {
+	/**  Время от показа до ответа, мс (только для `Easy`; обрезается до 10 минут). */
+	durationMs: number,
+	/**  Ребёнок открывал подсказку. */
+	hintUsed: boolean,
+};
+
+/**  Карточка к показу. */
+export type ReviewCardDto = {
+	/**  Id карточки — для `review_answer` и `review_prompt_audio`. */
+	cardId: number,
+	/**  Упражнение без ответов. */
+	quiz: QuizItemViewDto,
+	/**  Номер попытки, с 1. */
+	attempt: number,
+	/**  Попыток на показ. */
+	maxAttempts: number,
+	/**  Повтор после ошибки в этой сессии. */
+	isRepeat: boolean,
+	/**  Прогресс сессии. */
+	progress: ReviewProgressDto,
+};
+
+/**  Контекст ученика для сессии повторения. */
+export type ReviewContextDto = {
+	/**  Родной язык (язык UI, BCP-47): язык переводов в упражнениях. */
+	nativeLang: string,
+	/**
+	 *  Смещение местного времени от UTC, минут (`-new Date().getTimezoneOffset()`); граница
+	 *  суток для дневных лимитов. Обрезается до ±840.
+	 */
+	utcOffsetMin: number,
+};
+
+/**  Дневные лимиты профиля (настройки `srs.new_per_day`, `srs.reviews_per_day`). */
+export type ReviewLimitsDto = {
+	/**  Новых в день. */
+	newPerDay: number,
+	/**  Повторений в день. */
+	reviewsPerDay: number,
+};
+
+/**  Прогресс сессии: первые показы. */
+export type ReviewProgressDto = {
+	/**  Окончено. */
+	done: number,
+	/**  Всего. */
+	total: number,
+};
+
+/**  Сводка «на сегодня» для экрана «Тренировка». */
+export type ReviewStatsDto = {
+	/**  Повторений к показу сегодня: `min(просрочено, остаток лимита)`. */
+	dueToday: number,
+	/**  Новых к показу сегодня: `min(новых, остаток лимита)`. */
+	newToday: number,
+	/**  Повторено сегодня (без новых). */
+	reviewedToday: number,
+	/**  Новых изучено сегодня. */
+	learnedToday: number,
+	/**  Всего неприостановленных карточек. */
+	totalCards: number,
+	/**  Ближайший срок после «сейчас», если сегодня показывать нечего. */
+	nextDueAtMs: number | null,
+	/**  Действующие лимиты. */
+	limits: ReviewLimitsDto,
+};
+
 /**  Голос синтеза и его атрибуция (ADR-29): показывается на экране курса. */
 export type TtsVoiceCreditDto = {
 	/**  Id голоса. */
@@ -374,6 +693,56 @@ export type UiLevelDto =
 "middle" | 
 /**  Старший уровень. */
 "senior";
+
+/**  Итог добавления. В TS — `"created" | "merged" | "already_present"`. */
+export type VocabAddOutcomeDto = 
+/**  Новая запись. */
+"created" | 
+/**  Слово уже было из другого курса — добавлен источник. */
+"merged" | 
+/**  Этот элемент уже в словаре. */
+"already_present";
+
+/**  Результат `vocab_add`. */
+export type VocabAddedDto = {
+	/**  Id записи словаря. */
+	vocabId: number,
+	/**  Что произошло. */
+	outcome: VocabAddOutcomeDto,
+	/**  Сколько карточек создано (0 — все уже были). */
+	cardsCreated: number,
+};
+
+/**  Запись словаря ученика для экрана «Словарь». */
+export type VocabItemDto = {
+	/**  Id записи. */
+	id: number,
+	/**  Вид. */
+	kind: EntryKindDto,
+	/**  Язык слова/фразы (BCP-47); у прочих видов — `None`. */
+	lang: string | null,
+	/**  Заголовок. */
+	headword: string,
+	/**
+	 *  Краткое значение на `native_lang`: первый перевод (word, phrase), иначе определение;
+	 *  у формулы — `$latex$`. `None` — нет данных на этом языке.
+	 */
+	gloss: string | null,
+	/**  Есть аудио записи. */
+	hasAudio: boolean,
+	/**  Есть картинка записи. */
+	hasImage: boolean,
+	/**  Ученик правил запись. */
+	userEdited: boolean,
+	/**  Курс-источник данных; `None` — своё слово. */
+	originCourseId: string | null,
+	/**  Уровень усвоения по неприостановленным карточкам. */
+	mastery: MasteryDto,
+	/**  Ближайший срок повторения среди повторявшихся карточек, unix ms UTC. */
+	nextDueAtMs: number | null,
+	/**  Добавлено, unix ms UTC. */
+	addedAtMs: number,
+};
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

@@ -2,7 +2,7 @@
 //! `Vocab::add_from_course` (ADR-32 п. 4, 6).
 //!
 //! Медиа копируются до транзакции БД и не под замком БД; после `AlreadyPresent`/`Merged`
-//! профиль чистится по [`mpt_storage::Vocab::referenced_media`]. IPC-обёртки — T-402.
+//! профиль чистится по [`mpt_storage::Vocab::referenced_media`]. IPC-обёртки — [`crate::commands::vocab`].
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -13,8 +13,10 @@ use mpt_core::model::{CompiledLexicon, LexiconEntry, Manifest, VocabAddOutcome, 
 use mpt_storage::{CourseEntryAdd, CourseEntrySync, Db, EntryMedia, StorageError, VocabSyncReport};
 use uuid::Uuid;
 
+use crate::commands::vocab::{VocabAddedDto, VocabItemDto};
 use crate::error::{AppError, AppErrorCode};
 use crate::library::lock_db;
+use crate::review::ReviewSessions;
 use crate::vocab_media::ProfileMedia;
 
 /// Элемент установленного курса → медиа в профиль → `Vocab::add_from_course`.
@@ -88,6 +90,55 @@ pub fn add_from_course(
         tracing::debug!(profile_id, removed, "profile media swept after vocab add");
     }
     Ok(added)
+}
+
+/// [`add_from_course`] + недостающие карточки по `cards::templates_for(&entry.data)`
+/// (`Cards::ensure_for_entry`, также для `merged`/`already_present`) — `vocab_add`.
+///
+/// # Errors
+///
+/// Как у [`add_from_course`].
+#[allow(clippy::todo)] // реализация — T-402.4
+pub fn add_with_cards(
+    db: &Mutex<Db>,
+    clock: &dyn Clock,
+    media: &ProfileMedia,
+    profile_id: &str,
+    uid: &str,
+    lesson_id: Option<&str>,
+) -> Result<VocabAddedDto, AppError> {
+    let _ = (db, clock, media, profile_id, uid, lesson_id);
+    todo!()
+}
+
+/// `Vocab::remove`, затем `SessionQueue::remove_vocab` в сессии профиля и чистка медиа по
+/// `referenced_media` — `vocab_remove`.
+///
+/// # Errors
+///
+/// `app.invalid_argument`, `db.not_found` (`vocab_entry`), `db.*`.
+#[allow(clippy::todo)] // реализация — T-402.4
+pub fn remove(
+    db: &Db,
+    media: &ProfileMedia,
+    reviews: &ReviewSessions,
+    profile_id: &str,
+    vocab_id: i64,
+) -> Result<(), AppError> {
+    let _ = (db, media, reviews, profile_id, vocab_id);
+    todo!()
+}
+
+/// Словарь профиля для `vocab_list`: `Vocab::list` + `Cards::list` → `srs::mastery`,
+/// `gloss` на `native_lang`.
+///
+/// # Errors
+///
+/// `app.invalid_argument`, `db.*`.
+#[allow(clippy::todo)] // реализация — T-402.4
+pub fn list(db: &Db, profile_id: &str, native_lang: &str) -> Result<Vec<VocabItemDto>, AppError> {
+    let _ = (db, profile_id, native_lang);
+    todo!()
 }
 
 /// Синхронизация словаря ученика с новой версией установленного курса (ADR-32 п. 4).

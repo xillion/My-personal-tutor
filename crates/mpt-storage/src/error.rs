@@ -33,7 +33,7 @@ pub enum StorageError {
     /// Запись не найдена (или профиль архивный там, где нужен активный).
     #[error("{entity} not found: {id}")]
     NotFound {
-        /// Сущность: `"profile"`, `"course"`, `"vocab_entry"`, `"content_item"`.
+        /// Сущность: `"profile"`, `"course"`, `"vocab_entry"`, `"content_item"`, `"card"`.
         entity: &'static str,
         /// Искомый id.
         id: String,

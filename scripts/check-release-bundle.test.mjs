@@ -49,7 +49,7 @@ describe('findMarkers', () => {
 // Маркер, который исчез из исходников, молча делает гейт всегда зелёным (ревью T-007).
 describe('markers stay in sync with the sources they guard', () => {
   it('every forbidden marker still occurs in the guarded source file', () => {
-    const source = read('src/routes/dev/+page.svelte');
+    const source = [read('src/routes/dev/+page.svelte'), read('src/lib/ipc/client.ts')].join('\n');
     for (const marker of FORBIDDEN_MARKERS) expect(source).toContain(marker);
   });
 

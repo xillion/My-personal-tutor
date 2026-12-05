@@ -41,6 +41,8 @@ mpt-storage.workspace = true
 # Tauri CLI сверяет этот список фич с tauri.conf.json.
 tauri = { workspace = true, features = ["protocol-asset"] }
 tauri-specta.workspace = true
+# Диалог выбора `.mpt` (T-202, ADR-35); разрешение — только `dialog:allow-open`.
+tauri-plugin-dialog.workspace = true
 specta.workspace = true
 specta-typescript.workspace = true
 serde.workspace = true

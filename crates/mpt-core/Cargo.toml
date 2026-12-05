@@ -12,6 +12,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# Планировщик интервального повторения (ADR-08, ADR-34).
+fsrs.workspace = true
 pulldown-cmark.workspace = true
 schemars.workspace = true
 serde.workspace = true

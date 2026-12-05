@@ -320,6 +320,26 @@ impl<'c> Courses<'c> {
         Ok(Some((course, entry)))
     }
 
+    /// Активные элементы установленных курсов `course_ids` вида `kind` (и языка `lang`,
+    /// сравнение `IS`) — второй ярус дистракторов карточек (ADR-32, ADR-33 п. 6, T-402).
+    /// Курсы `removed` и элементы `retired` не попадают; порядок — `course_id`, `entry_id`;
+    /// не больше `limit`.
+    ///
+    /// # Errors
+    ///
+    /// `Sqlite`; `Corrupt` — `data_json` не разбирается.
+    #[allow(clippy::todo)] // реализация — T-402.3
+    pub fn active_entries(
+        &self,
+        course_ids: &[&str],
+        kind: EntryKind,
+        lang: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<LexiconEntry>, StorageError> {
+        let _ = (course_ids, kind, lang, limit);
+        todo!()
+    }
+
     /// Статусы уроков курса у профиля: только уроки со строкой в `lesson_progress`
     /// (отсутствующий ключ = `LessonProgressStatus::New`). Профиль не проверяется.
     ///

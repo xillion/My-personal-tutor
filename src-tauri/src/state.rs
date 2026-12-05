@@ -11,6 +11,7 @@ use mpt_importer::CourseLayout;
 use mpt_storage::Db;
 
 use crate::error::{AppError, AppErrorCode};
+use crate::review::{ReviewSessions, SharedReviewSessions};
 use crate::vocab_media::ProfileMedia;
 
 /// Имя файла БД в каталоге данных приложения.
@@ -48,6 +49,8 @@ pub struct AppState {
     media: ProfileMedia,
     /// Сериализует импорт и удаление курсов (замок БД на них не удерживается).
     library_lock: Arc<Mutex<()>>,
+    /// Сессии повторения по профилям (T-402, ADR-34 п. 4).
+    reviews: SharedReviewSessions,
 }
 
 impl AppState {
@@ -63,6 +66,7 @@ impl AppState {
             layout,
             media,
             library_lock: Arc::new(Mutex::new(())),
+            reviews: Arc::new(ReviewSessions::default()),
         }
     }
 
@@ -99,6 +103,12 @@ impl AppState {
     #[must_use]
     pub fn media(&self) -> &ProfileMedia {
         &self.media
+    }
+
+    /// Сессии повторения (в памяти, по профилям).
+    #[must_use]
+    pub fn reviews(&self) -> &SharedReviewSessions {
+        &self.reviews
     }
 
     /// Выполняет `f` с БД и часами в `spawn_blocking` под замком.

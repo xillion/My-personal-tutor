@@ -64,6 +64,10 @@ pub enum AppErrorCode {
     /// Установлена более новая версия курса.
     #[serde(rename = "import.downgrade")]
     ImportDowngrade,
+    /// Сессии повторения профиля нет или карточка в ней не текущая (перезапуск приложения,
+    /// двойное нажатие): фронтенд молча зовёт `review_next` (ADR-34 п. 5).
+    #[serde(rename = "review.session_expired")]
+    ReviewSessionExpired,
 }
 
 impl AppErrorCode {
@@ -87,6 +91,7 @@ impl AppErrorCode {
             Self::ImportIntegrity => "import.integrity",
             Self::ImportBadContent => "import.bad_content",
             Self::ImportDowngrade => "import.downgrade",
+            Self::ReviewSessionExpired => "review.session_expired",
         }
     }
 }
@@ -322,6 +327,7 @@ mod tests {
             AppErrorCode::ImportIntegrity,
             AppErrorCode::ImportBadContent,
             AppErrorCode::ImportDowngrade,
+            AppErrorCode::ReviewSessionExpired,
         ] {
             assert_eq!(serde_json::to_value(code).unwrap(), json!(code.as_str()));
         }

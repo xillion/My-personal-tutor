@@ -15,8 +15,11 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** `ping-output` — `data-testid` вывода `app_ping` на `/dev` (смоук E2E). */
-export const FORBIDDEN_MARKERS = ['ping-output'];
+/**
+ * `ping-output` — `data-testid` вывода `app_ping` на `/dev` (смоук E2E); `__MPT_E2E_PICK__` —
+ * подмена диалога выбора файла в E2E (`pickCoursePackage`, `src/lib/ipc/client.ts`, ADR-35).
+ */
+export const FORBIDDEN_MARKERS = ['ping-output', '__MPT_E2E_PICK__'];
 /** Маркеры страниц автора, которые обязаны быть в любой сборке. */
 export const REQUIRED_MARKERS = ['showcase-buttons', 'platform-stand'];
 

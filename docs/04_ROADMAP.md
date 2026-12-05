@@ -687,8 +687,13 @@ Fedora, в AppImage и на Windows 10, на слух совпадает — ADR
 Зависит от: T-005, T-201
 - Импорт через `tauri-plugin-dialog` (за ParentGate), карточки курсов, список уроков с прогрессом,
   удаление, пустое состояние, ошибки импорта человеческим языком.
+- Контракт (architect, 2026-12-06): ADR-35; плагин `=2.8.4`, capability `dialog:allow-open`,
+  `client.ts`: `pickCoursePackage`, `libraryImport` (канал прогресса), `libraryList`,
+  `libraryRemove`; E2E-подмена диалога `window.__MPT_E2E_PICK__` только в `build-e2e`.
 
-Приёмка: компонентные тесты с `mockIPC`; ручная проверка импорта обоих эталонных пакетов.
+Приёмка: компонентные тесты с `mockIPC`; E2E: импорт обоих эталонных пакетов
+(`tests/e2e/fixtures/courses/sample-*.mpt`) через UI за ParentGate, удаление;
+`pnpm check:release-bundle` без `__MPT_E2E_PICK__`; ручная проверка нативного диалога.
 
 ### [ ] T-203 Dev-режим авторов — `content-pipeline` + `svelte-ui` · M (можно отложить)
 Зависит от: T-201, T-302
@@ -855,13 +860,52 @@ seed 0..200; одинаковый seed — одинаковый вид; `cargo t
 - *После T-401 (в T-104/`mptc check` или отдельной задачей):* ошибка `lexicon.card_not_applicable`
   для `cards`, неприменимых к `kind` (`cards::is_applicable`).
 
-### [ ] T-402 SRS-движок — `rust-core` · M
+### [~] T-402 SRS-движок — `rust-core` · M (разбита на T-402.1–T-402.4)
 Зависит от: T-003, T-401, T-400
 - Обёртка над `fsrs`, `rating_from_outcome` (ADR-08), дневные лимиты, очередь сессии с повтором ошибок.
 - Репозитории `cards`, `review_log` (словарь — `Vocab`, T-400); трейт `Clock`.
 - Команды `vocab_add/remove/list`, `review_stats`, `review_next`, `review_answer`.
 
 Приёмка: симуляция 30 дней (см. `05_TESTING.md`); изоляция профилей.
+
+#### [x] T-402.1 Контракт — `architect` · S
+- ADR-34; `fsrs = "=6.6.2"`; модуль `mpt_core::srs` (+ `queue`), `mpt_storage::{Cards,
+  ReviewLog, CardRow, CardCounts, ReviewRecord, ReviewLogEntry}`, `Db::cards()/review_log()`, `Courses::active_entries`, `quiz::reveal`;
+  команды `vocab_*`, `review_*` (+ `review_prompt_audio`), DTO `commands::{vocab, review,
+  quiz_dto}`, `DbId`, `AppState::reviews`, код `review.session_expired` (i18n ru/en); всё с
+  `todo!()`; `03_DATA_MODEL.md` «Контракт SRS», `01_ARCHITECTURE.md` §3.4.
+
+#### [ ] T-402.2 Ядро SRS — `dsh` · M
+Зависит от: T-402.1
+- `mpt_core::srs`: `rating_from_outcome`, `median_ms`, `Scheduler::review`, `elapsed_days`,
+  `day_start_ms`, `mastery`, `SessionQueue` (ADR-34 п. 1–4); `quiz::reveal` («не знаю»).
+
+Приёмка: табличный тест ADR-08 (все строки + граница медианы, < 5 образцов); симуляция 30 дней
+с `FixedClock` (`05_TESTING.md`): при верных ответах интервалы не убывают и растут, ошибка
+даёт `Again` и интервал меньше прежнего, `lapses + 1`; очередь: повтор через 3–5 карточек,
+лимит повторов, соседство записей, лимиты новых/повторений, детерминированность при seed;
+`day_start_ms` для ±840 и отрицательного времени; `cargo test -p mpt-core`, clippy `-D warnings`.
+
+#### [ ] T-402.3 Репозитории `cards`, `review_log` — `dsh` · M
+Зависит от: T-402.2
+- `Cards::{ensure_for_entry, get, due, new_cards, list, counts, record_review}`,
+  `ReviewLog::{day_counts, recent_durations, for_card}`, `Courses::active_entries` по
+  «Контракту SRS».
+
+Приёмка: тесты на in-memory БД: изоляция профилей во всех методах (чужая карточка —
+`NotFound`, чужие строки не считаются), идемпотентность `ensure_for_entry`, атомарность
+`record_review`, `day_counts` на границе суток, `Corrupt` при одной `NULL`; интеграционная
+симуляция 30 дней через `Scheduler` + `Cards`; `cargo test -p mpt-storage`, clippy.
+
+#### [ ] T-402.4 Команды и сессии — `dsh` · M
+Зависит от: T-402.3
+- `src-tauri`: `review::{stats, next, answer, prompt_audio}`, `vocab::{add_with_cards,
+  remove, list}`, преобразования `quiz_dto`.
+
+Приёмка: тесты сессии на `AppState` с `FixedClock` и in-memory БД: в JSON `review_next` нет
+ответа (правило 6) до последней попытки; повтор ошибки; `review.session_expired`; профиль B не
+видит и не отвечает на карточки профиля A; `vocab_remove` убирает карточки из сессии; JSON
+DTO = JSON типов ядра (`quiz_dto`); `just check` зелёный.
 
 ### [ ] T-403 Сессии квизов и экзамены — `rust-core` · M
 Зависит от: T-401, T-201

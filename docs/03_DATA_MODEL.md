@@ -193,6 +193,30 @@ CourseEntrySync, CourseSyncTarget, EntryMedia, VocabEdit, VocabSyncReport}` (`Db
 - Файлы: `<app_data>/profiles/<profile_id>/media/` — модуль `src-tauri/src/vocab_media.rs`
   (T-400.3); байты медиа во фронтенд — через IPC (Blob URL).
 
+## Контракт SRS (T-402, ADR-34)
+
+Код: `mpt-core::srs::{Scheduler, CardState, MemoryState, Scheduled, Rating, ReviewOutcome,
+rating_from_outcome, median_ms, elapsed_days, day_start_ms, DailyLimits, DayCounts,
+ReviewLogOutcome, Mastery, mastery, SessionQueue, QueueCard, QueueSlot, Step, QueueError}`,
+`mpt-storage::{Cards, CardRow, CardCounts, ReviewRecord, ReviewLog, ReviewLogEntry}`
+(`Db::cards()`, `Db::review_log()`), `Courses::active_entries` (второй ярус дистракторов).
+Схема не меняется.
+
+- `cards`: `stability`/`difficulty` обе `NULL` — новая (`CardState.memory = None`); одна
+  `NULL` — `Corrupt`. `template` — `CardTemplate::as_str`, неизвестная строка — `Corrupt`.
+  `due`/`last_review` — unix ms. `reps` — первые показы в сессиях, `lapses` — `Again` у
+  неновой.
+- `review_log`: `rating` 1–4 (`Rating::as_i64`), `elapsed_days` — целые сутки с прошлого
+  повторения (новая — 0), `duration_ms` — до 600 000, `outcome_json` —
+  `ReviewLogOutcome {correct, attempts, hints, answer}` (`answer: null` — «не знаю»). Пишутся
+  только первые показы сессии; повторы ошибок — нет.
+- Изоляция: все методы фильтруют по `profile_id` (у `review_log` — через `cards`); карточка
+  другого профиля — `NotFound { entity: "card" }`, запись — `"vocab_entry"`.
+- `Cards::ensure_for_entry` — `INSERT OR IGNORE` по `UNIQUE (profile_id, vocab_id, template)`,
+  `due = now`. `record_review` — одна транзакция: `UPDATE cards` + `INSERT review_log`.
+- Настройки профиля: `srs.new_per_day` (10, 0…100), `srs.reviews_per_day` (50, 0…500) —
+  JSON-число; иное — значение по умолчанию.
+
 Таблицы следующих фаз (отдельными миграциями): `ai_items` (сгенерированные вопросы, жалобы),
 `game_sessions`, `stroke_samples` (по согласию — для улучшения шаблонов).
 

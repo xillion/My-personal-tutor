@@ -16,6 +16,7 @@
   "error_import_integrity": "The course file is damaged or was changed after it was built. Download it again.",
   "error_import_bad_content": "The course file is damaged: some lessons cannot be read.",
   "error_import_downgrade": "A newer version of this course is already installed.",
+  "error_review_session_expired": "This practice round has ended. Let’s start a new one!",
   "author_title": "For authors",
   "author_intro": "Tools for course authors and platform checks.",
   "author_tool_ui_title": "UI showcase",
