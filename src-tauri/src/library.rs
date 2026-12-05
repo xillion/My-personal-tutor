@@ -189,7 +189,10 @@ pub fn remove(
     Ok(())
 }
 
-/// Уборка при запуске: `mpt_importer::sweep` с `install_path` установленных курсов.
+/// Уборка при запуске: `mpt_importer::sweep`, сохраняя каталоги версий установленных курсов.
+/// Каталог строится из id, версии и `content_hash` строки БД, а не из сохранённого
+/// `install_path`: тот же каталог данных бывает доступен под другим написанием пути
+/// (`/home` и `/var/home`), а путь не в UTF-8 после `to_string_lossy` с диском не совпадёт.
 ///
 /// # Errors
 ///
@@ -199,7 +202,10 @@ pub fn sweep(db: &Db, layout: &CourseLayout) -> Result<SweepReport, AppError> {
         .courses()
         .list()?
         .iter()
-        .map(|course| PathBuf::from(&course.install_path))
+        .map(|course| {
+            let manifest = &course.manifest;
+            layout.install_dir(&manifest.id, &manifest.version, &manifest.content_hash)
+        })
         .collect();
     Ok(mpt_importer::sweep(layout, &keep))
 }
@@ -658,6 +664,29 @@ mod tests {
         assert!(installed.is_dir(), "installed dir must be kept");
         assert!(!staging_leftover.exists(), "staging must be swept");
         assert!(sweep.removed.contains(&orphan));
+    }
+
+    #[test]
+    fn sweep_keeps_installed_dir_when_stored_path_is_spelled_differently() {
+        let ctx = Context::new_file("sweep-alias");
+        let report = ctx.import("sample-math.mpt").expect("import sample-math");
+        let installed = PathBuf::from(&report.course.install_path);
+        // Тот же каталог данных под другим написанием (`/home` и `/var/home`).
+        {
+            let conn = rusqlite::Connection::open(ctx.db_path()).expect("open db");
+            conn.execute(
+                "UPDATE courses SET install_path = '/elsewhere/' || install_path",
+                [],
+            )
+            .expect("rewrite install_path");
+        }
+
+        {
+            let db = ctx.db.lock().expect("lock db");
+            sweep(&db, &ctx.layout).expect("sweep");
+        }
+
+        assert!(installed.is_dir(), "installed dir must survive sweep");
     }
 
     #[test]

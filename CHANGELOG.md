@@ -122,6 +122,11 @@
   (со звуком) и AppImage со встроенным GStreamer на системе без плагинов GStreamer; караоке
   отстаёт от звука в пределах кадра (p95 15 мс). Караоке стенда играет через Blob URL: `<audio>`
   по asset-протоколу на WebKitGTK не работает (MediaError 4).
+- Импорт курсов (T-201, ADR-31): `mpt-importer` — проверка пакета (лимиты против zip-бомб по
+  заголовкам и фактическим байтам, белый список путей, SHA-256 файлов и `content_hash`),
+  атомарная установка с откатом и уборкой при запуске; `mpt-storage::Courses`; команды
+  `library_import` (ход импорта — `Channel`), `library_list`, `library_remove` (прогресс
+  сохраняется). Понижение версии курса запрещено. Импорт эталонного курса < 2 с.
 - Каркас E2E (T-007): WebdriverIO (standalone `webdriverio`, dev) + `tauri-driver` + `node:test`
   в `tests/e2e/`; смоук — окно, переход на `/dev`, ответ `app_ping` (Unicode, повтор, пустое
   сообщение), песочница XDG-каталогов на Linux. `just build-e2e` (debug, `--no-bundle`,

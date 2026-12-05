@@ -872,3 +872,14 @@ fn check_upgrade_rejects_invalid_versions() {
         Err(ImportError::BadManifest(_))
     ));
 }
+
+#[test]
+fn rejects_lesson_id_that_is_a_reserved_windows_name() {
+    let dir = TempDir::new();
+    let mut builder = PackageBuilder::new();
+    builder.manifest()["lessons"][0]["id"] = serde_json::json!("con");
+    builder.manifest()["lessons"][0]["file"] = serde_json::json!("lessons/con.json");
+    let detail = bad_manifest(stage_err(&builder, &dir, &Limits::default()));
+    assert!(detail.contains("reserved Windows name"), "{detail}");
+    assert_staging_empty(&dir);
+}

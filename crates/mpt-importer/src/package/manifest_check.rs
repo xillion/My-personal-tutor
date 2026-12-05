@@ -131,6 +131,11 @@ pub(crate) fn validate(manifest: &Manifest) -> Result<(), ImportError> {
 }
 
 fn check_id(id: &str, what: &str) -> Result<(), ImportError> {
+    // Id урока/экзамена — имя файла `lessons/<id>.json`: зарезервированное имя Windows
+    // (`con`, `nul`, …) там не записывается, курс установился бы битым.
+    if is_reserved_windows_name(id) {
+        return Err(bad(format!("{what} id {id:?} is a reserved Windows name")));
+    }
     if is_valid_id(id) {
         Ok(())
     } else {
