@@ -405,6 +405,113 @@ mod tests {
         }
     }
 
+    fn mapped_import(err: ImportError) -> (AppErrorCode, Option<serde_json::Value>) {
+        let app = AppError::from(err);
+        assert!(!app.message.is_empty());
+        (app.code, app.details)
+    }
+
+    #[test]
+    fn maps_import_errors_to_ipc_codes_and_details() {
+        let io = |kind| ImportError::Io {
+            context: "open_package",
+            source: std::io::Error::new(kind, "io failure"),
+        };
+        let cases = vec![
+            (
+                io(std::io::ErrorKind::NotFound),
+                AppErrorCode::ImportIoFailed,
+                Some(json!({ "context": "open_package", "kind": "not_found" })),
+            ),
+            (
+                io(std::io::ErrorKind::PermissionDenied),
+                AppErrorCode::ImportIoFailed,
+                Some(json!({ "context": "open_package", "kind": "permission_denied" })),
+            ),
+            (
+                io(std::io::ErrorKind::StorageFull),
+                AppErrorCode::ImportIoFailed,
+                Some(json!({ "context": "open_package", "kind": "storage_full" })),
+            ),
+            (
+                io(std::io::ErrorKind::Other),
+                AppErrorCode::ImportIoFailed,
+                Some(json!({ "context": "open_package", "kind": "other" })),
+            ),
+            (
+                ImportError::NotAPackage("bad zip".to_owned()),
+                AppErrorCode::ImportNotAPackage,
+                None,
+            ),
+            (
+                ImportError::LimitExceeded {
+                    limit: mpt_importer::LimitKind::ArchiveSize,
+                    actual: 600,
+                    max: 512,
+                },
+                AppErrorCode::ImportTooLarge,
+                Some(json!({ "limit": "archive_size", "actual": 600, "max": 512 })),
+            ),
+            (
+                ImportError::UnsafeEntry {
+                    path: "../evil".to_owned(),
+                    issue: mpt_importer::EntryIssue::Traversal,
+                },
+                AppErrorCode::ImportUnsafeEntry,
+                Some(json!({ "path": "../evil", "issue": "traversal" })),
+            ),
+            (
+                ImportError::BadManifest("no manifest".to_owned()),
+                AppErrorCode::ImportBadManifest,
+                None,
+            ),
+            (
+                ImportError::UnsupportedFormat {
+                    found: 2,
+                    min: 1,
+                    max: 1,
+                },
+                AppErrorCode::ImportUnsupportedFormat,
+                Some(json!({ "found": 2, "min": 1, "max": 1 })),
+            ),
+            (
+                ImportError::AppTooOld {
+                    required: "0.2.0".to_owned(),
+                    current: "0.1.0".to_owned(),
+                },
+                AppErrorCode::ImportAppTooOld,
+                Some(json!({ "required": "0.2.0", "current": "0.1.0" })),
+            ),
+            (
+                ImportError::Integrity {
+                    path: "lexicon.json".to_owned(),
+                    issue: mpt_importer::IntegrityIssue::HashMismatch,
+                },
+                AppErrorCode::ImportIntegrity,
+                Some(json!({ "path": "lexicon.json", "issue": "hash_mismatch" })),
+            ),
+            (
+                ImportError::BadContent {
+                    path: "lessons/park.json".to_owned(),
+                    detail: "unknown field".to_owned(),
+                },
+                AppErrorCode::ImportBadContent,
+                Some(json!({ "path": "lessons/park.json" })),
+            ),
+            (
+                ImportError::Downgrade {
+                    installed: "0.1.0".to_owned(),
+                    incoming: "0.0.9".to_owned(),
+                },
+                AppErrorCode::ImportDowngrade,
+                Some(json!({ "installed": "0.1.0", "incoming": "0.0.9" })),
+            ),
+        ];
+        for (err, code, details) in cases {
+            assert_eq!(mapped_import(err), (code, details));
+        }
+    }
+
     /// Настоящая ошибка SQLite: запрос к несуществующей таблице.
     fn rusqlite_error() -> rusqlite::Error {
         let conn = rusqlite::Connection::open_in_memory().unwrap();

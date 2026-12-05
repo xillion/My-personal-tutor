@@ -98,10 +98,25 @@ pub fn run() -> tauri::Result<()> {
             builder.mount_events(app);
             // Без каталога данных не работают ни БД, ни asset-scope: `setup` падает.
             let paths = AppPaths::new(app.path().app_data_dir()?);
-            app.manage(AppState::open(
-                paths,
-                std::sync::Arc::new(mpt_storage::SystemClock),
-            ));
+            let state = AppState::open(paths, std::sync::Arc::new(mpt_storage::SystemClock));
+            // Уборка до показа окон: остатки прерванных импортов и удалённых версий.
+            let sweep = tauri::async_runtime::block_on(state.with_library(|db, _, layout| {
+                let db = library::lock_db(db);
+                library::sweep(&db, layout)
+            }));
+            app.manage(state);
+            match sweep {
+                Ok(report) => tracing::debug!(
+                    removed = report.removed.len(),
+                    failed = report.failed.len(),
+                    "library swept at startup"
+                ),
+                Err(err) => tracing::warn!(
+                    code = %err.code,
+                    error = %err.message,
+                    "library sweep failed; continuing startup"
+                ),
+            }
             Ok(())
         })
         .run(context())

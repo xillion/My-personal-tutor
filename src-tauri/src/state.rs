@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use mpt_core::clock::Clock;
+use mpt_importer::CourseLayout;
 use mpt_storage::Db;
 
 use crate::error::{AppError, AppErrorCode};
@@ -40,16 +41,23 @@ pub struct AppState {
     clock: Arc<dyn Clock>,
     /// Каталог данных и файл БД.
     paths: AppPaths,
+    /// Раскладка курсов на диске (`courses/`, `import-staging/`).
+    layout: CourseLayout,
+    /// Сериализует импорт и удаление курсов (замок БД на них не удерживается).
+    library_lock: Arc<Mutex<()>>,
 }
 
 impl AppState {
     /// Состояние из уже открытой (или не открывшейся) БД.
     #[must_use]
     pub fn new(db: Result<Db, AppError>, clock: Arc<dyn Clock>, paths: AppPaths) -> Self {
+        let layout = CourseLayout::new(&paths.data_dir);
         Self {
             db: db.map(|db| Arc::new(Mutex::new(db))),
             clock,
             paths,
+            layout,
+            library_lock: Arc::new(Mutex::new(())),
         }
     }
 
@@ -76,6 +84,12 @@ impl AppState {
         &self.paths
     }
 
+    /// Раскладка курсов на диске.
+    #[must_use]
+    pub fn layout(&self) -> &CourseLayout {
+        &self.layout
+    }
+
     /// Выполняет `f` с БД и часами в `spawn_blocking` под замком.
     ///
     /// Отравленный замок снимается (`into_inner`) с предупреждением: транзакция `rusqlite`
@@ -96,6 +110,35 @@ impl AppState {
                 poisoned.into_inner()
             });
             f(&guard, clock.as_ref())
+        })
+        .await?
+    }
+
+    /// Выполняет `f` с БД, часами и раскладкой курсов в `spawn_blocking` под замком библиотеки.
+    ///
+    /// Замок библиотеки сериализует импорт и удаление (один за раз); замок БД внутри `f`
+    /// берётся только на чтение строки курса и транзакцию, не на распаковку. Отравленные
+    /// замки снимаются с предупреждением — как в [`AppState::with_db`].
+    ///
+    /// # Errors
+    ///
+    /// Сохранённая ошибка открытия БД, ошибка `f` или `app.internal`, если задача упала.
+    pub async fn with_library<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(&Mutex<Db>, &dyn Clock, &CourseLayout) -> Result<T, AppError> + Send + 'static,
+    ) -> Result<T, AppError> {
+        let db = self.db.clone()?;
+        let clock = Arc::clone(&self.clock);
+        let layout = self.layout.clone();
+        let library_lock = Arc::clone(&self.library_lock);
+        tauri::async_runtime::spawn_blocking(move || {
+            let _library = library_lock
+                .lock()
+                .unwrap_or_else(|poisoned: PoisonError<_>| {
+                    tracing::warn!("library mutex was poisoned by a panic; recovering");
+                    poisoned.into_inner()
+                });
+            f(db.as_ref(), clock.as_ref(), &layout)
         })
         .await?
     }
@@ -149,6 +192,49 @@ mod tests {
             .with_details(serde_json::json!({ "reason": "migration" }));
         let state = AppState::new(Err(stored.clone()), clock(), paths());
         let got = tauri::async_runtime::block_on(state.with_db(|_, _| Ok(())));
+        assert_eq!(got, Err(stored));
+    }
+
+    #[test]
+    fn layout_is_derived_from_data_dir() {
+        let state = AppState::new(Ok(Db::open_in_memory().unwrap()), clock(), paths());
+        assert_eq!(
+            state.layout().courses_dir(),
+            Path::new("/data").join("courses")
+        );
+        assert_eq!(
+            state.layout().staging_dir(),
+            Path::new("/data").join("import-staging")
+        );
+    }
+
+    #[test]
+    fn with_library_provides_db_clock_and_layout() {
+        let state = AppState::new(Ok(Db::open_in_memory().unwrap()), clock(), paths());
+        let got = tauri::async_runtime::block_on(state.with_library(|db, clock, layout| {
+            let db = db.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            Ok((
+                db.schema_version()?,
+                clock.now_ms(),
+                layout.courses_dir().to_path_buf(),
+            ))
+        }));
+        assert_eq!(
+            got,
+            Ok((
+                mpt_storage::SCHEMA_VERSION,
+                1_700_000_000_000,
+                Path::new("/data").join("courses")
+            ))
+        );
+    }
+
+    #[test]
+    fn with_library_returns_stored_open_error() {
+        let stored = AppError::new(AppErrorCode::DbMigrationFailed, "too new")
+            .with_details(serde_json::json!({ "reason": "migration" }));
+        let state = AppState::new(Err(stored.clone()), clock(), paths());
+        let got = tauri::async_runtime::block_on(state.with_library(|_, _, _| Ok(())));
         assert_eq!(got, Err(stored));
     }
 

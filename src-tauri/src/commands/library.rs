@@ -3,11 +3,15 @@
 //! Контракт — `docs/01_ARCHITECTURE.md` §4.2, ADR-31. Логика — [`crate::library`].
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
+use mpt_core::model::{InstalledCourse, LessonProgressStatus, TtsVoiceCredit};
+use mpt_importer::{ImportPhase, ImportProgress, Limits};
 use serde::Serialize;
 use tauri::ipc::Channel;
 
 use crate::error::AppError;
+use crate::library::{self, ImportOutcome, ImportReport, LibraryEntry};
 use crate::state::AppState;
 
 /// Этап импорта. В TS — `"checking" | "extracting" | "verifying" | "installing"`.
@@ -136,6 +140,119 @@ pub struct ImportResultDto {
     pub retired_lessons: u32,
 }
 
+impl From<ImportProgress> for ImportProgressDto {
+    fn from(progress: ImportProgress) -> Self {
+        let phase = match progress.phase {
+            ImportPhase::Checking => ImportPhaseDto::Checking,
+            ImportPhase::Extracting => ImportPhaseDto::Extracting,
+            ImportPhase::Verifying => ImportPhaseDto::Verifying,
+            ImportPhase::Installing => ImportPhaseDto::Installing,
+        };
+        Self {
+            phase,
+            done: progress.done,
+            total: progress.total,
+        }
+    }
+}
+
+impl From<ImportOutcome> for ImportOutcomeDto {
+    fn from(outcome: ImportOutcome) -> Self {
+        match outcome {
+            ImportOutcome::Installed => Self::Installed,
+            ImportOutcome::Updated => Self::Updated,
+            ImportOutcome::Unchanged => Self::Unchanged,
+        }
+    }
+}
+
+impl From<LessonProgressStatus> for LessonStatusDto {
+    fn from(status: LessonProgressStatus) -> Self {
+        match status {
+            LessonProgressStatus::New => Self::New,
+            LessonProgressStatus::Started => Self::Started,
+            LessonProgressStatus::Completed => Self::Completed,
+        }
+    }
+}
+
+impl From<TtsVoiceCredit> for TtsVoiceCreditDto {
+    fn from(voice: TtsVoiceCredit) -> Self {
+        Self {
+            id: voice.id,
+            license: voice.license,
+            attribution: voice.attribution,
+        }
+    }
+}
+
+impl From<InstalledCourse> for LibraryCourseDto {
+    fn from(course: InstalledCourse) -> Self {
+        course_dto(course, &BTreeMap::new())
+    }
+}
+
+impl From<LibraryEntry> for LibraryCourseDto {
+    fn from(entry: LibraryEntry) -> Self {
+        course_dto(entry.course, &entry.lesson_statuses)
+    }
+}
+
+impl From<ImportReport> for ImportResultDto {
+    fn from(report: ImportReport) -> Self {
+        Self {
+            course: report.course.into(),
+            outcome: report.outcome.into(),
+            retired_items: report.retired_items,
+            retired_lessons: report.retired_lessons,
+        }
+    }
+}
+
+/// Поля `LibraryCourseDto` из манифеста; уроки — в порядке манифеста, статус — из карты.
+fn course_dto(
+    course: InstalledCourse,
+    statuses: &BTreeMap<String, LessonProgressStatus>,
+) -> LibraryCourseDto {
+    let manifest = course.manifest;
+    let lessons = manifest
+        .lessons
+        .iter()
+        .map(|lesson| LibraryLessonDto {
+            id: lesson.id.clone(),
+            title: lesson.title.clone(),
+            status: statuses.get(&lesson.id).copied().unwrap_or_default().into(),
+        })
+        .collect();
+    LibraryCourseDto {
+        id: manifest.id,
+        version: manifest.version,
+        title: manifest.title,
+        subject: manifest.subject,
+        content_lang: manifest.content_lang,
+        ui_lang: manifest.ui_lang,
+        age_min: manifest.age[0],
+        age_max: manifest.age[1],
+        license: manifest.license,
+        authors: manifest.authors,
+        tts_voices: manifest.tts_voices.into_iter().map(Into::into).collect(),
+        lessons,
+        installed_at_ms: course.installed_at_ms,
+        updated_at_ms: course.updated_at_ms,
+    }
+}
+
+/// Проверяет, что `path` — абсолютный путь к пакету (иначе `app.invalid_argument`).
+fn package_path(path: &str) -> Result<PathBuf, AppError> {
+    let path = PathBuf::from(path);
+    if path.is_absolute() {
+        Ok(path)
+    } else {
+        Err(AppError::invalid_argument("package path must be absolute")
+            .with_details(serde_json::json!({ "field": "path" })))
+    }
+}
+
 /// Импортирует пакет `.mpt` по абсолютному пути `path` (из диалога выбора файла).
 /// Прогресс — в `on_progress`; одновременно идёт не больше одного импорта или удаления.
 ///
@@ -149,10 +266,24 @@ pub async fn library_import(
     path: String,
     on_progress: Channel<ImportProgressDto>,
 ) -> Result<ImportResultDto, AppError> {
-    let _ = (state, path, on_progress);
-    Err(AppError::internal(
-        "library_import is not implemented yet (T-201.5)",
-    ))
+    let src = package_path(&path)?;
+    let report = state
+        .with_library(move |db, clock, layout| {
+            library::import(
+                db,
+                clock,
+                layout,
+                &Limits::default(),
+                env!("CARGO_PKG_VERSION"),
+                &src,
+                &mut |progress| {
+                    // Окно могли закрыть: ошибка отправки не должна отменять импорт.
+                    let _ = on_progress.send(progress.into());
+                },
+            )
+        })
+        .await?;
+    Ok(report.into())
 }
 
 /// Установленные курсы (по времени установки) со статусами уроков профиля `profile_id`.
@@ -167,10 +298,10 @@ pub async fn library_list(
     state: tauri::State<'_, AppState>,
     profile_id: String,
 ) -> Result<Vec<LibraryCourseDto>, AppError> {
-    let _ = (state, profile_id);
-    Err(AppError::internal(
-        "library_list is not implemented yet (T-201.5)",
-    ))
+    let entries = state
+        .with_db(move |db, _| library::list(db, &profile_id))
+        .await?;
+    Ok(entries.into_iter().map(Into::into).collect())
 }
 
 /// Удаляет курс, сохраняя прогресс (ADR-31 п. 9). Повторный импорт восстанавливает его.
@@ -184,8 +315,132 @@ pub async fn library_remove(
     state: tauri::State<'_, AppState>,
     course_id: String,
 ) -> Result<(), AppError> {
-    let _ = (state, course_id);
-    Err(AppError::internal(
-        "library_remove is not implemented yet (T-201.5)",
-    ))
+    state
+        .with_library(move |db, clock, layout| library::remove(db, clock, layout, &course_id))
+        .await
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use mpt_core::model::{CompilerInfo, LessonRef, LocalizedText, Manifest};
+
+    use super::*;
+    use crate::error::AppErrorCode;
+
+    fn manifest() -> Manifest {
+        Manifest {
+            format_version: 1,
+            id: "dev.rnd-center.sample-en".to_owned(),
+            version: "0.1.0".to_owned(),
+            title: LocalizedText::from([("ru".to_owned(), "Английский".to_owned())]),
+            subject: "english".to_owned(),
+            content_lang: "en".to_owned(),
+            ui_lang: "ru".to_owned(),
+            age: [8, 11],
+            authors: vec!["Автор".to_owned()],
+            license: "CC-BY-4.0".to_owned(),
+            tts_voices: vec![TtsVoiceCredit {
+                id: "en_GB-alba-medium".to_owned(),
+                license: "CC-BY-4.0".to_owned(),
+                attribution: "Piper voice".to_owned(),
+            }],
+            lessons: vec![
+                LessonRef {
+                    id: "park".to_owned(),
+                    title: LocalizedText::from([("ru".to_owned(), "Парк".to_owned())]),
+                    file: "lessons/park.json".to_owned(),
+                },
+                LessonRef {
+                    id: "pets".to_owned(),
+                    title: LocalizedText::from([("ru".to_owned(), "Питомцы".to_owned())]),
+                    file: "lessons/pets.json".to_owned(),
+                },
+            ],
+            exams: Vec::new(),
+            compiler: CompilerInfo {
+                name: "mptc".to_owned(),
+                version: "0.1.0-alpha.1".to_owned(),
+            },
+            min_app_version: "0.1.0".to_owned(),
+            built_at: "2026-12-04T10:54:32Z".to_owned(),
+            files: BTreeMap::new(),
+            content_hash: "sha256:hash".to_owned(),
+            signature: None,
+        }
+    }
+
+    #[test]
+    fn package_path_rejects_relative_path() {
+        let err = package_path("relative.mpt").unwrap_err();
+        assert_eq!(err.code, AppErrorCode::InvalidArgument);
+        assert_eq!(err.details, Some(serde_json::json!({ "field": "path" })));
+
+        let absolute = std::env::temp_dir().join("course.mpt");
+        assert_eq!(
+            package_path(absolute.to_string_lossy().as_ref()).unwrap(),
+            absolute
+        );
+    }
+
+    #[test]
+    fn import_report_dto_maps_manifest_order_and_new_lessons() {
+        let course = InstalledCourse {
+            manifest: manifest(),
+            install_path: "/data/courses/dev.rnd-center.sample-en/0.1.0-hash".to_owned(),
+            status: mpt_core::model::CourseStatus::Installed,
+            installed_at_ms: 1_700_000_000_000,
+            updated_at_ms: 1_700_000_001_000,
+        };
+        let dto = ImportResultDto::from(ImportReport {
+            course,
+            outcome: ImportOutcome::Updated,
+            retired_items: 2,
+            retired_lessons: 1,
+        });
+
+        assert_eq!(dto.outcome, ImportOutcomeDto::Updated);
+        assert_eq!(dto.retired_items, 2);
+        assert_eq!(dto.retired_lessons, 1);
+        assert_eq!(dto.course.id, "dev.rnd-center.sample-en");
+        assert_eq!(dto.course.age_min, 8);
+        assert_eq!(dto.course.age_max, 11);
+        assert_eq!(dto.course.installed_at_ms, 1_700_000_000_000);
+        assert_eq!(dto.course.updated_at_ms, 1_700_000_001_000);
+        assert_eq!(dto.course.tts_voices[0].attribution, "Piper voice");
+        assert_eq!(
+            dto.course
+                .lessons
+                .iter()
+                .map(|lesson| lesson.id.as_str())
+                .collect::<Vec<_>>(),
+            ["park", "pets"]
+        );
+        assert!(
+            dto.course
+                .lessons
+                .iter()
+                .all(|lesson| lesson.status == LessonStatusDto::New)
+        );
+    }
+
+    #[test]
+    fn import_progress_dto_maps_every_phase() {
+        for (phase, expected) in [
+            (ImportPhase::Checking, ImportPhaseDto::Checking),
+            (ImportPhase::Extracting, ImportPhaseDto::Extracting),
+            (ImportPhase::Verifying, ImportPhaseDto::Verifying),
+            (ImportPhase::Installing, ImportPhaseDto::Installing),
+        ] {
+            let dto = ImportProgressDto::from(ImportProgress {
+                phase,
+                done: 3,
+                total: 7,
+            });
+            assert_eq!(dto.phase, expected);
+            assert_eq!(dto.done, 3);
+            assert_eq!(dto.total, 7);
+        }
+    }
 }
