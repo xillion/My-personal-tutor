@@ -108,7 +108,7 @@
       {m.parent_gate_title()}
     </h2>
     <p class="text-center text-body text-ink-muted">{m.parent_gate_hint()}</p>
-    <p class="text-4xl font-bold">
+    <p class="text-4xl font-bold" data-testid="parent-gate-question">
       {m.parent_gate_question({ a: gate.challenge.a, b: gate.challenge.b })}
     </p>
 

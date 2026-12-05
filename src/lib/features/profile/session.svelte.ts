@@ -60,4 +60,5 @@ function defaultRoot(): HTMLElement | undefined {
 }
 
 /** Контекст сессии: доступен всем маршрутам, включая `/dev`. */
-export const [getSessionContext, setSessionContext] = createContext<SessionState>();
+export const [getSessionContext, setSessionContext, hasSessionContext] =
+  createContext<SessionState>();
