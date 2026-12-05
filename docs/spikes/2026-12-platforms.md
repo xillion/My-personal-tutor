@@ -12,22 +12,35 @@
 | L1 | Fedora 44 (машина разработчика) | WebKitGTK 2.54.3 (`webkit2gtk4.1`) | 1.28.9, системные плагины: good, bad-free (`fdkaacdec`, `faad`), libav (`avdec_aac`) | `just build-e2e` (debug, CSP действует) под `xvfb-run` + tauri-driver | да, PipeWire | `raw/2026-12-04-fedora44-e2e-build.json` |
 | L2 | Fedora 44, контейнер **без единого системного плагина GStreamer** (удалены все `gstreamer1-plugin*`, `fdk-aac-free`, `libavcodec-free`) | WebKitGTK 2.54.3 из AppImage | 1.28.9 из AppImage (`bundleMediaFramework`, оверлей `tauri.dist.conf.json`) | release AppImage, `xvfb-run` + tauri-driver | нет (нет аудиосервера) | `raw/2026-12-04-fedora44-noaac-appimage.json` |
 | L3 | Ubuntu 24.04 | — | — | — | — | **не проверено**: AppImage, собранный на Fedora 44 (glibc 2.43), на Ubuntu 24.04 (glibc 2.39) не запустится; строку заполняет прогон alpha-сборки CI (`prerelease.yml`, ubuntu-24.04) |
-| W10, W11 | Windows | WebView2 | — | alpha | — | T-004.3 (человек) |
+| W10 | Windows 10 | WebView2 / Edge 158; DPR 1.25 | — | release-сборка (CSP действует) | да | `raw/2026-12-05-win10-ink-on.json` (Ugee M808, Windows Ink вкл.); ранние прогоны в VM — `raw/2026-11-2*-win10-vm-*.json` |
+| W11 | Windows 11 | — | — | — | — | не проверено (T-004.3, владелец) |
 | M | macOS | — | — | — | — | не проверено: нет устройства → T-408 |
 
 ## Результаты
 
-| Проверка | L1 Fedora 44 (debug) | L2 AppImage без системного GStreamer |
-|----------|----------------------|--------------------------------------|
-| (1) `<audio src=asset://…>` (`convertFileSrc`), AAC | **провал**: MediaError 4 `NotSupportedError`, `play()` отклонён | **провал**: то же |
-| (1) `fetch` к asset-URL | заблокирован CSP `connect-src` (ожидаемо) | то же |
-| (1) Blob URL из байтов IPC, AAC | ok: `canplay` 512 мс, длительность 27 с, play, seek 13.5 → 13.5 за 12 мс, `ended`, 0.75× (измерено 0.72×, `preservesPitch`) | ok: `canplay` 34 мс, seek 13.502, `ended`, 0.75× (измерено 0.75×) |
-| (2) Джиттер `currentTime`, Blob, 10 с | ошибка кадра p50 0.33 / p95 0.77 / max 17 мс; интервал обновления p50 17 мс | p50 0.18 / p95 0.86 / max 0.99 мс |
-| (2) Джиттер, asset | провал: `canplay timeout, error code 4` | то же |
-| (3) Караоке, 68 слов (покрытие таймкодами 67/68), Blob | 68 смен подсветки, порядок верный; отставание подсветки p50 7.6 / p95 15.1 / max 16.1 мс | 68 смен, порядок верный; p50 8.6 / p95 15.2 / max 41.0 мс |
-| (4) Указатель | мышь: `pointerType=mouse`, pressure 0–0.5, coalesced/predicted API есть; пера нет | то же |
-| (5) KaTeX | `\htmlData` кликабелен (`t1`), 6 запрещённых команд без утечек, шрифты локальные | то же |
-| (6) CSP | inline-скрипт и `eval` заблокированы (3 нарушения) | то же |
+| Проверка | L1 Fedora 44 (debug) | L2 AppImage без системного GStreamer | W10 Windows 10 |
+|----------|----------------------|--------------------------------------|----------------|
+| (1) `<audio src=asset://…>` (`convertFileSrc`), AAC | **провал**: MediaError 4 `NotSupportedError`, `play()` отклонён | **провал**: то же | ok: `canplay` 24 мс, seek 13.5 за 10 мс, `ended`, 0.75× (0.74×) |
+| (1) `fetch` к asset-URL | заблокирован CSP `connect-src` (ожидаемо) | то же | то же |
+| (1) Blob URL из байтов IPC, AAC | ok: `canplay` 512 мс, длительность 27 с, play, seek 13.5 → 13.5 за 12 мс, `ended`, 0.75× (измерено 0.72×, `preservesPitch`) | ok: `canplay` 34 мс, seek 13.502, `ended`, 0.75× (измерено 0.75×) | ok: `canplay` 19 мс, seek 8.5 мс, `ended`, 0.75× (0.74×) |
+| (2) Джиттер `currentTime`, Blob, 10 с | ошибка кадра p50 0.33 / p95 0.77 / max 17 мс; интервал обновления p50 17 мс | p50 0.18 / p95 0.86 / max 0.99 мс | p50 0.51 / p95 1.57 / max 15.7 мс; интервал p50 15.6 мс |
+| (2) Джиттер, asset | провал: `canplay timeout, error code 4` | то же | ok: p50 0.53 / p95 1.57 / max 15.7 мс |
+| (3) Караоке, 68 слов (покрытие таймкодами 67/68), Blob | 68 смен подсветки, порядок верный; отставание подсветки p50 7.6 / p95 15.1 / max 16.1 мс | 68 смен, порядок верный; p50 8.6 / p95 15.2 / max 41.0 мс | 68 смен, порядок верный; p50 8.7 / p95 15.0 / max 15.8 мс |
+| (4) Указатель | мышь: `pointerType=mouse`, pressure 0–0.5, coalesced/predicted API есть; пера нет | то же | перо Ugee M808 (Ink вкл.): `pointerType=pen`, pressure 0–1, tiltX −6…13, tiltY 0…17, coalesced до 8 за событие |
+| (5) KaTeX | `\htmlData` кликабелен (`t1`), 6 запрещённых команд без утечек, шрифты локальные | то же | запрещённые команды без утечек, шрифты локальные; клик по формуле не выполнялся |
+| (6) CSP | inline-скрипт и `eval` заблокированы (3 нарушения) | то же | inline и `eval` заблокированы; лишнее нарушение `connect-src` к `/_app/version.json` (KI-026) |
+
+## Перо (Ugee M808)
+
+| Строка | Драйвер / режим | `pointerType` | `pressure` | Наклон | Coalesced |
+|--------|-----------------|---------------|------------|--------|-----------|
+| W10 | Windows Ink вкл. | `pen` | 0…1 | `tiltX` −6…13, `tiltY` 0…17 | до 8 за событие (2006 на 909 move) |
+| W10 (VM, 2026-11-29) | Windows Ink вкл. | `pen` | 0…0.77 | `tiltX` 0…31 | до 6 |
+| W10 | Windows Ink выкл. | не проверено: переключатель есть только в проприетарном драйвере Ugee | | | |
+| Fedora 44 (Wayland, 2026-11-29) | без драйвера производителя | **`mouse`** | 0…0.5 (значение мыши) | нет | до 7 |
+
+На Windows с Windows Ink перо даёт нажим и наклон — достаточно для T-501. На Linux WebKitGTK
+отдаёт перо как мышь (KI-022): нажима нет, решение — T-004.4 (ADR-19).
 
 ## Караоке
 

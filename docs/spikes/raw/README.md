@@ -11,6 +11,10 @@ JSON со стенда `/dev/spikes` (с T-004.5 — `/author/platform`) («Ск
 | `2026-11-27-fedora44-dev-2.json` | Fedora 44 | `just dev` | после исправлений джиттера (blob) и ползунка TTS |
 | `2026-12-04-fedora44-e2e-build.json` | Fedora 44, WebKitGTK 2.54.3 | `just build-e2e`, стенд `/author/platform` (T-004.5), со звуком | T-004.2, строка L1 |
 | `2026-12-04-fedora44-noaac-appimage.json` | Fedora 44 в контейнере без плагинов GStreamer | release AppImage со встроенным GStreamer | T-004.2, строка L2 |
+| `2026-11-27-win10-vm-ci-spikes.json` | Windows 10 (VM), WebView2 | CI-артефакт стенда `/dev/spikes` (`--debug`, CSP действует), мышь | T-004.3, ранний прогон |
+| `2026-11-29-fedora44-dev-ugee.json` | Fedora 44 KDE, Wayland, WebKitGTK 2.54.3 | `just dev`, Ugee M808 | T-004.3: перо приходит как `mouse` (KI-022) |
+| `2026-11-29-win10-vm-ugee.json` | Windows 10 (VM), WebView2 | CI-артефакт стенда `/dev/spikes`, Ugee M808, Windows Ink вкл. | T-004.3, ранний прогон |
+| `2026-12-05-win10-ink-on.json` | Windows 10, WebView2 / Edge 158, DPR 1.25 | release-сборка, стенд `/author/platform` (T-004.5), Ugee M808, Windows Ink вкл. | T-004.3, строка W10 |
 
 Предварительные выводы (решения — T-004.4):
 - `<audio src=asset://…>` (`convertFileSrc`) на WebKitGTK не играет ни AAC (`.m4a`), ни Opus (`.ogg`):
@@ -23,4 +27,4 @@ JSON со стенда `/dev/spikes` (с T-004.5 — `/author/platform`) («Ск
   команд не дают утечек, шрифты загружаются локально.
 - TTS (speech-dispatcher + espeak-ng): голоса en/ru выбираются, ползунок скорости работает;
   качество голоса неприемлемо для детей (KI-021).
-- Перо: проверено только мышью (планшета на Linux не было).
+- Перо: см. отчёт `../2026-12-platforms.md` (Ugee M808 на Windows и Linux).
