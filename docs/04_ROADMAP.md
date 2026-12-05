@@ -793,7 +793,7 @@ Fedora, в AppImage и на Windows 10, на слух совпадает — ADR
 остаётся; интеграционный тест импорта `sample-en.mpt` → добавление слова → удаление курса →
 слово и аудио доступны; `just check` зелёный.
 
-### [~] T-401 Проверка ответов — `rust-core` · M (разбита на T-401.1–T-401.4)
+### [x] T-401 Проверка ответов — `rust-core` · M (разбита на T-401.1–T-401.4)
 Зависит от: T-101
 - `mpt-core::quiz::check_answer(&QuizItem, &Answer) -> Result<AnswerResult, QuizError>` для
   всех типов MVP, нормализация, `numeric` с допуском (число — текстом, `2,5` и `2.5`).
@@ -834,7 +834,7 @@ seed 0..200; одинаковый seed — одинаковый вид; `cargo t
 детерминированность при фиксированном seed; `check_answer` на сгенерированном упражнении с
 `expected` даёт `correct`.
 
-#### [ ] T-401.4 Числа `numeric`: дроби, экспоненты, несколько полей — `dsh` · M
+#### [x] T-401.4 Числа `numeric`: дроби, экспоненты, несколько полей — `dsh` · M
 Зависит от: T-401.3. Контракт (architect, 2026-12-05): ADR-33 п. 3–4 (пересмотр),
 `02_COURSE_FORMAT.md` §1.4, `NumericItem.answers`/`NumericField`/`NumberLiteral`/`NumericForm`,
 `Answer::Numeric { values }`, `AnswerResult.fields`, `QuizBodyView::Numeric { fields }`; заглушки

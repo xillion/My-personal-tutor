@@ -19,7 +19,7 @@ pub use view::view;
 
 use crate::model::{
     Answer, AnswerResult, AssembleItem, LocalizedText, MatchPairsItem, MultiChoiceItem,
-    NumericItem, QuizItem, QuizType, TypeAnswerItem,
+    NumericForm, NumericItem, QuizItem, QuizType, TypeAnswerItem,
 };
 
 /// Ответ не подходит к упражнению. Ошибка клиента (баг фронтенда или подделка IPC), а не
@@ -244,13 +244,111 @@ fn same_multiset(mut actual: Vec<&str>, mut expected: Vec<&str>) -> bool {
 /// `numeric`: по полю — разбор, `form`/`reduced`, допуск; `ordered: false` — наибольшее
 /// паросочетание. Нечисло и пустая строка — неверное поле, не ошибка; число значений ≠ числу
 /// полей — [`QuizError::MalformedAnswer`]. Возвращает (всё верно, `expected`, верность полей).
-#[allow(clippy::todo)] // реализация — T-401.4
 fn check_numeric(
     item: &NumericItem,
     values: &[String],
 ) -> Result<(bool, Answer, Vec<bool>), QuizError> {
-    let _ = (item, values);
-    todo!()
+    if values.len() != item.answers.len() {
+        return Err(QuizError::MalformedAnswer(
+            "numeric values do not match fields",
+        ));
+    }
+
+    struct Prepared {
+        author: Option<ParsedNumber>,
+        tolerance: Rational,
+        unit: Option<String>,
+        form: NumericForm,
+        reduced: bool,
+    }
+
+    let mut prepared = Vec::with_capacity(item.answers.len());
+    let mut expected = Vec::with_capacity(item.answers.len());
+    for field in &item.answers {
+        let author = parse_number(field.answer.as_str(), None).ok();
+        let tolerance = field
+            .tolerance
+            .as_ref()
+            .and_then(|text| parse_number(text.as_str(), None).ok())
+            .map_or(Rational::ZERO, |parsed| parsed.value);
+        match author {
+            Some(parsed) => expected.push(format_number(
+                parsed.value,
+                expected_style(parsed.notation, field.form),
+            )),
+            // Валидатор не пропустит такой курс; без паники — поле никогда не верно.
+            None => expected.push(field.answer.as_str().to_string()),
+        }
+        prepared.push(Prepared {
+            author,
+            tolerance,
+            unit: field.unit.clone(),
+            form: field.form,
+            reduced: field.reduced,
+        });
+    }
+
+    let fits = |input: &str, field: &Prepared| -> bool {
+        let Some(author) = field.author else {
+            return false;
+        };
+        let Ok(parsed) = parse_number(input, field.unit.as_deref()) else {
+            return false;
+        };
+        form_matches(&parsed, field.form, field.reduced)
+            && numbers_match(parsed.value, author.value, field.tolerance)
+    };
+
+    let mut fields = vec![false; values.len()];
+    if item.ordered {
+        for (index, value) in values.iter().enumerate() {
+            fields[index] = fits(value, &prepared[index]);
+        }
+    } else {
+        let size = values.len();
+        let mut edges = vec![vec![false; size]; size];
+        for (input, value) in values.iter().enumerate() {
+            for (field, prepared) in prepared.iter().enumerate() {
+                edges[input][field] = fits(value, prepared);
+            }
+        }
+        // Кун: вводы по порядку, поля по порядку; `matched[field]` — ввод поля.
+        let mut matched: Vec<Option<usize>> = vec![None; size];
+        for input in 0..size {
+            let mut visited = vec![false; size];
+            let _ = augment(input, &edges, &mut matched, &mut visited);
+        }
+        for input in matched.into_iter().flatten() {
+            fields[input] = true;
+        }
+    }
+
+    let correct = !fields.is_empty() && fields.iter().all(|field| *field);
+    Ok((correct, Answer::Numeric { values: expected }, fields))
+}
+
+/// Найти увеличивающую цепь Куна для ввода `input`.
+fn augment(
+    input: usize,
+    edges: &[Vec<bool>],
+    matched: &mut [Option<usize>],
+    visited: &mut [bool],
+) -> bool {
+    for field in 0..edges[input].len() {
+        if !edges[input][field] || visited[field] {
+            continue;
+        }
+        visited[field] = true;
+        let available = match matched[field] {
+            Some(other) => augment(other, edges, matched, visited),
+            None => true,
+        };
+        if available {
+            matched[field] = Some(input);
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -390,6 +488,63 @@ mod tests {
             hint: None,
             explain: Some(localized("E_k = mv²/2")),
         })
+    }
+
+    fn numeric_answers(answers: &[&str], ordered: bool) -> QuizItem {
+        QuizItem::Numeric(NumericItem {
+            id: "m1".to_string(),
+            prompt: None,
+            prompt_audio: None,
+            answers: answers
+                .iter()
+                .map(|answer| NumericField {
+                    answer: (*answer).into(),
+                    tolerance: None,
+                    unit: None,
+                    label: None,
+                    form: NumericForm::Any,
+                    reduced: false,
+                })
+                .collect(),
+            ordered,
+            targets: Vec::new(),
+            hint: None,
+            explain: Some(localized("числа")),
+        })
+    }
+
+    fn with_form(mut item: QuizItem, form: NumericForm) -> QuizItem {
+        let QuizItem::Numeric(numeric) = &mut item else {
+            panic!("expected numeric");
+        };
+        numeric.answers[0].form = form;
+        item
+    }
+
+    fn with_tolerance(mut item: QuizItem, tolerance: &str) -> QuizItem {
+        let QuizItem::Numeric(numeric) = &mut item else {
+            panic!("expected numeric");
+        };
+        numeric.answers[0].tolerance = Some(tolerance.into());
+        item
+    }
+
+    fn with_unit(mut item: QuizItem, unit: &str) -> QuizItem {
+        let QuizItem::Numeric(numeric) = &mut item else {
+            panic!("expected numeric");
+        };
+        numeric.answers[0].unit = Some(unit.to_string());
+        item
+    }
+
+    fn values(texts: &[&str]) -> Answer {
+        Answer::Numeric {
+            values: texts.iter().map(|text| (*text).to_string()).collect(),
+        }
+    }
+
+    fn expected(texts: &[&str]) -> Option<Answer> {
+        Some(values(texts))
     }
 
     fn all_items() -> Vec<QuizItem> {
@@ -665,7 +820,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "T-401.4: check_numeric — todo!()"]
     fn numeric_checks() {
         let item = numeric("25", "0.01");
         let answer = |text: &str| Answer::Numeric {
@@ -676,12 +830,7 @@ mod tests {
         let wrong = check_answer(&item, &answer("двадцать пять")).unwrap();
         assert!(!wrong.correct);
         assert_eq!(wrong.fields, vec![false]);
-        assert_eq!(
-            wrong.expected,
-            Some(Answer::Numeric {
-                values: vec!["25".to_string()]
-            })
-        );
+        assert_eq!(wrong.expected, expected(&["25"]));
         assert!(wrong.explanation.is_some());
         assert!(!check_answer(&item, &answer("")).unwrap().correct);
 
@@ -690,12 +839,138 @@ mod tests {
         let wrong = check_answer(&item, &answer("2.4")).unwrap();
         assert!(!wrong.correct);
         // Ответ показывается с запятой независимо от ввода (ADR-33 п. 4, T-401.4).
-        assert_eq!(
-            wrong.expected,
-            Some(Answer::Numeric {
-                values: vec!["2,5".to_string()]
-            })
+        assert_eq!(wrong.expected, expected(&["2,5"]));
+    }
+
+    #[test]
+    fn numeric_accepts_equivalent_writings_and_expected_style() {
+        // Пример 1 и 1b.
+        let item = numeric_answers(&["3/2"], true);
+        let correct = check_answer(&item, &values(&["1 1/2"])).unwrap();
+        assert!(correct.correct);
+        assert_eq!(correct.expected, expected(&["3/2"]));
+
+        let item = with_form(numeric_answers(&["1 1/2"], true), NumericForm::Fraction);
+        let correct = check_answer(&item, &values(&["3/2"])).unwrap();
+        assert!(correct.correct);
+        assert_eq!(correct.expected, expected(&["1 1/2"]));
+        assert!(!check_answer(&item, &values(&["1,5"])).unwrap().correct);
+
+        // Пример 2 и 2b.
+        let item = with_form(numeric_answers(&["1/3"], true), NumericForm::Decimal);
+        let correct = check_answer(&item, &values(&["0,(3)"])).unwrap();
+        assert!(correct.correct);
+        assert_eq!(correct.expected, expected(&["0,(3)"]));
+        assert!(!check_answer(&item, &values(&["0,33"])).unwrap().correct);
+        assert!(!check_answer(&item, &values(&["1/3"])).unwrap().correct);
+
+        let item = with_tolerance(item, "0.01");
+        assert!(check_answer(&item, &values(&["0,33"])).unwrap().correct);
+
+        // Пример 3 и 3b.
+        let mut reduced = with_form(numeric_answers(&["1/2"], true), NumericForm::Fraction);
+        let QuizItem::Numeric(numeric) = &mut reduced else {
+            panic!("expected numeric");
+        };
+        numeric.answers[0].reduced = true;
+        assert!(!check_answer(&reduced, &values(&["2/4"])).unwrap().correct);
+        assert!(check_answer(&reduced, &values(&["1/2"])).unwrap().correct);
+        assert!(!check_answer(&reduced, &values(&["0,5"])).unwrap().correct);
+
+        let item = numeric_answers(&["1/2"], true);
+        for text in ["2/4", "0.5", ",5"] {
+            assert!(
+                check_answer(&item, &values(&[text])).unwrap().correct,
+                "{text}"
+            );
+        }
+
+        // Пример 8.
+        let item = numeric_answers(&["0.3"], true);
+        assert!(check_answer(&item, &values(&["0,3"])).unwrap().correct);
+        let item = numeric_answers(&["1/3"], true);
+        assert!(
+            !check_answer(&item, &values(&["0,3333333333"]))
+                .unwrap()
+                .correct
         );
+    }
+
+    #[test]
+    fn numeric_strips_units_and_formats_exponents() {
+        // Пример 4.
+        let item = with_unit(
+            with_form(numeric_answers(&["1,5·10^-3"], true), NumericForm::Decimal),
+            "м",
+        );
+        for text in [
+            "1,5·10^-3 м",
+            "0,0015м",
+            "1,5e-3",
+            "1,5×10⁻³ М",
+            "1,5 * 10^-3",
+        ] {
+            let result = check_answer(&item, &values(&[text])).unwrap();
+            assert!(result.correct, "{text}");
+            assert_eq!(result.expected, expected(&["1,5·10⁻³"]), "{text}");
+        }
+        assert!(
+            !check_answer(&item, &values(&["1,5·10^-2 м"]))
+                .unwrap()
+                .correct
+        );
+
+        // Пример 5: YAML-число 1e7 приходит строкой `10000000`.
+        let item = with_unit(numeric_answers(&["10000000"], true), "м");
+        for text in [
+            "10 000 000",
+            "10\u{00A0}000\u{00A0}000",
+            "10\u{202F}000\u{202F}000",
+            "10000000",
+        ] {
+            let result = check_answer(&item, &values(&[text])).unwrap();
+            assert!(result.correct, "{text}");
+            assert_eq!(
+                result.expected,
+                expected(&["10\u{00A0}000\u{00A0}000"]),
+                "{text}"
+            );
+        }
+        assert!(
+            !check_answer(&item, &values(&["10 0000 000"]))
+                .unwrap()
+                .correct
+        );
+    }
+
+    #[test]
+    fn numeric_unordered_uses_a_maximum_matching() {
+        // Пример 6.
+        let item = numeric_answers(&["2", "3"], false);
+        let correct = check_answer(&item, &values(&["3", "2"])).unwrap();
+        assert!(correct.correct);
+        assert_eq!(correct.fields, vec![true, true]);
+
+        // Пример 6b.
+        let wrong = check_answer(&item, &values(&["2", "2"])).unwrap();
+        assert!(!wrong.correct);
+        assert_eq!(wrong.fields, vec![true, false]);
+
+        // Пример 6c.
+        assert!(matches!(
+            check_answer(&item, &values(&["2"])),
+            Err(QuizError::MalformedAnswer(_))
+        ));
+
+        // Пример 6d.
+        let item = numeric_answers(&["2", "2"], false);
+        assert!(check_answer(&item, &values(&["2", "2"])).unwrap().correct);
+
+        // Пример 6e: при `ordered` порядок важен.
+        let item = numeric_answers(&["2", "3"], true);
+        let wrong = check_answer(&item, &values(&["3", "2"])).unwrap();
+        assert!(!wrong.correct);
+        assert_eq!(wrong.fields, vec![false, false]);
     }
 
     #[test]
@@ -724,7 +999,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "T-401.4: parse_number/check_numeric — todo!()"]
     fn expected_answer_from_result_is_correct_for_every_type() {
         for item in all_items() {
             let wrong = match &item {

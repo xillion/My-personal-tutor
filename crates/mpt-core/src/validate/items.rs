@@ -110,9 +110,8 @@ pub(crate) fn check_quiz_item(item: &QuizItem) -> Vec<CourseDiagnosticKind> {
 }
 
 /// Поля `numeric`: число полей, `reduced` только с `fraction`, однородность при
-/// `ordered: false`.
-// T-401.4: по каждому полю — `answer` и `tolerance` через `quiz::parse_number`
-// (`InvalidNumber`/`ZeroDenominator`, `tolerance < 0` → `NegativeTolerance`), спецификация T-401.4.
+/// `ordered: false`, затем `answer`/`tolerance` каждого поля через
+/// [`crate::quiz::parse_number`].
 fn check_numeric(item: &NumericItem, out: &mut Vec<CourseDiagnosticKind>) {
     if item.answers.is_empty() {
         out.push(CourseDiagnosticKind::EmptyAnswer { field: "answers" });
@@ -136,6 +135,39 @@ fn check_numeric(item: &NumericItem, out: &mut Vec<CourseDiagnosticKind>) {
         })
     {
         out.push(CourseDiagnosticKind::UnorderedFieldsDiffer);
+    }
+
+    for field in &item.answers {
+        check_number_literal(field.answer.as_str(), "answer", false, out);
+        if let Some(tolerance) = &field.tolerance {
+            check_number_literal(tolerance.as_str(), "tolerance", true, out);
+        }
+    }
+}
+
+/// Число поля `numeric`: `tolerance < 0` → `NegativeTolerance`.
+fn check_number_literal(
+    text: &str,
+    field: &'static str,
+    is_tolerance: bool,
+    out: &mut Vec<CourseDiagnosticKind>,
+) {
+    match crate::quiz::parse_number(text, None) {
+        Ok(parsed) => {
+            if is_tolerance && parsed.value.numer() < 0 {
+                out.push(CourseDiagnosticKind::NegativeTolerance);
+            }
+        }
+        Err(crate::quiz::NumberError::ZeroDenominator) => {
+            out.push(CourseDiagnosticKind::ZeroDenominator {
+                field,
+                value: text.to_string(),
+            });
+        }
+        Err(_) => out.push(CourseDiagnosticKind::InvalidNumber {
+            field,
+            value: text.to_string(),
+        }),
     }
 }
 
@@ -485,7 +517,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "T-401.4: проверка чисел через quiz::parse_number — todo!()"]
     fn numeric_reports_invalid_numbers_and_negative_tolerance() {
         assert_eq!(
             check_quiz_item(&numeric_fields(vec![field("1/0", None)], true)),
