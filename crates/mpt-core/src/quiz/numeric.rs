@@ -1,216 +1,161 @@
-//! Числа `numeric`: разбор ввода ребёнка, сравнение с допуском, показ (ADR-33 п. 3).
+//! Числа `numeric` (ADR-33 п. 3): точный разбор ввода ребёнка и ответа автора в
+//! рациональное число, сравнение с допуском, проверка требуемой записи, показ ответа.
+//!
+//! Грамматика, нормализация и таблица примеров — спецификация T-401.4. Арифметика точная:
+//! `i128` с проверкой переполнения; переполнение — не число ([`NumberError::Overflow`]).
 
-use std::borrow::Cow;
+use crate::model::NumericForm;
 
-/// Разобрать число, введённое ребёнком: `2,5` и `2.5`, знак, пробелы-разделители тысяч,
-/// необязательная единица `unit` в конце. `None` — не число (ответ неверный, не ошибка).
+/// Наибольшая длина записи числа в символах (после отрезания единицы); длиннее — не число.
+pub const MAX_NUMBER_CHARS: usize = 64;
+
+/// Наибольший модуль показателя степени (`1e38`, `10^-38`); больше — [`NumberError::Overflow`].
+pub const MAX_EXPONENT: u32 = 38;
+
+/// Рациональное число в несократимом виде: `den > 0`, `gcd(|num|, den) = 1`, ноль — `0/1`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Rational {
+    num: i128,
+    den: i128,
+}
+
+impl Rational {
+    /// Ноль.
+    pub const ZERO: Self = Self { num: 0, den: 1 };
+
+    /// `num/den`, сокращённое, знак — у числителя. `None` при `den = 0` или переполнении
+    /// (`i128::MIN`).
+    #[must_use]
+    #[allow(clippy::todo)] // реализация — T-401.4
+    pub fn new(num: i128, den: i128) -> Option<Self> {
+        let _ = (num, den);
+        todo!()
+    }
+
+    /// Целое число.
+    #[must_use]
+    pub const fn from_integer(value: i128) -> Self {
+        Self { num: value, den: 1 }
+    }
+
+    /// Числитель (со знаком).
+    #[must_use]
+    pub const fn numer(self) -> i128 {
+        self.num
+    }
+
+    /// Знаменатель, > 0.
+    #[must_use]
+    pub const fn denom(self) -> i128 {
+        self.den
+    }
+
+    /// Приближение `f64` (запасной путь сравнения с допуском при переполнении).
+    #[must_use]
+    #[allow(clippy::todo)] // реализация — T-401.4
+    pub fn to_f64(self) -> f64 {
+        todo!()
+    }
+}
+
+/// Запись, которой написано число.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Notation {
+    /// `42`, `10 000 000`, `-3`.
+    Integer,
+    /// `2,5`, `.5`, `5.`, `42 000,56`.
+    Decimal,
+    /// Периодическая дробь `0,(3)`, `1,2(6)`.
+    Periodic,
+    /// Обыкновенная дробь `1/2`, `-3/4`, `7/3`.
+    Fraction,
+    /// Смешанное число `1 1/2`, `-2 3/4`.
+    Mixed,
+    /// Экспонента `1e3`, `1,5e-3`, `1,5·10^3`, `1,5×10³`, `10^-3`.
+    Exponent,
+}
+
+/// Результат разбора числа.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParsedNumber {
+    /// Значение.
+    pub value: Rational,
+    /// Запись.
+    pub notation: Notation,
+    /// Дробь записана несократимой (`Fraction`: `gcd(p, q) = 1`; `Mixed`: дробная часть
+    /// несократима). Для остальных записей — `true`.
+    pub lowest_terms: bool,
+}
+
+/// Почему текст — не число. Для ввода ребёнка — просто неверный ответ; для ответа автора —
+/// диагностика `mptc check`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NumberError {
+    /// Не по грамматике (в т. ч. пусто, длиннее [`MAX_NUMBER_CHARS`], `inf`, `nan`).
+    #[error("not a number")]
+    Syntax,
+    /// Знаменатель дроби равен нулю.
+    #[error("zero denominator")]
+    ZeroDenominator,
+    /// Не помещается в `i128` или показатель больше [`MAX_EXPONENT`].
+    #[error("number is out of range")]
+    Overflow,
+}
+
+/// Как показать правильный ответ (`AnswerResult.expected`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NumberStyle {
+    /// Десятичная с запятой; непериодическая — конечная, иначе `0,(3)`.
+    Decimal,
+    /// `p/q` (несократимая; целое — без `/1`).
+    Fraction,
+    /// `n p/q` при `|value| > 1` и нецелом значении, иначе как `Fraction`.
+    Mixed,
+    /// `m·10ⁿ` с запятой и надстрочным показателем (`1,5·10⁻³`).
+    Exponent,
+}
+
+/// Разобрать число ребёнка или автора: необязательная единица `unit` в конце (без учёта
+/// регистра, пробел перед ней не обязателен), затем грамматика спецификации T-401.4.
+///
+/// # Errors
+/// [`NumberError`] — не число.
+#[allow(clippy::todo)] // реализация — T-401.4
+pub fn parse_number(text: &str, unit: Option<&str>) -> Result<ParsedNumber, NumberError> {
+    let _ = (text, unit);
+    todo!()
+}
+
+/// `|value − expected| ≤ tolerance` точно; при переполнении `i128` — в `f64` с поправкой
+/// `1e-12·max(1, |expected|)`.
 #[must_use]
-pub fn parse_number(text: &str, unit: Option<&str>) -> Option<f64> {
-    if text.chars().count() > 64 {
-        return None;
-    }
-
-    let trimmed = text.trim();
-    let mut value: Cow<'_, str> = Cow::Borrowed(trimmed);
-    if let Some(unit) = unit
-        && !unit.is_empty()
-    {
-        let unit_lower = unit.to_lowercase();
-        let lower = trimmed.to_lowercase();
-        if let Some(prefix) = lower.strip_suffix(&unit_lower) {
-            value = Cow::Owned(prefix.trim().to_string());
-        }
-    }
-
-    let mut number = value.as_ref();
-    let mut negative = false;
-    if let Some(first) = number.chars().next()
-        && matches!(first, '-' | '+' | '\u{2212}')
-    {
-        negative = first != '+';
-        number = number.get(first.len_utf8()..).unwrap_or("");
-    }
-
-    let (int_part, frac_part) = match number.find([',', '.']) {
-        Some(pos) => (
-            number.get(..pos).unwrap_or(""),
-            number.get(pos + 1..).unwrap_or(""),
-        ),
-        None => (number, ""),
-    };
-    if int_part.is_empty() && frac_part.is_empty() {
-        return None;
-    }
-    if !frac_part.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    // `sep frac` (`.5`, `,5`): целой части может не быть.
-    let digits = if int_part.is_empty() {
-        String::new()
-    } else {
-        parse_integer_part(int_part)?
-    };
-
-    let mut ascii = String::with_capacity(digits.len() + frac_part.len() + 2);
-    if negative {
-        ascii.push('-');
-    }
-    ascii.push_str(&digits);
-    if !frac_part.is_empty() {
-        ascii.push('.');
-        ascii.push_str(frac_part);
-    }
-    ascii
-        .parse::<f64>()
-        .ok()
-        .filter(|parsed| parsed.is_finite())
+#[allow(clippy::todo)] // реализация — T-401.4
+pub fn numbers_match(value: Rational, expected: Rational, tolerance: Rational) -> bool {
+    let _ = (value, expected, tolerance);
+    todo!()
 }
 
-/// Разделители тысяч `d{1,3}(W d{3})+`: пробел, неразрывный и узкий неразрывный пробел.
-const THOUSANDS_SEPARATORS: [char; 3] = [' ', '\u{00A0}', '\u{202F}'];
-
-/// Цифры целой части без разделителей или в группах по три; `None` — не по грамматике.
-fn parse_integer_part(int: &str) -> Option<String> {
-    if int.is_empty() {
-        return None;
-    }
-    if int.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Some(int.to_string());
-    }
-
-    let mut digits = String::with_capacity(int.len());
-    let mut group_len = 0usize;
-    let mut groups = 0usize;
-    for c in int.chars() {
-        if THOUSANDS_SEPARATORS.contains(&c) {
-            let valid = if groups == 0 {
-                (1..=3).contains(&group_len)
-            } else {
-                group_len == 3
-            };
-            if !valid {
-                return None;
-            }
-            groups += 1;
-            group_len = 0;
-        } else if c.is_ascii_digit() {
-            digits.push(c);
-            group_len += 1;
-        } else {
-            return None;
-        }
-    }
-    if groups == 0 || group_len != 3 {
-        return None;
-    }
-    Some(digits)
-}
-
-/// `|value - expected| ≤ tolerance + 1e-9 · max(1, |expected|)`; поправка гасит ошибку
-/// двоичного представления (`0.1 + 0.2`). Нечисловые значения — `false`.
+/// Запись ребёнка подходит под `form` (и `reduced`) поля.
 #[must_use]
-pub fn numbers_match(value: f64, expected: f64, tolerance: f64) -> bool {
-    value.is_finite()
-        && expected.is_finite()
-        && (value - expected).abs() <= tolerance.max(0.0) + 1e-9 * expected.abs().max(1.0)
+#[allow(clippy::todo)] // реализация — T-401.4
+pub fn form_matches(parsed: &ParsedNumber, form: NumericForm, reduced: bool) -> bool {
+    let _ = (parsed, form, reduced);
+    todo!()
 }
 
-/// Кратчайшая точная запись числа (`25`, `2.5`, `-0.125`) без экспоненты; при
-/// `decimal_comma` — с запятой (`2,5`).
+/// Стиль показа ответа поля: `form` поля, а при `form: any` — запись автора.
 #[must_use]
-pub fn format_number(value: f64, decimal_comma: bool) -> String {
-    // Display `f64` не использует экспоненту; `-0.0` печатается как `-0`, а нужен `0`.
-    let value = if value == 0.0 { 0.0 } else { value };
-    let text = format!("{value}");
-    if decimal_comma {
-        text.replace('.', ",")
-    } else {
-        text
-    }
+#[allow(clippy::todo)] // реализация — T-401.4
+pub fn expected_style(author: Notation, form: NumericForm) -> NumberStyle {
+    let _ = (author, form);
+    todo!()
 }
 
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-    use super::*;
-
-    #[test]
-    fn parse_number_accepts_the_table() {
-        assert_eq!(parse_number("2,5", None), Some(2.5));
-        assert_eq!(parse_number("2.5", None), Some(2.5));
-        assert_eq!(parse_number(" 2.5 ", None), Some(2.5));
-        assert_eq!(parse_number("−3", None), Some(-3.0));
-        assert_eq!(parse_number("-3", None), Some(-3.0));
-        assert_eq!(parse_number("+3", None), Some(3.0));
-        assert_eq!(parse_number(".5", None), Some(0.5));
-        assert_eq!(parse_number(",5", None), Some(0.5));
-        assert_eq!(parse_number("5.", None), Some(5.0));
-        assert_eq!(parse_number("1 000", None), Some(1000.0));
-        assert_eq!(parse_number("1\u{a0}000,5", None), Some(1000.5));
-        assert_eq!(parse_number("12 345 678", None), Some(12_345_678.0));
-        assert_eq!(parse_number("1,000", None), Some(1.0));
-    }
-
-    #[test]
-    fn parse_number_rejects_non_numbers() {
-        for text in [
-            "",
-            "-",
-            ".",
-            ",",
-            "1e3",
-            "1/2",
-            "inf",
-            "NaN",
-            "2,5,1",
-            "2.5,1",
-            "--1",
-            "10 00",
-            "1 0",
-            "1  000",
-            "1 2345",
-            "1\u{2009}000",
-            "abc",
-        ] {
-            assert_eq!(parse_number(text, None), None, "{text:?}");
-        }
-        let too_long = "1".repeat(65);
-        assert_eq!(parse_number(&too_long, None), None);
-        let longest = format!("1{}", "0".repeat(63));
-        assert_eq!(longest.chars().count(), 64);
-        assert_eq!(parse_number(&longest, None), Some(1e63));
-    }
-
-    #[test]
-    fn parse_number_strips_only_a_matching_unit_suffix() {
-        assert_eq!(parse_number("25 Дж", Some("Дж")), Some(25.0));
-        assert_eq!(parse_number("25дж", Some("Дж")), Some(25.0));
-        assert_eq!(parse_number("25 ДЖ", Some("Дж")), Some(25.0));
-        assert_eq!(parse_number("25 кг", Some("Дж")), None);
-        assert_eq!(parse_number("25 Дж", None), None);
-        assert_eq!(parse_number("25", Some("")), Some(25.0));
-    }
-
-    #[test]
-    fn numbers_match_uses_tolerance_and_is_finite_only() {
-        assert!(numbers_match(25.0, 25.0, 0.0));
-        assert!(numbers_match(0.1 + 0.2, 0.3, 0.0));
-        assert!(numbers_match(24.99, 25.0, 0.01));
-        assert!(!numbers_match(24.98, 25.0, 0.01));
-        assert!(!numbers_match(f64::NAN, 25.0, 1.0));
-        assert!(!numbers_match(25.0, f64::NAN, 1.0));
-        assert!(numbers_match(25.0, 25.0, -1.0));
-    }
-
-    #[test]
-    fn format_number_table() {
-        assert_eq!(format_number(25.0, false), "25");
-        assert_eq!(format_number(2.5, false), "2.5");
-        assert_eq!(format_number(2.5, true), "2,5");
-        assert_eq!(format_number(-0.125, false), "-0.125");
-        assert_eq!(format_number(-0.125, true), "-0,125");
-        assert_eq!(format_number(-0.0, false), "0");
-        assert_eq!(format_number(-0.0, true), "0");
-    }
+/// Показать число в стиле `style`: запятая — десятичный разделитель, минус `-`, целая
+/// часть от 5 цифр — группами по 3 через U+00A0.
+#[must_use]
+#[allow(clippy::todo)] // реализация — T-401.4
+pub fn format_number(value: Rational, style: NumberStyle) -> String {
+    let _ = (value, style);
+    todo!()
 }

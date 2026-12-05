@@ -252,9 +252,13 @@ pub struct MatchPairsItem {
     pub explain: Option<LocalizedText>,
 }
 
-/// `numeric`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
+/// `numeric`: одно или несколько полей ввода числа (ADR-33 п. 3).
+///
+/// В YAML допустимы две записи: краткая — `answer` (+ `tolerance`, `unit`, `form`, `reduced`)
+/// на уровне упражнения, это одно поле; полная — `answers: [{ answer, … }]`. Разбор приводит
+/// обе к `answers` ([`NumericItemSource`]), сериализуется всегда полная запись.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(try_from = "NumericItemSource")]
 pub struct NumericItem {
     /// Id упражнения.
     pub id: String,
@@ -264,14 +268,12 @@ pub struct NumericItem {
     /// Озвучка элемента словаря.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_audio: Option<String>,
-    /// Верное значение.
-    pub answer: f64,
-    /// Допустимое абсолютное отклонение, ≥ 0.
-    #[serde(default)]
-    pub tolerance: f64,
-    /// Единица измерения, показывается рядом с полем ввода.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit: Option<String>,
+    /// Поля ответа по порядку вида, 1..=[`NUMERIC_MAX_FIELDS`].
+    pub answers: Vec<NumericField>,
+    /// `true` — поле `i` ребёнка сравнивается с полем `i`; `false` — мультимножество
+    /// (два корня уравнения в любом порядке).
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub ordered: bool,
     /// Id элементов словаря.
     pub targets: Vec<String>,
     /// Подсказка.
@@ -280,6 +282,230 @@ pub struct NumericItem {
     /// Пояснение.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub explain: Option<LocalizedText>,
+}
+
+/// Наибольшее число полей `numeric` (`quiz.too_many_fields`).
+pub const NUMERIC_MAX_FIELDS: usize = 8;
+
+/// Одно поле ответа `numeric`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NumericField {
+    /// Верное значение: число YAML или строка (`1/2`, `1 1/2`, `0,(3)`, `1,5e-3`).
+    pub answer: NumberLiteral,
+    /// Допустимое абсолютное отклонение, ≥ 0; нет — точное равенство.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tolerance: Option<NumberLiteral>,
+    /// Единица измерения, показывается рядом с полем ввода.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// Подпись поля (`x₁ =`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<LocalizedText>,
+    /// Какой записью ребёнок должен ответить.
+    #[serde(default, skip_serializing_if = "NumericForm::is_any")]
+    pub form: NumericForm,
+    /// Дробь несократима (только с `form: fraction`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reduced: bool,
+}
+
+/// Требуемая запись числа в поле `numeric` (ADR-33 п. 3).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NumericForm {
+    /// Любая запись равного значения: `1/2` = `2/4` = `0,5`.
+    #[default]
+    Any,
+    /// Обыкновенная дробь или смешанное число (`1/2`, `1 1/2`).
+    Fraction,
+    /// Десятичная запись: целое, десятичная дробь, периодическая `0,(3)`, экспонента.
+    Decimal,
+}
+
+impl NumericForm {
+    /// Значение по умолчанию (для `skip_serializing_if`).
+    #[must_use]
+    #[allow(clippy::trivially_copy_pass_by_ref)] // сигнатура `skip_serializing_if`
+    pub const fn is_any(&self) -> bool {
+        matches!(self, Self::Any)
+    }
+}
+
+/// Число автора курса текстом. Из YAML/JSON принимается число (`25`, `0.5`, `1e3` —
+/// записывается кратчайшим точным десятичным видом без экспоненты) или строка (`"1/2"`,
+/// `1 1/2`, `0,(3)`, `6,022·10^23`). `NaN`/`inf` отвергаются при разборе. Грамматику
+/// проверяет `mptc check` (`quiz.invalid_number`), значение — `mpt_core::quiz::parse_number`.
+/// Сериализуется строкой.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, JsonSchema)]
+#[serde(transparent)]
+#[schemars(transparent)]
+pub struct NumberLiteral(#[schemars(schema_with = "number_literal_schema")] pub String);
+
+impl NumberLiteral {
+    /// Текст числа.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for NumberLiteral {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+fn number_literal_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": ["number", "string"],
+        "description": "Число: YAML-число или строка `1/2`, `1 1/2`, `0,(3)`, `1,5e-3`, `1,5·10^-3`"
+    })
+}
+
+impl<'de> Deserialize<'de> for NumberLiteral {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor;
+
+        impl serde::de::Visitor<'_> for Visitor {
+            type Value = NumberLiteral;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a number or a number string")
+            }
+
+            fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Self::Value, E> {
+                Ok(NumberLiteral(v.to_string()))
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Self::Value, E> {
+                Ok(NumberLiteral(v.to_string()))
+            }
+
+            fn visit_i128<E: serde::de::Error>(self, v: i128) -> Result<Self::Value, E> {
+                Ok(NumberLiteral(v.to_string()))
+            }
+
+            fn visit_u128<E: serde::de::Error>(self, v: u128) -> Result<Self::Value, E> {
+                Ok(NumberLiteral(v.to_string()))
+            }
+
+            fn visit_f64<E: serde::de::Error>(self, v: f64) -> Result<Self::Value, E> {
+                if !v.is_finite() {
+                    return Err(E::custom("number must be finite"));
+                }
+                // `Display` у `f64` — кратчайшая точная запись без экспоненты; `-0` → `0`.
+                let v = if v == 0.0 { 0.0 } else { v };
+                Ok(NumberLiteral(format!("{v}")))
+            }
+
+            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> {
+                Ok(NumberLiteral(v.to_owned()))
+            }
+        }
+
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+/// Исходная запись `numeric` в YAML/JSON: краткая (`answer` …) или полная (`answers`).
+/// Ровно одна из них; при `answers` поля краткой записи запрещены — иначе ошибка разбора
+/// (`yaml.invalid`). Схема `quiz.schema.json` описывает этот тип.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NumericItemSource {
+    /// Id упражнения.
+    pub id: String,
+    /// Вопрос.
+    #[serde(default)]
+    pub prompt: Option<LocalizedText>,
+    /// Озвучка элемента словаря.
+    #[serde(default)]
+    pub prompt_audio: Option<String>,
+    /// Краткая запись: верное значение единственного поля.
+    #[serde(default)]
+    pub answer: Option<NumberLiteral>,
+    /// Краткая запись: допуск.
+    #[serde(default)]
+    pub tolerance: Option<NumberLiteral>,
+    /// Краткая запись: единица измерения.
+    #[serde(default)]
+    pub unit: Option<String>,
+    /// Краткая запись: требуемая запись числа.
+    #[serde(default)]
+    pub form: Option<NumericForm>,
+    /// Краткая запись: несократимая дробь.
+    #[serde(default)]
+    pub reduced: Option<bool>,
+    /// Полная запись: поля по порядку.
+    #[serde(default)]
+    pub answers: Option<Vec<NumericField>>,
+    /// Порядок полей важен (по умолчанию `true`).
+    #[serde(default = "default_true")]
+    pub ordered: bool,
+    /// Id элементов словаря.
+    pub targets: Vec<String>,
+    /// Подсказка.
+    #[serde(default)]
+    pub hint: Option<LocalizedText>,
+    /// Пояснение.
+    #[serde(default)]
+    pub explain: Option<LocalizedText>,
+}
+
+impl TryFrom<NumericItemSource> for NumericItem {
+    type Error = String;
+
+    fn try_from(src: NumericItemSource) -> Result<Self, Self::Error> {
+        let short_extras = src.tolerance.is_some()
+            || src.unit.is_some()
+            || src.form.is_some()
+            || src.reduced.is_some();
+        let answers = match (src.answer, src.answers) {
+            (Some(answer), None) => vec![NumericField {
+                answer,
+                tolerance: src.tolerance,
+                unit: src.unit,
+                label: None,
+                form: src.form.unwrap_or_default(),
+                reduced: src.reduced.unwrap_or(false),
+            }],
+            (None, Some(answers)) if !short_extras => answers,
+            (None, Some(_)) => {
+                return Err(
+                    "`tolerance`, `unit`, `form`, `reduced` go inside `answers` items".to_owned(),
+                );
+            }
+            (Some(_), Some(_)) => {
+                return Err("use either `answer` or `answers`, not both".to_owned());
+            }
+            (None, None) => return Err("missing field `answer` or `answers`".to_owned()),
+        };
+        Ok(Self {
+            id: src.id,
+            prompt: src.prompt,
+            prompt_audio: src.prompt_audio,
+            answers,
+            ordered: src.ordered,
+            targets: src.targets,
+            hint: src.hint,
+            explain: src.explain,
+        })
+    }
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // сигнатура `skip_serializing_if`
+const fn is_true(value: &bool) -> bool {
+    *value
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // сигнатура `skip_serializing_if`
+const fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// `listen_choose`: прослушать элемент словаря и выбрать вариант.
@@ -334,6 +560,20 @@ pub struct QuizItemView {
     pub body: QuizBodyView,
 }
 
+/// Поле ввода `numeric` в виде: без `answer` и `tolerance`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NumericFieldView {
+    /// Подпись поля.
+    pub label: Option<LocalizedText>,
+    /// Единица измерения.
+    pub unit: Option<String>,
+    /// Требуемая запись: фронтенд показывает клавишу `/` и инструкцию.
+    pub form: NumericForm,
+    /// Требуется несократимая дробь.
+    pub reduced: bool,
+}
+
 /// Часть [`QuizItemView`] по типу упражнения, tag `type`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
@@ -366,10 +606,10 @@ pub enum QuizBodyView {
         /// Правая колонка.
         right: Vec<String>,
     },
-    /// Ввод числа.
+    /// Поля ввода чисел в порядке `answers`.
     Numeric {
-        /// Единица измерения.
-        unit: Option<String>,
+        /// Поля: подпись, единица, требуемая запись — без ответов.
+        fields: Vec<NumericFieldView>,
     },
     /// Варианты; звук — по `hasPromptAudio` через команду сессии.
     ListenChoose {
@@ -416,10 +656,10 @@ pub enum Answer {
         /// Пары: тексты из `left` и `right` вида.
         pairs: Vec<[String; 2]>,
     },
-    /// Введённое число.
+    /// Введённые числа, по одному тексту на поле в порядке вида.
     Numeric {
-        /// Текст числа.
-        text: String,
+        /// Тексты чисел как ввёл ребёнок (`1 1/2`, `0,5 м`).
+        values: Vec<String>,
     },
     /// Индекс варианта.
     ListenChoose {
@@ -455,8 +695,13 @@ pub struct AnswerResult {
     /// Ответ верный.
     pub correct: bool,
     /// Правильный ответ; `None`, пока сессия даёт ещё попытку.
-    /// Индексы `multi_choice` — по возрастанию; `numeric` — текст числа (ADR-33 п. 4).
+    /// Индексы `multi_choice` — по возрастанию; `numeric` — тексты полей в форме ответа
+    /// автора (`1/2`, `1 1/2`, `0,5`, `1,5·10⁻³`), ADR-33 п. 4.
     pub expected: Option<Answer>,
     /// Пояснение (`explain` упражнения).
     pub explanation: Option<LocalizedText>,
+    /// Верность каждого поля `numeric` в порядке вида (при `ordered: false` — по
+    /// наибольшему паросочетанию); у остальных типов пусто.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<bool>,
 }

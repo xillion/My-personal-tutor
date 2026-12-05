@@ -35,8 +35,9 @@ pub use lexicon::{
 pub use library::{CourseStatus, InstalledCourse, LessonProgressStatus};
 pub use quiz::{
     Answer, AnswerResult, AssembleItem, ListenChooseItem, MatchPairsItem, MultiChoiceItem,
-    Normalize, NumericItem, QuizBodyView, QuizItem, QuizItemView, QuizType, SingleChoiceItem,
-    TypeAnswerItem,
+    NUMERIC_MAX_FIELDS, Normalize, NumberLiteral, NumericField, NumericFieldView, NumericForm,
+    NumericItem, NumericItemSource, QuizBodyView, QuizItem, QuizItemView, QuizType,
+    SingleChoiceItem, TypeAnswerItem,
 };
 pub use tts::{
     DEFAULT_TTS_RATE_PERCENT, TTS_RATE_PERCENT_RANGE, TTS_VOICES, TtsConfig, TtsVoice,

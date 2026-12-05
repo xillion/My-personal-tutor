@@ -1,6 +1,8 @@
 //! `QuizItem` → `QuizItemView` (ADR-25 п. 2, ADR-33 п. 2).
 
-use crate::model::{AssembleItem, MatchPairsItem, QuizBodyView, QuizItem, QuizItemView};
+use crate::model::{
+    AssembleItem, MatchPairsItem, NumericFieldView, QuizBodyView, QuizItem, QuizItemView,
+};
 use crate::rng::SeededRng;
 
 /// Вид упражнения для фронтенда без ответов, `targets`, `explain` и id озвучки.
@@ -57,7 +59,16 @@ pub fn view(item: &QuizItem, seed: u64) -> QuizItemView {
             q.hint.clone(),
             q.prompt_audio.is_some(),
             QuizBodyView::Numeric {
-                unit: q.unit.clone(),
+                fields: q
+                    .answers
+                    .iter()
+                    .map(|field| NumericFieldView {
+                        label: field.label.clone(),
+                        unit: field.unit.clone(),
+                        form: field.form,
+                        reduced: field.reduced,
+                    })
+                    .collect(),
             },
         ),
         QuizItem::ListenChoose(q) => (
@@ -203,8 +214,8 @@ mod tests {
 
     use super::*;
     use crate::model::{
-        ListenChooseItem, LocalizedText, MultiChoiceItem, NumericItem, SingleChoiceItem,
-        TypeAnswerItem,
+        ListenChooseItem, LocalizedText, MultiChoiceItem, NumericField, NumericForm, NumericItem,
+        SingleChoiceItem, TypeAnswerItem,
     };
 
     fn localized(text: &str) -> LocalizedText {
@@ -309,9 +320,15 @@ mod tests {
             id: "m1".to_string(),
             prompt: Some(localized("Найди E_k.")),
             prompt_audio: None,
-            answer: 25.0,
-            tolerance: 0.01,
-            unit: Some("Дж".to_string()),
+            answers: vec![NumericField {
+                answer: "25".into(),
+                tolerance: Some("0.01".into()),
+                unit: Some("Дж".to_string()),
+                label: None,
+                form: NumericForm::Any,
+                reduced: false,
+            }],
+            ordered: true,
             targets: vec!["kinetic-energy".to_string()],
             hint: None,
             explain: Some(localized("E_k = mv²/2")),
@@ -464,10 +481,11 @@ mod tests {
         let quiet = type_answer();
         assert!(!view(&quiet, 1).has_prompt_audio);
         let numeric = numeric();
-        let QuizBodyView::Numeric { unit } = &view(&numeric, 1).body else {
+        let QuizBodyView::Numeric { fields } = &view(&numeric, 1).body else {
             panic!("expected numeric body");
         };
-        assert_eq!(unit.as_deref(), Some("Дж"));
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].unit.as_deref(), Some("Дж"));
     }
 
     #[test]

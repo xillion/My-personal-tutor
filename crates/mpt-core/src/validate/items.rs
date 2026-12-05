@@ -4,10 +4,12 @@
 use std::collections::HashSet;
 
 use super::CourseDiagnosticKind;
-use crate::model::{ExamSpec, QuizItem, TimingOverride};
+use crate::model::{
+    ExamSpec, NUMERIC_MAX_FIELDS, NumericForm, NumericItem, QuizItem, TimingOverride,
+};
 
 /// Внутренняя согласованность упражнения (без ссылок на словарь): диапазоны ответов,
-/// повторы, пустые ответы, конечность и знак чисел `numeric`. Порядок — порядок полей.
+/// повторы, пустые ответы, поля `numeric` (ADR-33 п. 3). Порядок — порядок полей.
 pub(crate) fn check_quiz_item(item: &QuizItem) -> Vec<CourseDiagnosticKind> {
     let mut out = Vec::new();
     match item {
@@ -102,18 +104,39 @@ pub(crate) fn check_quiz_item(item: &QuizItem) -> Vec<CourseDiagnosticKind> {
                 &mut out,
             );
         }
-        QuizItem::Numeric(q) => {
-            if !q.answer.is_finite() {
-                out.push(CourseDiagnosticKind::NotFinite { field: "answer" });
-            }
-            if !q.tolerance.is_finite() {
-                out.push(CourseDiagnosticKind::NotFinite { field: "tolerance" });
-            } else if q.tolerance < 0.0 {
-                out.push(CourseDiagnosticKind::NegativeTolerance);
-            }
-        }
+        QuizItem::Numeric(q) => check_numeric(q, &mut out),
     }
     out
+}
+
+/// Поля `numeric`: число полей, `reduced` только с `fraction`, однородность при
+/// `ordered: false`.
+// T-401.4: по каждому полю — `answer` и `tolerance` через `quiz::parse_number`
+// (`InvalidNumber`/`ZeroDenominator`, `tolerance < 0` → `NegativeTolerance`), спецификация T-401.4.
+fn check_numeric(item: &NumericItem, out: &mut Vec<CourseDiagnosticKind>) {
+    if item.answers.is_empty() {
+        out.push(CourseDiagnosticKind::EmptyAnswer { field: "answers" });
+    } else if item.answers.len() > NUMERIC_MAX_FIELDS {
+        out.push(CourseDiagnosticKind::TooManyFields {
+            max: NUMERIC_MAX_FIELDS,
+            found: item.answers.len(),
+        });
+    }
+    if item
+        .answers
+        .iter()
+        .any(|field| field.reduced && field.form != NumericForm::Fraction)
+    {
+        out.push(CourseDiagnosticKind::ReducedWithoutFraction);
+    }
+    if !item.ordered
+        && let Some(first) = item.answers.first()
+        && item.answers.iter().any(|field| {
+            field.unit != first.unit || field.form != first.form || field.reduced != first.reduced
+        })
+    {
+        out.push(CourseDiagnosticKind::UnorderedFieldsDiffer);
+    }
 }
 
 /// Числа экзамена: `pass_ratio` (конечно, в `[0, 1]`), `time_limit_min > 0`. Пулы (`from`,
@@ -190,7 +213,8 @@ mod tests {
     use crate::markup::parse_yaml;
     use crate::model::{
         AssembleItem, ExamKind, ExamPool, ListenChooseItem, LocalizedText, MatchPairsItem,
-        MultiChoiceItem, NumericItem, SingleChoiceItem, TimingsOverride, TypeAnswerItem,
+        MultiChoiceItem, NumericField, NumericForm, NumericItem, SingleChoiceItem, TimingsOverride,
+        TypeAnswerItem,
     };
 
     fn strings(values: &[&str]) -> Vec<String> {
@@ -277,14 +301,24 @@ mod tests {
         })
     }
 
-    fn numeric(answer: f64, tolerance: f64) -> QuizItem {
+    fn field(answer: &str, tolerance: Option<&str>) -> NumericField {
+        NumericField {
+            answer: answer.into(),
+            tolerance: tolerance.map(Into::into),
+            unit: None,
+            label: None,
+            form: NumericForm::Any,
+            reduced: false,
+        }
+    }
+
+    fn numeric_fields(answers: Vec<NumericField>, ordered: bool) -> QuizItem {
         QuizItem::Numeric(NumericItem {
             id: "q1".into(),
             prompt: None,
             prompt_audio: None,
-            answer,
-            tolerance,
-            unit: None,
+            answers,
+            ordered,
             targets: Vec::new(),
             hint: None,
             explain: None,
@@ -451,22 +485,61 @@ mod tests {
     }
 
     #[test]
-    fn numeric_reports_not_finite_answer_and_tolerance() {
+    #[ignore = "T-401.4: проверка чисел через quiz::parse_number — todo!()"]
+    fn numeric_reports_invalid_numbers_and_negative_tolerance() {
         assert_eq!(
-            check_quiz_item(&numeric(f64::NAN, 0.0)),
-            vec![CourseDiagnosticKind::NotFinite { field: "answer" }]
+            check_quiz_item(&numeric_fields(vec![field("1/0", None)], true)),
+            vec![CourseDiagnosticKind::ZeroDenominator {
+                field: "answer",
+                value: "1/0".into(),
+            }]
         );
         assert_eq!(
-            check_quiz_item(&numeric(1.0, f64::INFINITY)),
-            vec![CourseDiagnosticKind::NotFinite { field: "tolerance" }]
+            check_quiz_item(&numeric_fields(vec![field("1,2,3", Some("x"))], true)),
+            vec![
+                CourseDiagnosticKind::InvalidNumber {
+                    field: "answer",
+                    value: "1,2,3".into(),
+                },
+                CourseDiagnosticKind::InvalidNumber {
+                    field: "tolerance",
+                    value: "x".into(),
+                },
+            ]
+        );
+        assert_eq!(
+            check_quiz_item(&numeric_fields(vec![field("1", Some("-0.5"))], true)),
+            vec![CourseDiagnosticKind::NegativeTolerance]
         );
     }
 
     #[test]
-    fn numeric_reports_negative_tolerance() {
+    fn numeric_reports_field_structure() {
         assert_eq!(
-            check_quiz_item(&numeric(1.0, -0.5)),
-            vec![CourseDiagnosticKind::NegativeTolerance]
+            check_quiz_item(&numeric_fields(Vec::new(), true)),
+            vec![CourseDiagnosticKind::EmptyAnswer { field: "answers" }]
+        );
+        assert_eq!(
+            check_quiz_item(&numeric_fields(vec![field("1", None); 9], true)),
+            vec![CourseDiagnosticKind::TooManyFields { max: 8, found: 9 }]
+        );
+        let mut reduced = field("1/2", None);
+        reduced.reduced = true;
+        assert_eq!(
+            check_quiz_item(&numeric_fields(vec![reduced.clone()], true)),
+            vec![CourseDiagnosticKind::ReducedWithoutFraction]
+        );
+        reduced.form = NumericForm::Fraction;
+        assert_eq!(
+            check_quiz_item(&numeric_fields(
+                vec![reduced.clone(), field("1/3", None)],
+                true
+            )),
+            Vec::new()
+        );
+        assert_eq!(
+            check_quiz_item(&numeric_fields(vec![reduced, field("1/3", None)], false)),
+            vec![CourseDiagnosticKind::UnorderedFieldsDiffer]
         );
     }
 

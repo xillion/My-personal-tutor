@@ -793,7 +793,7 @@ Fedora, в AppImage и на Windows 10, на слух совпадает — ADR
 остаётся; интеграционный тест импорта `sample-en.mpt` → добавление слова → удаление курса →
 слово и аудио доступны; `just check` зелёный.
 
-### [~] T-401 Проверка ответов — `rust-core` · M (разбита на T-401.1–T-401.3)
+### [~] T-401 Проверка ответов — `rust-core` · M (разбита на T-401.1–T-401.4)
 Зависит от: T-101
 - `mpt-core::quiz::check_answer(&QuizItem, &Answer) -> Result<AnswerResult, QuizError>` для
   всех типов MVP, нормализация, `numeric` с допуском (число — текстом, `2,5` и `2.5`).
@@ -834,6 +834,24 @@ seed 0..200; одинаковый seed — одинаковый вид; `cargo t
 детерминированность при фиксированном seed; `check_answer` на сгенерированном упражнении с
 `expected` даёт `correct`.
 
+#### [ ] T-401.4 Числа `numeric`: дроби, экспоненты, несколько полей — `dsh` · M
+Зависит от: T-401.3. Контракт (architect, 2026-12-05): ADR-33 п. 3–4 (пересмотр),
+`02_COURSE_FORMAT.md` §1.4, `NumericItem.answers`/`NumericField`/`NumberLiteral`/`NumericForm`,
+`Answer::Numeric { values }`, `AnswerResult.fields`, `QuizBodyView::Numeric { fields }`; заглушки
+`todo!()` в `quiz/numeric.rs` и `quiz::check_numeric`.
+- `quiz::{Rational, parse_number, numbers_match, form_matches, expected_style, format_number}`,
+  `check_numeric` (поля, `ordered: false` — наибольшее паросочетание), проверка `answer`/
+  `tolerance` в `validate::items::check_numeric` (`quiz.invalid_number`, `quiz.zero_denominator`,
+  `quiz.negative_tolerance`); снять `#[ignore = "T-401.4…"]` и вернуть `bad-tolerance` в
+  `mptc/tests/cli.rs`.
+
+Приёмка: табличные тесты грамматики и форматирования из спецификации (в т. ч. `1 1/2`, `0,(3)`,
+`2/4` с `reduced`, `1,5·10^-3 м`, `10 000 000`, неупорядоченные корни); точность без `f64`
+(`0,1 + 0,2`-случаи, 1/3 ≠ 0,333…3 без допуска); переполнение и показатель > 38 — не число, без
+паники; `mptc check` на фикстурах с новыми кодами; все тесты из `#[ignore = "T-401.4…"]` зелёные;
+`cargo test -p mpt-core -p mptc`, clippy `-D warnings`, `just gen-check`. Эталонные `.mpt`
+пересобрать (`just course-sample`): в пакете `numeric` теперь пишется как `answers`.
+
 - *После T-401 (в T-104/`mptc check` или отдельной задачей):* ошибка `lexicon.card_not_applicable`
   для `cards`, неприменимых к `kind` (`cards::is_applicable`).
 
@@ -855,12 +873,15 @@ seed 0..200; одинаковый seed — одинаковый вид; `cargo t
 ### [ ] T-404 QuizRunner — `svelte-ui` · L
 Зависит от: T-403, T-005
 - Реестр типов: `type → компонент`; компоненты: SingleChoice, MultiChoice, TypeAnswer,
-  Assemble (тап по плиткам, не только drag), MatchPairs, Numeric (крупная цифровая клавиатура),
-  ListenChoose.
+  Assemble (тап по плиткам, не только drag), MatchPairs, Numeric (крупная цифровая клавиатура
+  с запятой, минусом, `/` и пробелом для смешанного числа; по полю на элемент
+  `QuizBodyView::Numeric.fields` с `label` и `unit`; инструкция i18n по `form`/`reduced`;
+  подсветка верных/неверных полей по `AnswerResult.fields`), ListenChoose.
 - Подсказка, вторая попытка, обратная связь (звук + анимация), экран итогов.
 - Добавление нового типа = новый компонент + строка в реестре (задокументировать в `src/lib/features/quiz/README.md`).
 
-Приёмка: компонентный тест на каждый тип; полный квиз эталонного урока проходится мышью и клавиатурой.
+Приёмка: компонентный тест на каждый тип (Numeric — одно и два поля, ввод `1 1/2` с экранной
+клавиатуры); полный квиз эталонного урока проходится мышью и клавиатурой.
 
 ### [ ] T-405 Словарь и повторение (UI) — `svelte-ui` · M
 Зависит от: T-402, T-404, T-303

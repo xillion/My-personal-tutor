@@ -31,6 +31,83 @@
         }
       ]
     },
+    "NumberLiteral": {
+      "description": "Число автора курса текстом. Из YAML/JSON принимается число (`25`, `0.5`, `1e3` —\nзаписывается кратчайшим точным десятичным видом без экспоненты) или строка (`\"1/2\"`,\n`1 1/2`, `0,(3)`, `6,022·10^23`). `NaN`/`inf` отвергаются при разборе. Грамматику\nпроверяет `mptc check` (`quiz.invalid_number`), значение — `mpt_core::quiz::parse_number`.\nСериализуется строкой.",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "NumericField": {
+      "description": "Одно поле ответа `numeric`.",
+      "type": "object",
+      "properties": {
+        "answer": {
+          "description": "Верное значение: число YAML или строка (`1/2`, `1 1/2`, `0,(3)`, `1,5e-3`).",
+          "$ref": "#/$defs/NumberLiteral"
+        },
+        "form": {
+          "description": "Какой записью ребёнок должен ответить.",
+          "$ref": "#/$defs/NumericForm"
+        },
+        "label": {
+          "description": "Подпись поля (`x₁ =`).",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "reduced": {
+          "description": "Дробь несократима (только с `form: fraction`).",
+          "type": "boolean"
+        },
+        "tolerance": {
+          "description": "Допустимое абсолютное отклонение, ≥ 0; нет — точное равенство.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NumberLiteral"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "description": "Единица измерения, показывается рядом с полем ввода.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "answer"
+      ]
+    },
+    "NumericForm": {
+      "description": "Требуемая запись числа в поле `numeric` (ADR-33 п. 3).",
+      "oneOf": [
+        {
+          "description": "Любая запись равного значения: `1/2` = `2/4` = `0,5`.",
+          "type": "string",
+          "const": "any"
+        },
+        {
+          "description": "Обыкновенная дробь или смешанное число (`1/2`, `1 1/2`).",
+          "type": "string",
+          "const": "fraction"
+        },
+        {
+          "description": "Десятичная запись: целое, десятичная дробь, периодическая `0,(3)`, экспонента.",
+          "type": "string",
+          "const": "decimal"
+        }
+      ]
+    },
     "QuizItem": {
       "description": "Упражнение с правильным ответом — tagged union по `type`. Только для Rust.",
       "oneOf": [
@@ -441,9 +518,27 @@
           "type": "object",
           "properties": {
             "answer": {
-              "description": "Верное значение.",
-              "type": "number",
-              "format": "double"
+              "description": "Краткая запись: верное значение единственного поля.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NumberLiteral"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "answers": {
+              "description": "Полная запись: поля по порядку.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "default": null,
+              "items": {
+                "$ref": "#/$defs/NumericField"
+              }
             },
             "explain": {
               "description": "Пояснение.",
@@ -453,7 +548,20 @@
               ],
               "additionalProperties": {
                 "type": "string"
-              }
+              },
+              "default": null
+            },
+            "form": {
+              "description": "Краткая запись: требуемая запись числа.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NumericForm"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             "hint": {
               "description": "Подсказка.",
@@ -463,11 +571,17 @@
               ],
               "additionalProperties": {
                 "type": "string"
-              }
+              },
+              "default": null
             },
             "id": {
               "description": "Id упражнения.",
               "type": "string"
+            },
+            "ordered": {
+              "description": "Порядок полей важен (по умолчанию `true`).",
+              "type": "boolean",
+              "default": true
             },
             "prompt": {
               "description": "Вопрос.",
@@ -477,14 +591,24 @@
               ],
               "additionalProperties": {
                 "type": "string"
-              }
+              },
+              "default": null
             },
             "prompt_audio": {
               "description": "Озвучка элемента словаря.",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "default": null
+            },
+            "reduced": {
+              "description": "Краткая запись: несократимая дробь.",
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "default": null
             },
             "targets": {
               "description": "Id элементов словаря.",
@@ -494,28 +618,34 @@
               }
             },
             "tolerance": {
-              "description": "Допустимое абсолютное отклонение, ≥ 0.",
-              "type": "number",
-              "format": "double",
-              "default": 0.0
+              "description": "Краткая запись: допуск.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NumberLiteral"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
             },
             "type": {
               "type": "string",
               "const": "numeric"
             },
             "unit": {
-              "description": "Единица измерения, показывается рядом с полем ввода.",
+              "description": "Краткая запись: единица измерения.",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "default": null
             }
           },
           "additionalProperties": false,
           "required": [
             "type",
             "id",
-            "answer",
             "targets"
           ]
         },

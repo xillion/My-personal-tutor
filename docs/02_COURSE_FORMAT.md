@@ -340,18 +340,62 @@ listen`; `term`, `definition`, `law`, `constant` — `recognize, recall`; `formu
 **`answers`** (все верные индексы); `type_answer` — **`accept`** (первый показывается как
 правильный), `normalize` (по умолчанию все: `case`, `trim`, `apostrophes`, `yo`); `assemble` —
 **`tokens`** (правильный порядок), `distractors`; `match_pairs` — **`pairs`**; `numeric` —
-**`answer`**, `tolerance` (по умолчанию 0), `unit`.
+**`answer`**, `tolerance` (по умолчанию 0 — точное равенство), `unit`, `form`, `reduced` (одно
+поле) или **`answers`** — список полей `{ answer, tolerance?, unit?, label?, form?, reduced? }`
+(1–8) и `ordered` (по умолчанию `true`).
+
+**Числа `numeric`** (ADR-33 п. 3, грамматика — спецификация T-401.4). `answer` и `tolerance` —
+число YAML (`25`, `0.5`, `1e3`) или строка: дробь `1/2`, смешанное число `1 1/2`, десятичная
+`0,5`/`0.5`, периодическая `0,(3)`, экспонента `1,5e-3`, `1,5·10^-3`, `1,5×10³`. Сравнение точное
+(рациональные числа), `tolerance` — абсолютный допуск. Ребёнок вводит те же записи; пробелы —
+только разделители тысяч по 3 цифры (`10 000 000`, `42 000,56`) и между целой частью и дробью
+смешанного числа. `form` — какой записью принимается ответ: `any` (по умолчанию: любое равное
+значение, `1/2` = `2/4` = `0,5`), `fraction` (дробь или смешанное число), `decimal` (целое,
+десятичная, периодическая, экспонента; `0,33` для 1/3 — только в пределах `tolerance`).
+`reduced: true` (только с `form: fraction`) — дробь несократима. Несколько чисел — несколько
+полей, без разделителя в строке; `ordered: false` — поля сравниваются как мультимножество (корни
+уравнения), у таких полей одинаковые `unit`, `form`, `reduced`. Краткая запись и `answers`
+вместе — ошибка разбора (`yaml.invalid`).
+
+```yaml
+- id: half
+  type: numeric
+  prompt: { ru: "Какая часть пиццы осталась? Запиши несократимой дробью." }
+  answer: 2/4
+  form: fraction
+  reduced: true                       # 1/2 — верно, 2/4 — нет
+  targets: []
+
+- id: roots
+  type: numeric
+  prompt: { ru: "Реши уравнение x² − 5x + 6 = 0." }
+  answers:
+    - { answer: 2, label: { ru: "x₁ =" } }
+    - { answer: 3, label: { ru: "x₂ =" } }
+  ordered: false                      # 3 и 2 — тоже верно
+  targets: []
+
+- id: wavelength
+  type: numeric
+  prompt: { ru: "Длина волны 1,5 мм. Запиши в метрах." }
+  answer: "1,5·10^-3"
+  unit: м
+  form: decimal
+  targets: []
+```
 
 **Ответы не уходят во фронтенд (CLAUDE.md, правило 6).** `QuizItem` — полный тип с ответами,
 существует только в Rust. Фронтенд получает `QuizItemView` (`mpt-core::model::quiz`): `id`,
 `prompt`, `hasPromptAudio` (флаг, а не id элемента: у `listen_choose` id звучащего элемента
 совпадает с верным вариантом; звук по `(session_id, item_id)` воспроизводит Rust — команда
 сессии квиза, T-403), `hint` и часть по типу — варианты (`options`), перемешанные плитки
-`assemble` (`tiles`), перемешанные колонки `match_pairs` (`left`, `right`), `unit` у `numeric`.
+`assemble` (`tiles`), перемешанные колонки `match_pairs` (`left`, `right`), поля `numeric`
+(`fields`: `label`, `unit`, `form`, `reduced` — без `answer` и `tolerance`).
 Без `answer(s)`, `accept`, порядка `tokens`, `targets` (id элемента часто и есть ответ) и
-`explain`. Ответ ребёнка — `Answer` (tag `type` = тип упражнения; число — текстом, разбор в
-Rust; плитки и пары — тексты из вида), результат проверки —
-`AnswerResult { correct, expected?, explanation? }`. Правила проверки, нормализации и разбора
+`explain`. Ответ ребёнка — `Answer` (tag `type` = тип упражнения; числа `numeric` — `values`,
+текст на каждое поле, разбор в Rust; плитки и пары — тексты из вида), результат проверки —
+`AnswerResult { correct, expected?, explanation?, fields? }` (`fields` — верность каждого поля
+`numeric`). Правила проверки, нормализации и разбора
 чисел — ADR-33 п. 3.
 
 Формулы в строках упражнения (`prompt`, `hint`, `explain`, `options`, `tokens`,
@@ -433,8 +477,13 @@ overrides:
 | `quiz.too_few_options` | `options` или `pairs` меньше двух |
 | `quiz.duplicate_value` | повтор в `options`, `answers`, левых или правых частях `pairs`; дистрактор равен плитке `tokens` |
 | `quiz.empty_answer` | пустые `answers`, `accept`, `tokens` или пустая (пробельная) строка в них |
-| `value.not_finite` | `.nan`/`.inf` в `pass_ratio`, `start`/`end` правок, `numeric.answer`/`tolerance` (в `quiz.yaml` их раньше отвергает разбор YAML — `yaml.invalid`) |
+| `value.not_finite` | `.nan`/`.inf` в `pass_ratio`, `start`/`end` правок (в `numeric` их отвергает разбор YAML — `yaml.invalid`) |
 | `quiz.negative_tolerance` | `tolerance < 0` |
+| `quiz.invalid_number` | `answer`/`tolerance` `numeric` — не число по грамматике (`1,2,3`, `1/2/3`, `1/-2`, `1 3/2`, единица в ответе) или вне диапазона (показатель > 38, переполнение `i128`) |
+| `quiz.zero_denominator` | знаменатель дроби в `answer`/`tolerance` равен 0 |
+| `quiz.reduced_without_fraction` | `reduced: true` без `form: fraction` |
+| `quiz.too_many_fields` | полей `answers` больше 8 (пустой `answers` — `quiz.empty_answer`) |
+| `quiz.unordered_fields_differ` | `ordered: false`, а `unit`, `form` или `reduced` полей различаются |
 | `exam.pass_ratio` | `pass_ratio` вне `[0, 1]` |
 | `exam.time_limit` | `time_limit_min: 0` |
 | `exam.pool_no_match` | `from` не совпал ни с одним `quiz.yaml` уроков курса (`*`, `?` — внутри сегмента) |

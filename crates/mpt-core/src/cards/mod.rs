@@ -10,8 +10,8 @@ use std::collections::HashSet;
 use crate::model::vocab::headword_key;
 use crate::model::{
     AssembleItem, CardTemplate, EntryKind, LexiconEntry, ListenChooseItem, LocalizedList,
-    LocalizedText, Normalize, NumericItem, QuizItem, QuizItemView, SingleChoiceItem,
-    TypeAnswerItem, VocabEntry,
+    LocalizedText, Normalize, NumberLiteral, NumericField, NumericForm, NumericItem, QuizItem,
+    QuizItemView, SingleChoiceItem, TypeAnswerItem, VocabEntry,
 };
 use crate::quiz::{self, parse_number};
 use crate::rng::SeededRng;
@@ -304,16 +304,21 @@ pub fn generate(
                 Some(symbol) => format!("{headword} ({symbol})"),
                 None => headword.to_owned(),
             };
-            let answer =
-                parse_number(&constant.value, None).ok_or(CardError::MissingData("value"))?;
+            parse_number(&constant.value, None).map_err(|_| CardError::MissingData("value"))?;
             let prompt = localized_map(native_lang, &prompt_text);
             QuizItem::Numeric(NumericItem {
                 id,
                 prompt: Some(prompt),
                 prompt_audio: None,
-                answer,
-                tolerance: 0.0,
-                unit: constant.unit.clone(),
+                answers: vec![NumericField {
+                    answer: NumberLiteral(constant.value.clone()),
+                    tolerance: None,
+                    unit: constant.unit.clone(),
+                    label: None,
+                    form: NumericForm::Any,
+                    reduced: false,
+                }],
+                ordered: true,
                 targets,
                 hint: None,
                 explain: None,

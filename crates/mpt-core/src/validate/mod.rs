@@ -247,7 +247,7 @@ pub enum CourseDiagnosticKind {
         /// Поле.
         field: &'static str,
     },
-    /// `NaN` или бесконечность в числе (`answer`, `tolerance`, `pass_ratio`, `start`, `end`).
+    /// `NaN` или бесконечность в числе (`pass_ratio`, `start`, `end`).
     #[error("`{field}` must be a finite number")]
     NotFinite {
         /// Поле.
@@ -256,6 +256,36 @@ pub enum CourseDiagnosticKind {
     /// `numeric.tolerance < 0`.
     #[error("`tolerance` must be >= 0")]
     NegativeTolerance,
+    /// `numeric`: `answer`/`tolerance` не по грамматике чисел или вне диапазона (ADR-33 п. 3).
+    #[error("`{field}` is not a valid number: `{value}`")]
+    InvalidNumber {
+        /// Поле: `answer`, `tolerance`.
+        field: &'static str,
+        /// Текст.
+        value: String,
+    },
+    /// `numeric`: знаменатель дроби в `answer`/`tolerance` равен нулю.
+    #[error("zero denominator in `{field}`: `{value}`")]
+    ZeroDenominator {
+        /// Поле: `answer`, `tolerance`.
+        field: &'static str,
+        /// Текст.
+        value: String,
+    },
+    /// `numeric`: `reduced: true` без `form: fraction`.
+    #[error("`reduced` requires `form: fraction`")]
+    ReducedWithoutFraction,
+    /// `numeric`: полей больше `NUMERIC_MAX_FIELDS`.
+    #[error("too many answer fields: {found} > {max}")]
+    TooManyFields {
+        /// Максимум.
+        max: usize,
+        /// Фактически.
+        found: usize,
+    },
+    /// `numeric` с `ordered: false`: у полей разные `unit`, `form` или `reduced`.
+    #[error("unordered answer fields must share `unit`, `form` and `reduced`")]
+    UnorderedFieldsDiffer,
     /// `pass_ratio` вне `[0, 1]`.
     #[error("`pass_ratio` must be within 0..=1")]
     PassRatioOutOfRange,
@@ -387,6 +417,11 @@ impl CourseDiagnosticKind {
             Self::EmptyAnswer { .. } => "quiz.empty_answer",
             Self::NotFinite { .. } => "value.not_finite",
             Self::NegativeTolerance => "quiz.negative_tolerance",
+            Self::InvalidNumber { .. } => "quiz.invalid_number",
+            Self::ZeroDenominator { .. } => "quiz.zero_denominator",
+            Self::ReducedWithoutFraction => "quiz.reduced_without_fraction",
+            Self::TooManyFields { .. } => "quiz.too_many_fields",
+            Self::UnorderedFieldsDiffer => "quiz.unordered_fields_differ",
             Self::PassRatioOutOfRange => "exam.pass_ratio",
             Self::InvalidTimeLimit => "exam.time_limit",
             Self::PoolNoMatch { .. } => "exam.pool_no_match",

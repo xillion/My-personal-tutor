@@ -9,7 +9,7 @@
 use mpt_core::model::{
     Answer, AnswerResult, Block, CompiledExam, CompiledLesson, CompiledLexicon, CourseSource,
     EntryKind, ExamKind, ExamSpec, Inline, LessonFrontmatter, LexiconEntry, Manifest, Normalize,
-    QuizBodyView, QuizItem, QuizItemView, QuizType, Rule, TimingsOverride,
+    NumericForm, QuizBodyView, QuizItem, QuizItemView, QuizType, Rule, TimingsOverride,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -191,8 +191,62 @@ fn quiz_yaml_example_covers_all_mvp_types() {
     let QuizItem::Numeric(m1) = &items[4] else {
         panic!("numeric expected");
     };
-    assert!((m1.answer - 25.0).abs() < f64::EPSILON);
+    assert_eq!(m1.answers.len(), 1);
+    assert_eq!(m1.answers[0].answer.as_str(), "25");
+    assert_eq!(
+        m1.answers[0].tolerance.as_ref().map(|t| t.as_str()),
+        Some("0.01")
+    );
+    assert!(m1.ordered);
     assert_eq!(items[1].targets(), ["sword"]);
+}
+
+#[test]
+fn numeric_examples_normalize_to_answer_fields() {
+    let items: Vec<QuizItem> = yaml_roundtrip(&example("yaml", "- id: half"));
+    let fields: Vec<_> = items
+        .iter()
+        .map(|item| match item {
+            QuizItem::Numeric(q) => q,
+            other => panic!("numeric expected, got {other:?}"),
+        })
+        .collect();
+    let [half, roots, wave] = fields.as_slice() else {
+        panic!("three numeric examples expected");
+    };
+    assert_eq!(half.answers[0].answer.as_str(), "2/4");
+    assert_eq!(half.answers[0].form, NumericForm::Fraction);
+    assert!(half.answers[0].reduced);
+    assert_eq!(roots.answers.len(), 2);
+    assert!(!roots.ordered);
+    assert_eq!(roots.answers[1].answer.as_str(), "3");
+    assert_eq!(wave.answers[0].answer.as_str(), "1,5·10^-3");
+    assert_eq!(wave.answers[0].unit.as_deref(), Some("м"));
+}
+
+#[test]
+fn numeric_short_and_full_forms_are_exclusive() {
+    let both = "- { id: x, type: numeric, answer: 1, answers: [{ answer: 1 }], targets: [] }\n";
+    assert!(serde_saphyr::from_str::<Vec<QuizItem>>(both).is_err());
+    let extras = "- { id: x, type: numeric, unit: м, answers: [{ answer: 1 }], targets: [] }\n";
+    assert!(serde_saphyr::from_str::<Vec<QuizItem>>(extras).is_err());
+    let none = "- { id: x, type: numeric, targets: [] }\n";
+    assert!(serde_saphyr::from_str::<Vec<QuizItem>>(none).is_err());
+    let nan = "- { id: x, type: numeric, answer: .nan, targets: [] }\n";
+    assert!(serde_saphyr::from_str::<Vec<QuizItem>>(nan).is_err());
+    // Старые пакеты: число JSON в `answer` и `tolerance` читается как текст.
+    let old: QuizItem = serde_json::from_str(
+        r#"{"type":"numeric","id":"x","answer":2.5,"tolerance":0.01,"targets":[]}"#,
+    )
+    .expect("old package numeric");
+    let QuizItem::Numeric(old) = old else {
+        panic!("numeric expected");
+    };
+    assert_eq!(old.answers[0].answer.as_str(), "2.5");
+    assert_eq!(
+        old.answers[0].tolerance.as_ref().map(|t| t.as_str()),
+        Some("0.01")
+    );
 }
 
 #[test]
@@ -301,10 +355,10 @@ fn every_yaml_and_json_example_is_covered() {
         .iter()
         .filter(|f| f.lang == "yaml" || f.lang == "json")
         .count();
-    // course, words, phrases, rules, terms, quiz, exam, timings; manifest, lexicon, lesson, exam;
+    // course, words, phrases, rules, terms, quiz, numeric, exam, timings; manifest, lexicon, lesson, exam;
     // вывод `mptc check --json`.
     assert_eq!(
-        covered, 13,
+        covered, 14,
         "new YAML/JSON example in 02_COURSE_FORMAT.md needs a test here"
     );
 }
@@ -417,14 +471,20 @@ fn quiz_item_view_carries_no_answers() {
 
 #[test]
 fn answer_and_result_use_quiz_type_tags_and_camel_case() {
-    let answer: Answer =
-        serde_json::from_str(r#"{"type":"numeric","text":"2,5"}"#).expect("numeric answer");
-    assert_eq!(answer, Answer::Numeric { text: "2,5".into() });
+    let answer: Answer = serde_json::from_str(r#"{"type":"numeric","values":["2,5","1 1/2"]}"#)
+        .expect("numeric answer");
+    assert_eq!(
+        answer,
+        Answer::Numeric {
+            values: vec!["2,5".into(), "1 1/2".into()]
+        }
+    );
     assert!(serde_json::from_str::<Answer>(r#"{"type":"single_choice","index":0,"x":1}"#).is_err());
     let result = AnswerResult {
         correct: false,
         expected: Some(Answer::SingleChoice { index: 1 }),
         explanation: None,
+        fields: Vec::new(),
     };
     let json = serde_json::to_value(&result).expect("to json");
     assert_eq!(json["expected"]["type"], "single_choice");

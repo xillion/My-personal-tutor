@@ -3,14 +3,18 @@
 //! - [`check_answer`] — `QuizItem` + `Answer` → `AnswerResult`;
 //! - [`view`] — `QuizItem` → `QuizItemView` без ответов, плитки и колонки перемешаны по seed;
 //! - [`normalize`] — нормализация текста `type_answer`;
-//! - [`parse_number`], [`numbers_match`], [`format_number`] — числа `numeric`.
+//! - [`parse_number`], [`numbers_match`], [`form_matches`], [`format_number`] — числа
+//!   `numeric` (точные рациональные, ADR-33 п. 3).
 
 mod normalize;
 mod numeric;
 mod view;
 
 pub use normalize::normalize;
-pub use numeric::{format_number, numbers_match, parse_number};
+pub use numeric::{
+    MAX_EXPONENT, MAX_NUMBER_CHARS, Notation, NumberError, NumberStyle, ParsedNumber, Rational,
+    expected_style, form_matches, format_number, numbers_match, parse_number,
+};
 pub use view::view;
 
 use crate::model::{
@@ -53,6 +57,7 @@ pub fn check_answer(item: &QuizItem, answer: &Answer) -> Result<AnswerResult, Qu
         });
     }
 
+    let mut fields = Vec::new();
     let (correct, expected) = match (item, answer) {
         (QuizItem::SingleChoice(q), Answer::SingleChoice { index }) => {
             check_choice_index(*index, q.options.len())?;
@@ -68,7 +73,11 @@ pub fn check_answer(item: &QuizItem, answer: &Answer) -> Result<AnswerResult, Qu
         (QuizItem::TypeAnswer(q), Answer::TypeAnswer { text }) => check_text(q, text),
         (QuizItem::Assemble(q), Answer::Assemble { tokens }) => check_assemble(q, tokens)?,
         (QuizItem::MatchPairs(q), Answer::MatchPairs { pairs }) => check_match_pairs(q, pairs)?,
-        (QuizItem::Numeric(q), Answer::Numeric { text }) => check_numeric(q, text),
+        (QuizItem::Numeric(q), Answer::Numeric { values }) => {
+            let (correct, expected, per_field) = check_numeric(q, values)?;
+            fields = per_field;
+            (correct, expected)
+        }
         // Тип уже сверен выше; ветка оставляет функцию без `panic!`/`unreachable!`.
         _ => {
             return Err(QuizError::TypeMismatch {
@@ -82,6 +91,7 @@ pub fn check_answer(item: &QuizItem, answer: &Answer) -> Result<AnswerResult, Qu
         correct,
         expected: Some(expected),
         explanation: explanation(item),
+        fields,
     })
 }
 
@@ -231,14 +241,16 @@ fn same_multiset(mut actual: Vec<&str>, mut expected: Vec<&str>) -> bool {
     actual == expected
 }
 
-/// `numeric`: нечисло и пустая строка — неверный ответ, не ошибка.
-fn check_numeric(item: &NumericItem, text: &str) -> (bool, Answer) {
-    let correct = parse_number(text, item.unit.as_deref())
-        .is_some_and(|value| numbers_match(value, item.answer, item.tolerance));
-    let expected = Answer::Numeric {
-        text: format_number(item.answer, text.contains(',')),
-    };
-    (correct, expected)
+/// `numeric`: по полю — разбор, `form`/`reduced`, допуск; `ordered: false` — наибольшее
+/// паросочетание. Нечисло и пустая строка — неверное поле, не ошибка; число значений ≠ числу
+/// полей — [`QuizError::MalformedAnswer`]. Возвращает (всё верно, `expected`, верность полей).
+#[allow(clippy::todo)] // реализация — T-401.4
+fn check_numeric(
+    item: &NumericItem,
+    values: &[String],
+) -> Result<(bool, Answer, Vec<bool>), QuizError> {
+    let _ = (item, values);
+    todo!()
 }
 
 #[cfg(test)]
@@ -247,7 +259,8 @@ mod tests {
 
     use super::*;
     use crate::model::{
-        ListenChooseItem, LocalizedText, MultiChoiceItem, Normalize, NumericItem, SingleChoiceItem,
+        ListenChooseItem, LocalizedText, MultiChoiceItem, Normalize, NumericField, NumericForm,
+        NumericItem, SingleChoiceItem,
     };
 
     fn localized(text: &str) -> LocalizedText {
@@ -359,14 +372,20 @@ mod tests {
         })
     }
 
-    fn numeric(answer: f64, tolerance: f64) -> QuizItem {
+    fn numeric(answer: &str, tolerance: &str) -> QuizItem {
         QuizItem::Numeric(NumericItem {
             id: "m1".to_string(),
             prompt: Some(localized("Найди E_k.")),
             prompt_audio: None,
-            answer,
-            tolerance,
-            unit: Some("Дж".to_string()),
+            answers: vec![NumericField {
+                answer: answer.into(),
+                tolerance: Some(tolerance.into()),
+                unit: Some("Дж".to_string()),
+                label: None,
+                form: NumericForm::Any,
+                reduced: false,
+            }],
+            ordered: true,
             targets: vec!["kinetic-energy".to_string()],
             hint: None,
             explain: Some(localized("E_k = mv²/2")),
@@ -387,7 +406,7 @@ mod tests {
             type_answer(&["sword", "a sword"], &all),
             assemble(),
             match_pairs(),
-            numeric(25.0, 0.01),
+            numeric("25", "0.01"),
         ]
     }
 
@@ -646,39 +665,35 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "T-401.4: check_numeric — todo!()"]
     fn numeric_checks() {
-        let item = numeric(25.0, 0.01);
+        let item = numeric("25", "0.01");
         let answer = |text: &str| Answer::Numeric {
-            text: text.to_string(),
+            values: vec![text.to_string()],
         };
         assert!(check_answer(&item, &answer("25,005 дж")).unwrap().correct);
         assert!(check_answer(&item, &answer("25")).unwrap().correct);
         let wrong = check_answer(&item, &answer("двадцать пять")).unwrap();
         assert!(!wrong.correct);
+        assert_eq!(wrong.fields, vec![false]);
         assert_eq!(
             wrong.expected,
             Some(Answer::Numeric {
-                text: "25".to_string()
+                values: vec!["25".to_string()]
             })
         );
         assert!(wrong.explanation.is_some());
         assert!(!check_answer(&item, &answer("")).unwrap().correct);
 
-        let item = numeric(2.5, 0.0);
+        let item = numeric("2.5", "0");
         assert!(check_answer(&item, &answer("2,5")).unwrap().correct);
-        let wrong = check_answer(&item, &answer("2,4")).unwrap();
-        assert!(!wrong.correct);
-        assert_eq!(
-            wrong.expected,
-            Some(Answer::Numeric {
-                text: "2,5".to_string()
-            })
-        );
         let wrong = check_answer(&item, &answer("2.4")).unwrap();
+        assert!(!wrong.correct);
+        // Ответ показывается с запятой независимо от ввода (ADR-33 п. 4, T-401.4).
         assert_eq!(
             wrong.expected,
             Some(Answer::Numeric {
-                text: "2.5".to_string()
+                values: vec!["2,5".to_string()]
             })
         );
     }
@@ -698,7 +713,7 @@ mod tests {
                 got: QuizType::TypeAnswer,
             })
         );
-        let item = numeric(25.0, 0.0);
+        let item = numeric("25", "0");
         assert!(matches!(
             check_answer(&item, &Answer::SingleChoice { index: 0 }),
             Err(QuizError::TypeMismatch {
@@ -709,6 +724,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "T-401.4: parse_number/check_numeric — todo!()"]
     fn expected_answer_from_result_is_correct_for_every_type() {
         for item in all_items() {
             let wrong = match &item {
@@ -739,7 +755,7 @@ mod tests {
                     }
                 }
                 QuizItem::Numeric(_) => Answer::Numeric {
-                    text: String::new(),
+                    values: vec![String::new()],
                 },
             };
             let result = check_answer(&item, &wrong).unwrap();

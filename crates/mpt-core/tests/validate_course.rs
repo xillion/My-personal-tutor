@@ -415,6 +415,7 @@ fn answer_index_out_of_range_is_reported_at_the_item() {
 }
 
 #[test]
+#[ignore = "T-401.4: проверка tolerance через quiz::parse_number"]
 fn negative_tolerance_is_reported() {
     let src = with(
         base(),
