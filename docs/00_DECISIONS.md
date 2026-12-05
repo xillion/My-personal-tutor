@@ -214,6 +214,30 @@ Fallback, если `tauri-specta` заблокирует обновление Ta
   платформе ненадёжен, загрузка через `fetch` → Blob URL (аудио урока — единицы мегабайт).
 - Документация для Linux: зависимость от `gst-plugins-good` / `gst-libav`.
 
+**Уточнено T-004.4 (2026-12-05, итоги спайка, `docs/spikes/2026-12-platforms.md`).**
+Спайк: `<audio src=asset://…>` на WebKitGTK не играет (MediaError 4, и AAC, и Opus) — WebKit
+отдаёт URL `asset:` в GStreamer, у которого нет обработчика этой схемы; на WebView2 asset
+работает. `fetch` к asset-URL запрещён CSP `connect-src`. Blob URL из байтов IPC работает на
+всех проверенных платформах (Fedora, AppImage без системного GStreamer, Windows 10), отставание
+караоке p95 ≈ 15 мс (в пределах кадра), на слух подсветка совпадает со словом.
+- **Единый путь на всех ОС — Blob URL из байтов IPC**, без ветки по платформе и без
+  `convertFileSrc` для аудио. Команда `course_media(course_id, path) → tauri::ipc::Response`
+  (сырые байты, не JSON/base64; `01_ARCHITECTURE.md` §3.3) → `new Blob([bytes], {type:
+  'audio/mp4'})` → `URL.createObjectURL`. Аудио курса (урок, слово, задание) идёт только этим
+  путём; asset-протокол остаётся для изображений.
+- **Память и размер.** Файл читается целиком: аудио урока — сотни КБ…единицы МБ, пик ≈ 3 копии
+  (Vec в Rust, ArrayBuffer, Blob) только на время загрузки. Лимит команды — 32 МиБ на файл
+  (≈ 70 мин AAC 64 kbps), больше — `app.invalid_argument`. Blob URL урока освобождается
+  (`URL.revokeObjectURL`) при уходе с урока; аудио слов — LRU-кэш до 100 Blob URL с освобождением
+  при вытеснении.
+- **Tauri ≥ 2.13** (релиз 2026-11-28) при `bundleMediaFramework` кладёт в AppImage, а в
+  `.deb`/`.rpm` — безусловно, готовый бинарный плагин GStreamer `libgsttauriasset.so` для
+  `asset://`; по документации конфигурации этот путь **не ограничен** asset scope (любой файл,
+  доступный пользователю). Мы на него не опираемся; переход на Tauri ≥ 2.13 — отдельное решение
+  `architect` (происхождение бинарника, обход scope), до него `tauri` и `@tauri-apps/cli`
+  остаются на 2.12.x.
+- Формат (AAC-LC `.m4a`) и таймкоды Piper (ADR-29) подтверждены, не меняются.
+
 ## ADR-13. TTS: каскад без тяжёлых моделей на клиенте
 
 **Изменено ADR-29:** принцип «без тяжёлых моделей на клиенте» сохранён, но речь синтезирует
@@ -321,6 +345,20 @@ Fallback, если `tauri-specta` заблокирует обновление Ta
 - Штрихи: `PointerEvent` + `getCoalescedEvents()`, `pressure`, `touch-action: none`; отрисовка —
   библиотека `perfect-freehand`.
 
+**Уточнено T-004.4 (2026-12-05, спайк с Ugee M808).** Windows (WebView2, Windows Ink вкл.):
+`pointerType = pen`, `pressure` 0…1, наклон, до 8 coalesced-событий. Linux (WebKitGTK, Wayland):
+перо приходит как `mouse` без нажима и наклона (KI-022). Причина — в WebKitGTK, а не в настройке:
+фабрика событий GTK (`Source/WebKit/Shared/gtk/WebEventFactory.cpp`) для всех событий мыши
+ставит `pointerType = mouse` и `force = 0`; переменной окружения или настройки WebKitGTK,
+включающей перо, нет.
+- **Linux — режим мыши, это принято.** `StylusCanvas` берёт нажим только при
+  `pointerType === 'pen'`, иначе — `perfect-freehand` с `simulatePressure` (толщина от скорости).
+  $Q и прописи нажим не используют, распознавание не страдает. Так же ведёт себя Windows с
+  выключенным Windows Ink (не проверено: в драйвере Ugee переключателя нет).
+- Нативный источник событий пера в Rust (сигналы GTK) — не делаем до MVP; вернуться, если
+  нажим станет нужен заданию или WebKitGTK начнёт отдавать `pen`.
+- Игнорирование ладони по `pointerType` работает только там, где тип есть (Windows, macOS).
+
 ## ADR-20. Локализация и многоязычный текст
 
 **Решение.** Строки UI — Paraglide JS (типизированные сообщения, tree-shaking). Язык UI по умолчанию ru.
@@ -416,7 +454,8 @@ RC-зависимости или мажорной версии — отдель�
 ## ADR-24. Публикация, идентификатор приложения, лицензия, поставка GStreamer
 
 **Статус:** Принято (2026-11-26, ответы человека на вопросы Q-1…Q-5 плана Фазы 0).
-Пункт о GStreamer — предварительный: окончательно его утверждает T-004.4 по результатам спайка.
+Пункт о GStreamer утверждён и уточнён T-004.4 (2026-12-05) — см. «Уточнено T-004.4» ниже;
+при расхождении прогона Windows 11 (T-004.3) решения пересматриваются.
 
 **Проблема.** Для каркаса (T-000, T-001) и CI нужны решения, которые после релиза трудно
 изменить: видимость репозитория, bundle identifier (от него зависит путь `app_data_dir`),
@@ -444,6 +483,43 @@ RC-зависимости или мажорной версии — отдель�
   конфигурации AppImage Tauri; точное имя и состав плагинов сверить с документацией Tauri в
   T-004.4). Для `.deb`/`.rpm` — зависимости на пакеты с декодером AAC. Лицензии встраиваемых
   плагинов (LGPL) совместимы с GPLv3; список плагинов и их лицензий фиксируется в T-004.4.
+
+**Уточнено T-004.4 (2026-12-05).** Спайк: AppImage с `bundleMediaFramework` играет AAC на
+системе вовсе без плагинов GStreamer (хук `linuxdeploy-plugin-gstreamer` направляет
+`GST_PLUGIN_SYSTEM_PATH_1_0` внутрь AppImage), но берёт **все** плагины машины сборки: 200 МБ на
+Fedora, вместе с `libgstlibav` → `libavcodec` и его зависимостями (`libx264`, `libx265`,
+`libxvidcore` и т. д. — кодеки под патентами, нам не нужные).
+- **Опция Tauri** — `bundle > linux > appimage > bundleMediaFramework: true` (документация
+  Tauri «AppImage»; полностью поддержана только на Ubuntu). Остаётся в `tauri.dist.conf.json`.
+- **Сокращённый состав.** Плагин linuxdeploy копирует все файлы из `GSTREAMER_PLUGINS_DIR` без
+  фильтра, поэтому скрипт сборки готовит каталог-витрину из белого списка и передаёт его через
+  `GSTREAMER_PLUGINS_DIR` (и `GSTREAMER_HELPERS_DIR` — каталог `gst-plugin-scanner`; на Fedora
+  это же снимает падение локальной сборки). Белый список (файл → пакет, проверено
+  `gst-inspect-1.0` по элементам):
+  `libgstcoreelements` (ядро GStreamer); `libgsttypefindfunctions`, `libgstplayback`,
+  `libgstapp`, `libgstaudioconvert`, `libgstaudioresample`, `libgstvolume`, `libgstaudiomixer`,
+  `libgstalsa` (plugins-base); `libgstisomp4` (`qtdemux`), `libgstaudioparsers` (`aacparse`),
+  `libgstaudiofx` (`scaletempo` — темп 0.75× без смены высоты), `libgstautodetect`,
+  `libgstpulseaudio` (через `pipewire-pulse` и на PipeWire), `libgstinterleave` (plugins-good);
+  **`libgstfaad`** (plugins-bad, декодер AAC на `faad2`). Список стартовый: если прогон на
+  системе без плагинов (T-004.6) покажет нехватку элемента WebKit, плагин добавляется туда же.
+- **Не поставляем:** `libgstlibav` (FFmpeg) и `libgstfdkaac` (лицензия Fraunhofer FDK
+  несовместима с GPL), plugins-ugly, остальные plugins-bad, видео- и кодирующие плагины.
+- **Лицензии.** GStreamer core/base/good/bad — LGPL-2.1-or-later; `faad2` — GPL-2.0-or-later с
+  обязательной фразой атрибуции «Code from FAAD2 is copyright (c) Nero AG, www.nero.com»
+  (Debian copyright) — совместимо с GPL-3.0-or-later; фраза идёт в уведомления о лицензиях
+  AppImage. Исходники — механизм T-409.1 (ADR-26) без изменений.
+- **Патенты AAC.** Распространяем только декодер AAC-LC; Debian (main) и Fedora
+  (`plugins-bad-free`, спайк L1) сами распространяют `faad2`. Юридической экспертизы нет —
+  риск принят как низкий (вопрос владельцу в T-004.4).
+- **Размер:** цель — AppImage ≤ 100 МБ (Tauri: +15–35 МБ к базовой AppImage с WebKitGTK); CI
+  падает при > 120 МБ.
+- **`.deb`** (система пользователя, кодеки ставит дистрибутив): `depends` —
+  `gstreamer1.0-plugins-good`, `gstreamer1.0-libav` (без изменений). **`.rpm`** (T-408, Fedora):
+  `bundle > linux > rpm > depends` — `gstreamer1-plugins-good`, `gstreamer1-plugins-bad-free`
+  (в нём `faad`).
+- KI-034 (предупреждение `External plugin loader failed`) — безвредно; проверка на AppImage
+  из CI — T-004.6.
 
 **Последствия.** T-000 создаёт `LICENSE` и публичный remote; T-001.2 использует постоянный
 identifier; T-001.4 добавляет проверку лицензий зависимостей; T-004.4 подтверждает или

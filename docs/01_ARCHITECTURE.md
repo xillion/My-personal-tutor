@@ -90,13 +90,21 @@ cmd get_entry(uid) по клику → EntryCard (перевод, IPA, прав�
 ### 3.3 Караоке
 ```
 AudioPlayer (Svelte 5 class, .svelte.ts):
-  src = convertFileSrc(lesson.audio.path)  (fallback: Blob URL)
+  bytes = cmd course_media(course_id, lesson.audio)   (ADR-12, T-004.4: единый путь на всех ОС)
+  src = URL.createObjectURL(new Blob([bytes], {type: 'audio/mp4'}))  — revoke при уходе с урока
   rAF loop: t = audio.currentTime → binarySearch(timeline, t) → activeTid
   при смене activeTid: снять класс с предыдущего span, поставить на новый (без ре-рендера дерева)
   click(span) → audio.currentTime = token.t[0]
   shadowing: пауза на sentence.end, продолжение по кнопке или пробелу
 ```
 `timeline` — плоский отсортированный массив `{start, end, tid}`, строится один раз при загрузке урока.
+
+`course_media(course_id: String, path: String) -> Result<tauri::ipc::Response, AppError>`
+(T-304): `path` — относительный путь медиа из DTO пакета (`media/<hash>.m4a`); принимается
+только файл из манифеста активной версии курса с расширением `.m4a` (иначе
+`app.invalid_argument`; нет курса — `db.not_found`); файл > 32 МиБ — `app.invalid_argument`.
+Ответ — сырые байты (`tauri::ipc::Response`, без JSON). Аудио слов (T-305) и заданий идёт той же
+командой. `convertFileSrc` для аудио не используется: на WebKitGTK `asset://` не играет.
 
 ### 3.4 Изучение и повторение
 ```
@@ -277,6 +285,13 @@ impl AppState {
   media-src 'self' asset: http://asset.localhost blob:; font-src 'self' data:;
   connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'`.
   `'unsafe-inline'` в `style-src` нужен KaTeX (inline-стили); `unsafe-eval` запрещён.
+  Итог T-004.4 (реализует T-004.6): `connect-src 'self' ipc: http://ipc.localhost` — SvelteKit
+  запрашивает свой `/_app/version.json` при фокусе окна даже с `version.pollInterval: 0`
+  (`updated.check()` на `focus`/`visibilitychange`, `@sveltejs/kit` 3.4), KI-026; в
+  `vite.config.ts` — `sveltekit({ …, version: { pollInterval: 0 } })`, таймер опроса не нужен
+  офлайн-приложению. `'self'` — только файлы самого приложения; asset- и внешние источники
+  по-прежнему закрыты. Аудио курса — Blob (`media-src blob:`), `asset:` в `media-src`
+  остаётся только для сравнения на стенде.
   `frame-src` расширяется для `mptgame:` только в Фазе 7.
 - В `tauri dev` на десктопе CSP не применяется (WebView грузит `devUrl` напрямую). Проверки CSP
   (стенд «Проверка платформы», E2E T-007) выполняются на сборке `tauri build --debug`, а не

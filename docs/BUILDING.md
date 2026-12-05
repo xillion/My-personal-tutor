@@ -59,7 +59,7 @@ sudo dnf group install c-development
 
 Пояснения для Linux:
 - Плагины GStreamer нужны WebKitGTK для воспроизведения аудио, в том числе AAC (`.m4a`).
-  Состав для поставки приложения решается в T-004 (ADR-24: GStreamer в AppImage).
+  В AppImage поставляется сокращённый набор плагинов с декодером `faad` (ADR-24, T-004.6).
 
 ### macOS 13+
 

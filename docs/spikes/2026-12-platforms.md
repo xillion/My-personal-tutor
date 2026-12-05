@@ -79,6 +79,22 @@
 3. В L2 WebKit пишет `External plugin loader failed` (не найден `gst-plugin-scanner` по пути
    хука AppImage); на воспроизведение не влияет — KI-034.
 
+## Решения (T-004.4, 2026-12-05)
+
+Приняты по строкам L1, L2, W10; W11 ещё не прогнан (T-004.3, владелец) — при расхождении
+решения дополняются; L3 — T-004.6; macOS — T-408.
+
+| Провал / открытый вопрос | Решение |
+|--------------------------|---------|
+| 1. `asset://` в `<audio>` на WebKitGTK | Единый путь на всех ОС — Blob URL из байтов команды `course_media` (ADR-12, T-304); лимит 32 МиБ на файл |
+| 2. Локальная сборка AppImage на Fedora | Скрипт-витрина плагинов задаёт `GSTREAMER_PLUGINS_DIR`/`GSTREAMER_HELPERS_DIR` (ADR-24, T-004.6) |
+| 3. `External plugin loader failed` (KI-034) | Безвредно; проверка на AppImage из CI — T-004.6 |
+| Состав GStreamer в AppImage, 200 МБ | Белый список плагинов, AAC — `faad`, без FFmpeg и fdk-aac; цель ≤ 100 МБ (ADR-24, T-004.6) |
+| Перо на Linux как `mouse` (KI-022) | Ограничение WebKitGTK; режим мыши с `simulatePressure` (ADR-19, T-501) |
+| Windows Ink выкл. | Не проверено; тот же режим мыши (ADR-19) |
+| CSP и `/_app/version.json` (KI-026) | `version.pollInterval: 0` + `connect-src 'self'` (`01_ARCHITECTURE.md` §4a, T-004.6) |
+| Караоке | В пределах кадра на всех строках — ADR-29 без изменений |
+
 ## Как повторить
 
 `just build-e2e`, затем под `xvfb-run -a` скрипт WebdriverIO, который включает роль автора
