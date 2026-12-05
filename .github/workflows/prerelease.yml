@@ -117,7 +117,8 @@ jobs:
             gstreamer1.0-plugins-base \
             gstreamer1.0-plugins-good \
             gstreamer1.0-plugins-bad \
-            gstreamer1.0-alsa
+            gstreamer1.0-alsa \
+            gstreamer1.0-tools
 
       - name: Install Rust 1.100.0
         uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # 1.100.0
