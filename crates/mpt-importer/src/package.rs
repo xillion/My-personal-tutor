@@ -74,6 +74,23 @@ impl StagedPackage {
     }
 }
 
+impl Drop for StagedPackage {
+    fn drop(&mut self) {
+        // `activate` забирает путь через `mem::take`: пустой путь — пакет уже перенесён.
+        if self.staging_dir.as_os_str().is_empty() {
+            return;
+        }
+        let path = std::mem::take(&mut self.staging_dir);
+        if let Err(err) = std::fs::remove_dir_all(&path) {
+            tracing::warn!(
+                path = %path.display(),
+                error = %err,
+                "failed to remove staging dir"
+            );
+        }
+    }
+}
+
 /// Читает `.mpt` по пути `src`, проверяет его и распаковывает в новый каталог внутри
 /// `layout.staging_dir()`.
 ///

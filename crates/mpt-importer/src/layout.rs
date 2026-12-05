@@ -5,7 +5,9 @@
 //! <data>/import-staging/<unique>/                  распаковка до проверки (вне asset scope)
 //! ```
 
-use std::path::{Path, PathBuf};
+use std::fs;
+use std::io;
+use std::path::{Component, Path, PathBuf};
 
 use crate::{ImportError, StagedPackage};
 
@@ -42,10 +44,12 @@ impl CourseLayout {
     /// Каталог версии: `courses/<course_id>/<version>-<первые 12 hex content_hash>`.
     /// Аргументы уже проверены (`is_course_id`, `is_semver`, `sha256:<hex>`).
     #[must_use]
-    #[allow(clippy::todo)] // реализация — T-201.3
     pub fn install_dir(&self, course_id: &str, version: &str, content_hash: &str) -> PathBuf {
-        let _ = (course_id, version, content_hash);
-        todo!("T-201.3")
+        let hex = content_hash.strip_prefix("sha256:").unwrap_or(content_hash);
+        let hash12: String = hex.chars().take(12).collect();
+        self.courses_dir
+            .join(course_id)
+            .join(format!("{version}-{hash12}"))
     }
 }
 
@@ -66,10 +70,35 @@ impl ActivatedInstall {
     /// БД обновлена: удаляет каталог предыдущей версии `previous` (если он другой и лежит в
     /// `layout.courses_dir()`). Ошибка удаления не откатывает установку: пишется в лог,
     /// остаток уберёт [`sweep`].
-    #[allow(clippy::todo)] // реализация — T-201.3
     pub fn commit(self, layout: &CourseLayout, previous: Option<&Path>) {
-        let _ = (layout, previous);
-        todo!("T-201.3")
+        let Some(previous) = previous else {
+            return;
+        };
+        if previous == self.path {
+            return;
+        }
+        if !is_in_courses_dir(layout.courses_dir(), previous) {
+            tracing::warn!(
+                path = %previous.display(),
+                courses_dir = %layout.courses_dir().display(),
+                "refusing to remove install dir outside courses dir"
+            );
+            return;
+        }
+        match fs::remove_dir_all(previous) {
+            Ok(()) => {
+                if let Some(course_dir) = previous.parent() {
+                    remove_empty_course_dir(course_dir, layout.courses_dir(), Some(&self.path));
+                }
+            }
+            Err(err) => {
+                tracing::warn!(
+                    path = %previous.display(),
+                    error = %err,
+                    "failed to remove previous install dir"
+                );
+            }
+        }
     }
 
     /// БД не обновилась: удаляет новый каталог версии.
@@ -77,9 +106,15 @@ impl ActivatedInstall {
     /// # Errors
     ///
     /// `Io { context: "remove_dir" }`.
-    #[allow(clippy::todo)] // реализация — T-201.3
     pub fn rollback(self) -> Result<(), ImportError> {
-        todo!("T-201.3")
+        match fs::remove_dir_all(&self.path) {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(source) => Err(ImportError::Io {
+                context: "remove_dir",
+                source,
+            }),
+        }
     }
 }
 
@@ -93,10 +128,37 @@ impl StagedPackage {
     /// # Errors
     ///
     /// `Io { context: "rename_install" | "remove_dir" }`; staging-каталог при ошибке удалён.
-    #[allow(clippy::todo)] // реализация — T-201.3
-    pub fn activate(self, layout: &CourseLayout) -> Result<ActivatedInstall, ImportError> {
-        let _ = layout;
-        todo!("T-201.3")
+    pub fn activate(mut self, layout: &CourseLayout) -> Result<ActivatedInstall, ImportError> {
+        let target = layout.install_dir(
+            &self.manifest.id,
+            &self.manifest.version,
+            &self.manifest.content_hash,
+        );
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|source| ImportError::Io {
+                context: "rename_install",
+                source,
+            })?;
+        }
+        if target.exists() {
+            fs::remove_dir_all(&target).map_err(|source| ImportError::Io {
+                context: "remove_dir",
+                source,
+            })?;
+        }
+
+        let staging_dir = std::mem::take(&mut self.staging_dir);
+        match fs::rename(&staging_dir, &target) {
+            Ok(()) => Ok(ActivatedInstall { path: target }),
+            Err(source) => {
+                // Вернуть путь, чтобы `Drop` удалил staging-каталог.
+                self.staging_dir = staging_dir;
+                Err(ImportError::Io {
+                    context: "rename_install",
+                    source,
+                })
+            }
+        }
     }
 }
 
@@ -114,10 +176,52 @@ pub struct SweepReport {
 /// (`install_path` установленных курсов). Каталоги с другими именами (`courses/_spike`)
 /// не трогаются; пустой `courses/<id>/` удаляется. Нет каталогов — пустой отчёт.
 #[must_use]
-#[allow(clippy::todo)] // реализация — T-201.3
 pub fn sweep(layout: &CourseLayout, keep: &[PathBuf]) -> SweepReport {
-    let _ = (layout, keep);
-    todo!("T-201.3")
+    let mut report = SweepReport::default();
+
+    for path in read_dir_paths(layout.staging_dir()) {
+        remove_path(&path, &mut report);
+    }
+
+    for course_dir in read_dir_paths(layout.courses_dir()) {
+        let Some(name) = course_dir.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !mpt_core::validate::is_course_id(name) {
+            continue;
+        }
+        let Ok(metadata) = fs::symlink_metadata(&course_dir) else {
+            continue;
+        };
+        if metadata.file_type().is_symlink() {
+            // Симлинк не разыменовываем: удаляем сам симлинк, а не его цель.
+            remove_path(&course_dir, &mut report);
+            continue;
+        }
+        if !metadata.is_dir() {
+            continue;
+        }
+
+        for path in read_dir_paths(&course_dir) {
+            if keep.iter().any(|kept| kept == &path) {
+                continue;
+            }
+            let Ok(metadata) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if metadata.is_dir() || metadata.file_type().is_symlink() {
+                remove_path(&path, &mut report);
+            }
+        }
+
+        if is_empty_dir(&course_dir) {
+            remove_path(&course_dir, &mut report);
+        }
+    }
+
+    report.removed.sort();
+    report.failed.sort();
+    report
 }
 
 /// Удаляет каталог версии удалённого курса. Путь вне `layout.courses_dir()` не трогается
@@ -126,8 +230,91 @@ pub fn sweep(layout: &CourseLayout, keep: &[PathBuf]) -> SweepReport {
 /// # Errors
 ///
 /// `Io { context: "remove_dir" }`.
-#[allow(clippy::todo)] // реализация — T-201.3
 pub fn remove_install_dir(layout: &CourseLayout, path: &Path) -> Result<(), ImportError> {
-    let _ = (layout, path);
-    todo!("T-201.3")
+    if !is_in_courses_dir(layout.courses_dir(), path) {
+        tracing::warn!(
+            path = %path.display(),
+            courses_dir = %layout.courses_dir().display(),
+            "refusing to remove install dir outside courses dir"
+        );
+        return Ok(());
+    }
+    match fs::remove_dir_all(path) {
+        Ok(()) => {
+            if let Some(course_dir) = path.parent() {
+                remove_empty_course_dir(course_dir, layout.courses_dir(), None);
+            }
+            Ok(())
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(ImportError::Io {
+            context: "remove_dir",
+            source,
+        }),
+    }
+}
+
+/// Путь лежит внутри `courses_dir` по компонентам (`Path::starts_with`, без `canonicalize`);
+/// сам `courses_dir` и путь с компонентом `..` считаются чужими.
+fn is_in_courses_dir(courses_dir: &Path, path: &Path) -> bool {
+    path != courses_dir
+        && path.starts_with(courses_dir)
+        && !path
+            .components()
+            .any(|component| matches!(component, Component::ParentDir))
+}
+
+/// Удаляет `course_dir`, если он пуст и не является каталогом нового пути.
+fn remove_empty_course_dir(course_dir: &Path, courses_dir: &Path, new_path: Option<&Path>) {
+    if course_dir == courses_dir {
+        return;
+    }
+    if new_path.is_some_and(|path| path.parent() == Some(course_dir)) {
+        return;
+    }
+    if !is_empty_dir(course_dir) {
+        return;
+    }
+    if let Err(err) = fs::remove_dir_all(course_dir) {
+        tracing::warn!(
+            path = %course_dir.display(),
+            error = %err,
+            "failed to remove empty course dir"
+        );
+    }
+}
+
+fn is_empty_dir(dir: &Path) -> bool {
+    fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_none())
+}
+
+fn read_dir_paths(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .collect()
+}
+
+/// Удаляет запись, не разыменовывая симлинки, и учитывает результат в отчёте.
+fn remove_path(path: &Path, report: &mut SweepReport) {
+    match remove_path_result(path) {
+        Ok(()) => report.removed.push(path.to_path_buf()),
+        Err(err) => {
+            tracing::warn!(path = %path.display(), error = %err, "failed to remove path");
+            report.failed.push(path.to_path_buf());
+        }
+    }
+}
+
+fn remove_path_result(path: &Path) -> io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => fs::remove_file(path),
+        Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err),
+    }
 }

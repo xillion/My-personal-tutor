@@ -623,7 +623,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
 перекрытие; неподдерживаемый `format_version`; `min_app_version`); при любой ошибке staging
 пуст; `cargo test -p mpt-importer` и clippy зелёные.
 
-#### [ ] T-201.3 Атомарная установка на диске — `dsh` · S
+#### [x] T-201.3 Атомарная установка на диске — `dsh` · S
 Зависит от: T-201.2
 - `CourseLayout::install_dir`, `StagedPackage::activate`, `ActivatedInstall::{commit,
   rollback}`, `sweep`, `remove_install_dir`, `Drop` для `StagedPackage` (ADR-31 п. 1–2).
