@@ -19,6 +19,8 @@ pub mod error;
 pub mod library;
 pub mod platform;
 pub mod state;
+pub mod vocab;
+pub mod vocab_media;
 
 pub use error::{AppError, AppErrorCode};
 pub use state::{AppPaths, AppState};
@@ -104,6 +106,14 @@ pub fn run() -> tauri::Result<()> {
                 let db = library::lock_db(db);
                 library::sweep(&db, layout)
             }));
+            // Очистка медиа всех профилей — после уборки библиотеки, ошибки только в лог.
+            let media_sweep = tauri::async_runtime::block_on({
+                let media = state.media().clone();
+                state.with_db(move |db, _| {
+                    vocab::sweep_media(db, &media);
+                    Ok(())
+                })
+            });
             app.manage(state);
             match sweep {
                 Ok(report) => tracing::debug!(
@@ -116,6 +126,13 @@ pub fn run() -> tauri::Result<()> {
                     error = %err.message,
                     "library sweep failed; continuing startup"
                 ),
+            }
+            if let Err(err) = media_sweep {
+                tracing::warn!(
+                    code = %err.code,
+                    error = %err.message,
+                    "profile media sweep failed; continuing startup"
+                );
             }
             Ok(())
         })

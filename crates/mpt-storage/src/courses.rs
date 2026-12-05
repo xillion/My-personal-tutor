@@ -294,13 +294,30 @@ impl<'c> Courses<'c> {
     /// # Errors
     ///
     /// `Sqlite`; `Corrupt` — `data_json` или манифест не разбираются.
-    #[allow(clippy::todo)] // реализация — T-400.3
     pub fn active_entry(
         &self,
         uid: &str,
     ) -> Result<Option<(InstalledCourse, LexiconEntry)>, StorageError> {
-        let _ = (self.conn, uid);
-        todo!()
+        let mut stmt = self.conn.prepare(
+            "SELECT c.manifest_json, c.install_path, c.status, c.installed_at, c.updated_at, \
+             ci.data_json \
+             FROM content_items AS ci JOIN courses AS c ON c.id = ci.course_id \
+             WHERE ci.uid = ?1 AND ci.status = 'active' AND c.status = 'installed'",
+        )?;
+        let mut rows = stmt.query([uid])?;
+        let Some(row) = rows.next()? else {
+            return Ok(None);
+        };
+
+        let course = row_to_course(row)?;
+        let data_json: String = row.get("data_json")?;
+        let entry = serde_json::from_str::<LexiconEntry>(&data_json).map_err(|err| {
+            StorageError::Corrupt {
+                table: "content_items",
+                detail: format!("data_json: {err}"),
+            }
+        })?;
+        Ok(Some((course, entry)))
     }
 
     /// Статусы уроков курса у профиля: только уроки со строкой в `lesson_progress`
@@ -1143,6 +1160,59 @@ mod tests {
                 .lesson_statuses("missing-profile", COURSE_ID)
                 .expect("statuses missing")
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn active_entry_returns_only_active_item_of_installed_course() {
+        let db = open_db();
+        let clock = FixedClock::new(1_000);
+        let manifest = base_manifest();
+        let lexicon = base_lexicon();
+        let installed = install(&db, &clock, &manifest, &lexicon);
+
+        let (course, entry) = db
+            .courses()
+            .active_entry(&uid("whole"))
+            .expect("active entry")
+            .expect("entry row");
+        assert_eq!(course, installed.course);
+        assert_eq!(entry, term("whole", &[]));
+
+        assert!(
+            db.courses()
+                .active_entry("dev.rnd-center.sample-math/missing")
+                .expect("missing entry")
+                .is_none()
+        );
+
+        db.raw_conn()
+            .execute(
+                "UPDATE content_items SET status = 'retired' WHERE uid = ?1",
+                [uid("whole")],
+            )
+            .expect("retire item");
+        assert!(
+            db.courses()
+                .active_entry(&uid("whole"))
+                .expect("retired entry")
+                .is_none()
+        );
+
+        db.raw_conn()
+            .execute(
+                "UPDATE content_items SET status = 'active' WHERE uid = ?1",
+                [uid("whole")],
+            )
+            .expect("restore item");
+        db.courses()
+            .remove(COURSE_ID, &clock)
+            .expect("remove course");
+        assert!(
+            db.courses()
+                .active_entry(&uid("whole"))
+                .expect("entry of removed course")
+                .is_none()
         );
     }
 

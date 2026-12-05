@@ -11,6 +11,7 @@ use mpt_importer::CourseLayout;
 use mpt_storage::Db;
 
 use crate::error::{AppError, AppErrorCode};
+use crate::vocab_media::ProfileMedia;
 
 /// Имя файла БД в каталоге данных приложения.
 pub const DB_FILE_NAME: &str = "mpt.sqlite3";
@@ -43,6 +44,8 @@ pub struct AppState {
     paths: AppPaths,
     /// Раскладка курсов на диске (`courses/`, `import-staging/`).
     layout: CourseLayout,
+    /// Медиа профилей (`profiles/<id>/media/`, ADR-32).
+    media: ProfileMedia,
     /// Сериализует импорт и удаление курсов (замок БД на них не удерживается).
     library_lock: Arc<Mutex<()>>,
 }
@@ -52,11 +55,13 @@ impl AppState {
     #[must_use]
     pub fn new(db: Result<Db, AppError>, clock: Arc<dyn Clock>, paths: AppPaths) -> Self {
         let layout = CourseLayout::new(&paths.data_dir);
+        let media = ProfileMedia::new(&paths.data_dir);
         Self {
             db: db.map(|db| Arc::new(Mutex::new(db))),
             clock,
             paths,
             layout,
+            media,
             library_lock: Arc::new(Mutex::new(())),
         }
     }
@@ -88,6 +93,12 @@ impl AppState {
     #[must_use]
     pub fn layout(&self) -> &CourseLayout {
         &self.layout
+    }
+
+    /// Медиа профилей (`<data_dir>/profiles/<id>/media`).
+    #[must_use]
+    pub fn media(&self) -> &ProfileMedia {
+        &self.media
     }
 
     /// Выполняет `f` с БД и часами в `spawn_blocking` под замком.
@@ -205,6 +216,13 @@ mod tests {
         assert_eq!(
             state.layout().staging_dir(),
             Path::new("/data").join("import-staging")
+        );
+        assert_eq!(
+            state.media().dir("00000000-0000-7000-8000-000000000001"),
+            Path::new("/data")
+                .join("profiles")
+                .join("00000000-0000-7000-8000-000000000001")
+                .join("media")
         );
     }
 
