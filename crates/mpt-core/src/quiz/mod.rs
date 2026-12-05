@@ -99,10 +99,48 @@ pub fn check_answer(item: &QuizItem, answer: &Answer) -> Result<AnswerResult, Qu
 /// форме, что даёт [`check_answer`], `explanation` — `explain`; у `numeric` `fields` —
 /// `false` на каждое поле, у остальных пусто. Для повторения (T-402, ADR-34) и квизов (T-403).
 #[must_use]
-#[allow(clippy::todo)] // реализация — T-402.2
 pub fn reveal(item: &QuizItem) -> AnswerResult {
-    let _ = item;
-    todo!()
+    let mut fields = Vec::new();
+    let expected = match item {
+        QuizItem::SingleChoice(q) => Answer::SingleChoice { index: q.answer },
+        QuizItem::ListenChoose(q) => Answer::ListenChoose { index: q.answer },
+        QuizItem::MultiChoice(q) => {
+            let mut indices = q.answers.clone();
+            indices.sort_unstable();
+            indices.dedup();
+            Answer::MultiChoice { indices }
+        }
+        QuizItem::TypeAnswer(q) => Answer::TypeAnswer {
+            text: q.accept.first().cloned().unwrap_or_default(),
+        },
+        QuizItem::Assemble(q) => Answer::Assemble {
+            tokens: q.tokens.clone(),
+        },
+        QuizItem::MatchPairs(q) => Answer::MatchPairs {
+            pairs: q.pairs.clone(),
+        },
+        QuizItem::Numeric(q) => {
+            fields = vec![false; q.answers.len()];
+            // Тот же `expected`, что у `check_answer` с ответом автора: длина значений
+            // совпадает с числом полей, поэтому `check_numeric` не может вернуть ошибку.
+            let author_values: Vec<String> = q
+                .answers
+                .iter()
+                .map(|field| field.answer.as_str().to_string())
+                .collect();
+            match check_numeric(q, &author_values) {
+                Ok((_, expected, _)) => expected,
+                Err(_) => Answer::Numeric { values: Vec::new() },
+            }
+        }
+    };
+
+    AnswerResult {
+        correct: false,
+        expected: Some(expected),
+        explanation: explanation(item),
+        fields,
+    }
 }
 
 /// `explain` упражнения независимо от типа.
@@ -1050,6 +1088,27 @@ mod tests {
                 "expected answer is not correct for {}",
                 item.id()
             );
+        }
+    }
+
+    #[test]
+    fn reveal_returns_the_same_expected_answer_for_every_type() {
+        for item in all_items() {
+            let revealed = reveal(&item);
+            assert!(!revealed.correct, "{}", item.id());
+            assert_eq!(revealed.explanation, explanation(&item), "{}", item.id());
+            let expected = revealed
+                .expected
+                .clone()
+                .expect("reveal always fills expected");
+            let checked = check_answer(&item, &expected).unwrap();
+            assert_eq!(revealed.expected, checked.expected, "{}", item.id());
+            assert!(checked.correct, "{}", item.id());
+            if let QuizItem::Numeric(q) = &item {
+                assert_eq!(revealed.fields, vec![false; q.answers.len()]);
+            } else {
+                assert!(revealed.fields.is_empty(), "{}", item.id());
+            }
         }
     }
 }

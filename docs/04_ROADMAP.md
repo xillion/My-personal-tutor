@@ -875,7 +875,7 @@ seed 0..200; одинаковый seed — одинаковый вид; `cargo t
   quiz_dto}`, `DbId`, `AppState::reviews`, код `review.session_expired` (i18n ru/en); всё с
   `todo!()`; `03_DATA_MODEL.md` «Контракт SRS», `01_ARCHITECTURE.md` §3.4.
 
-#### [ ] T-402.2 Ядро SRS — `dsh` · M
+#### [x] T-402.2 Ядро SRS — `dsh` · M
 Зависит от: T-402.1
 - `mpt_core::srs`: `rating_from_outcome`, `median_ms`, `Scheduler::review`, `elapsed_days`,
   `day_start_ms`, `mastery`, `SessionQueue` (ADR-34 п. 1–4); `quiz::reveal` («не знаю»).

@@ -107,20 +107,37 @@ pub struct ReviewOutcome {
 /// Оценка по таблице ADR-08. `median_ms` — [`median_ms`] времени верных ответов ребёнка
 /// по этому шаблону; `None` — `Easy` не ставится.
 #[must_use]
-#[allow(clippy::todo)] // реализация — T-402.2
 pub fn rating_from_outcome(outcome: &ReviewOutcome, median_ms: Option<u32>) -> Rating {
-    let _ = (outcome, median_ms);
-    todo!()
+    if !outcome.correct {
+        Rating::Again
+    } else if outcome.attempts >= 2 || outcome.hint_used {
+        Rating::Hard
+    } else if median_ms.is_some_and(|median| outcome.duration_ms < median) {
+        Rating::Easy
+    } else {
+        Rating::Good
+    }
 }
 
 /// Медиана образцов (для чётного числа — меньшая из двух средних); меньше
 /// [`EASY_MIN_SAMPLES`] — `None`. Берутся первые [`EASY_WINDOW`] образцов (вызывающий
 /// передаёт их от новых к старым).
 #[must_use]
-#[allow(clippy::todo)] // реализация — T-402.2
 pub fn median_ms(samples: &[u32]) -> Option<u32> {
-    let _ = samples;
-    todo!()
+    let window = &samples[..samples.len().min(EASY_WINDOW)];
+    if window.len() < EASY_MIN_SAMPLES {
+        return None;
+    }
+    let mut sorted = window.to_vec();
+    sorted.sort_unstable();
+    let len = sorted.len();
+    let median = if len % 2 == 1 {
+        sorted[len / 2]
+    } else {
+        // Чётное число: меньшая из двух средних.
+        sorted[len / 2 - 1]
+    };
+    Some(median)
 }
 
 /// Состояние памяти FSRS-6 (колонки `cards.stability`, `cards.difficulty`).
@@ -217,34 +234,88 @@ impl Scheduler {
     /// # Errors
     ///
     /// [`SrsError::Fsrs`] — `fsrs` отверг состояние.
-    #[allow(clippy::todo)] // реализация — T-402.2
     pub fn review(
         &self,
         card: &CardState,
         rating: Rating,
         now_ms: i64,
     ) -> Result<Scheduled, SrsError> {
-        let _ = (&self.fsrs, card, rating, now_ms);
-        todo!()
+        let days = elapsed_days(card.last_review_ms, now_ms);
+
+        // `fsrs` проверяет только конечность; NaN и неположительную стабильность
+        // отвергаем сами, чтобы не отдавать в библиотеку заведомо битое состояние БД.
+        if let Some(memory) = card.memory
+            && (memory.stability.is_nan() || memory.stability <= 0.0 || memory.difficulty.is_nan())
+        {
+            return Err(SrsError::Fsrs("invalid memory state".to_string()));
+        }
+        let memory = card.memory.map(|memory| fsrs::MemoryState {
+            stability: memory.stability,
+            difficulty: memory.difficulty,
+        });
+
+        let next = self
+            .fsrs
+            .next_states(memory, DESIRED_RETENTION, days)
+            .map_err(|error| SrsError::Fsrs(format!("{error:?}")))?;
+        let item = match rating {
+            Rating::Again => next.again,
+            Rating::Hard => next.hard,
+            Rating::Good => next.good,
+            Rating::Easy => next.easy,
+        };
+
+        let rounded = item.interval.round();
+        let interval_days = if rounded.is_nan() || rounded < 1.0 {
+            1
+        } else if rounded > MAX_INTERVAL_DAYS as f32 {
+            MAX_INTERVAL_DAYS
+        } else {
+            rounded as u32
+        };
+        let due_ms = now_ms.saturating_add(i64::from(interval_days) * DAY_MS);
+        let lapsed = rating == Rating::Again && !card.is_new();
+        let state = CardState {
+            memory: Some(MemoryState {
+                stability: item.memory.stability,
+                difficulty: item.memory.difficulty,
+            }),
+            due_ms,
+            last_review_ms: Some(now_ms),
+            reps: card.reps.saturating_add(1),
+            lapses: card.lapses.saturating_add(u32::from(lapsed)),
+        };
+
+        Ok(Scheduled {
+            state,
+            interval_days,
+            elapsed_days: f64::from(days),
+        })
     }
 }
 
 /// Целых дней между `last_review_ms` и `now_ms` (вниз, не меньше 0); `None` — 0.
 #[must_use]
-#[allow(clippy::todo)] // реализация — T-402.2
 pub fn elapsed_days(last_review_ms: Option<i64>, now_ms: i64) -> u32 {
-    let _ = (last_review_ms, now_ms);
-    todo!()
+    let Some(last_review_ms) = last_review_ms else {
+        return 0;
+    };
+    let elapsed_ms = now_ms.saturating_sub(last_review_ms).max(0);
+    u32::try_from(elapsed_ms / DAY_MS).unwrap_or(u32::MAX)
 }
 
 /// Начало местных суток, содержащих `now_ms`, unix ms UTC. `utc_offset_min` — смещение
 /// местного времени от UTC (`-Date.getTimezoneOffset()`), обрезается до
 /// ±[`MAX_UTC_OFFSET_MIN`].
 #[must_use]
-#[allow(clippy::todo)] // реализация — T-402.2
 pub fn day_start_ms(now_ms: i64, utc_offset_min: i32) -> i64 {
-    let _ = (now_ms, utc_offset_min);
-    todo!()
+    let offset_min = i64::from(utc_offset_min.clamp(-MAX_UTC_OFFSET_MIN, MAX_UTC_OFFSET_MIN));
+    let offset_ms = offset_min * 60_000;
+    let local_ms = now_ms.saturating_add(offset_ms);
+    // `rem_euclid` — начало суток и для отрицательного `local_ms`; вычитание вместо
+    // `div_euclid * DAY_MS` не переполняет на краю `i64`.
+    let start_local_ms = local_ms.saturating_sub(local_ms.rem_euclid(DAY_MS));
+    start_local_ms.saturating_sub(offset_ms)
 }
 
 /// Дневные лимиты профиля (ADR-08: настройка профиля).
@@ -329,10 +400,25 @@ pub enum Mastery {
 
 /// Уровень записи по состояниям её неприостановленных карточек.
 #[must_use]
-#[allow(clippy::todo)] // реализация — T-402.2
 pub fn mastery(cards: &[Option<MemoryState>]) -> Mastery {
-    let _ = cards;
-    todo!()
+    if cards.is_empty() || cards.iter().all(Option::is_none) {
+        return Mastery::New;
+    }
+    if cards.iter().any(Option::is_none) {
+        return Mastery::Learning;
+    }
+    let min_stability = cards
+        .iter()
+        .flatten()
+        .map(|memory| memory.stability)
+        .fold(f32::INFINITY, f32::min);
+    if min_stability < MASTERY_YOUNG_DAYS {
+        Mastery::Learning
+    } else if min_stability < MASTERY_MATURE_DAYS {
+        Mastery::Young
+    } else {
+        Mastery::Mature
+    }
 }
 
 #[cfg(test)]
