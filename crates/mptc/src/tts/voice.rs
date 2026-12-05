@@ -879,6 +879,7 @@ mod tests {
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/good-minimal");
 
+    #[cfg(unix)]
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("mptc-voice-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -886,6 +887,7 @@ mod tests {
         dir
     }
 
+    #[cfg(unix)]
     fn copy_dir(from: &Path, to: &Path) {
         fs::create_dir_all(to).expect("create dir");
         for entry in fs::read_dir(from).expect("read dir") {
@@ -908,6 +910,7 @@ mod tests {
         digest.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
+    #[cfg(unix)]
     fn fake_python(dir: &Path, log: &Path, request: &Path, response: &str, wavs: usize) -> PathBuf {
         let path = dir.join("python.sh");
         let mut body = format!(
@@ -926,6 +929,7 @@ mod tests {
         path
     }
 
+    #[cfg(unix)]
     fn fake_tool(dir: &Path, name: &str, ffmpeg: bool) -> PathBuf {
         let path = dir.join(format!("{name}.sh"));
         let body = if ffmpeg {
@@ -943,6 +947,7 @@ mod tests {
         path
     }
 
+    #[cfg(unix)]
     fn write_executable(path: &Path, body: &str) {
         use std::os::unix::fs::PermissionsExt as _;
 
@@ -952,6 +957,7 @@ mod tests {
         fs::set_permissions(path, permissions).expect("chmod");
     }
 
+    #[cfg(unix)]
     fn response() -> String {
         serde_json::json!({
             "protocol": 1,
