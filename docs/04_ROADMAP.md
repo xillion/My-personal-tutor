@@ -815,7 +815,7 @@ Fedora, в AppImage и на Windows 10, на слух совпадает — ADR
   `DistractorPool`, `CardContext`, `CardQuiz`, `CardError`) с `todo!()`; `02_COURSE_FORMAT.md`
   (наборы `cards`, `$…$` в упражнениях).
 
-#### [ ] T-401.2 Проверка ответов и вид упражнения — `dsh` · M
+#### [x] T-401.2 Проверка ответов и вид упражнения — `dsh` · M
 Зависит от: T-401.1
 - `quiz::{normalize, parse_number, numbers_match, format_number, check_answer, view}` по
   ADR-33 п. 2–4.
