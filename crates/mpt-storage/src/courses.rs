@@ -1,8 +1,8 @@
-//! Репозиторий курсов (таблицы `courses`, `lessons`, `content_items`, `item_aliases`; прогресс
-//! `vocab`/`cards` при обновлении и удалении). Правила — `docs/03_DATA_MODEL.md`, ADR-18,
-//! ADR-31 п. 8–9.
+//! Репозиторий курсов (таблицы `courses`, `lessons`, `content_items`, `item_aliases`). Словарь
+//! ученика и карточки курсом не владеют (ADR-32): установка и удаление курса их не меняют.
+//! Правила — `docs/03_DATA_MODEL.md`, ADR-18, ADR-31 п. 8–9 (в части курсов).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use mpt_core::clock::Clock;
 use mpt_core::model::{
@@ -38,7 +38,8 @@ pub struct InstallReport {
     pub retired_items: u32,
     /// Уроки, ставшие `retired` в этой транзакции (были `active`).
     pub retired_lessons: u32,
-    /// Псевдонимы, по которым перенесён прогресс (`vocab`/`cards` перепривязаны).
+    /// Псевдонимы элементов новой версии, у которых старый uid был в `content_items` курса до
+    /// транзакции (источники словаря переименует `Vocab::sync_from_course`, T-400.4).
     pub aliased_items: u32,
 }
 
@@ -98,9 +99,11 @@ impl<'c> Courses<'c> {
         install: &CourseInstall<'_>,
         clock: &dyn Clock,
     ) -> Result<InstallReport, StorageError> {
-        let tx = self.conn.unchecked_transaction()?;
         let manifest = install.manifest;
         let course_id = manifest.id.as_str();
+        // До транзакции: какие uid уже были у курса (для отчёта о псевдонимах).
+        let previous_uids = existing_item_uids(self.conn, course_id)?;
+        let tx = self.conn.unchecked_transaction()?;
         let now = clock.now_ms();
 
         // 1. Строка до установки — внутри транзакции, чтобы отчёт и откат были согласованы.
@@ -212,12 +215,9 @@ impl<'c> Courses<'c> {
             retire_missing(&tx, "content_items", "uid", course_id, &ids)?
         };
 
-        // 5. Псевдонимы: прогресс переезжает на новый uid, старые ссылки перенаправляются.
+        // 5. Псевдонимы: только `item_aliases` и перенаправление старых ссылок. Словарь и
+        // карточки установка не трогает (ADR-32); источники переименует T-400.4.
         let aliased_items = {
-            let mut vocab =
-                tx.prepare("UPDATE OR IGNORE vocab SET item_uid = ?1 WHERE item_uid = ?2")?;
-            let mut cards =
-                tx.prepare("UPDATE OR IGNORE cards SET item_uid = ?1 WHERE item_uid = ?2")?;
             let mut alias = tx.prepare(
                 "INSERT INTO item_aliases (old_uid, new_uid) VALUES (?1, ?2) \
                  ON CONFLICT(old_uid) DO UPDATE SET new_uid = excluded.new_uid",
@@ -230,11 +230,9 @@ impl<'c> Courses<'c> {
                 let new_uid = format!("{course_id}/{}", entry.id());
                 for old_alias in entry.aliases() {
                     let old_uid = format!("{course_id}/{old_alias}");
-                    let moved_vocab = vocab.execute(params![new_uid, old_uid])?;
-                    let moved_cards = cards.execute(params![new_uid, old_uid])?;
                     alias.execute(params![old_uid, new_uid])?;
                     redirect.execute(params![new_uid, old_uid])?;
-                    if moved_vocab > 0 || moved_cards > 0 {
+                    if previous_uids.contains(&old_uid) {
                         aliased_items = aliased_items.saturating_add(1);
                     }
                 }
@@ -242,19 +240,7 @@ impl<'c> Courses<'c> {
             aliased_items
         };
 
-        // 6. Карточки: активные элементы доступны, вышедшие из курса скрыты.
-        tx.execute(
-            "UPDATE cards SET suspended = 0 WHERE item_uid IN \
-             (SELECT uid FROM content_items WHERE course_id = ?1 AND status = 'active')",
-            [course_id],
-        )?;
-        tx.execute(
-            "UPDATE cards SET suspended = 1 WHERE item_uid IN \
-             (SELECT uid FROM content_items WHERE course_id = ?1 AND status = 'retired')",
-            [course_id],
-        )?;
-
-        // 7. Строка после установки — до commit, из той же транзакции.
+        // 6. Строка после установки — до commit, из той же транзакции.
         let course = self.get(course_id)?.ok_or_else(|| StorageError::Corrupt {
             table: "courses",
             detail: format!("course {course_id:?} disappeared during install"),
@@ -270,8 +256,8 @@ impl<'c> Courses<'c> {
         })
     }
 
-    /// Удаление курса без потери прогресса (ADR-31 п. 9): `status = 'removed'`, элементы и
-    /// уроки `retired`, карточки элементов курса `suspended = 1`. Возвращает строку до
+    /// Удаление курса без потери прогресса (ADR-31 п. 9, ADR-32 п. 5): `status = 'removed'`,
+    /// элементы и уроки `retired`; словарь ученика и карточки не меняются. Возвращает строку до
     /// удаления (вызывающий удаляет `install_path`).
     ///
     /// # Errors
@@ -294,11 +280,6 @@ impl<'c> Courses<'c> {
         )?;
         tx.execute(
             "UPDATE content_items SET status = 'retired' WHERE course_id = ?1",
-            [id],
-        )?;
-        tx.execute(
-            "UPDATE cards SET suspended = 1 WHERE item_uid IN \
-             (SELECT uid FROM content_items WHERE course_id = ?1)",
             [id],
         )?;
 
@@ -351,6 +332,20 @@ impl<'c> Courses<'c> {
         }
         Ok(statuses)
     }
+}
+
+/// Все uid `content_items` курса до установки (включая `retired`).
+fn existing_item_uids(
+    conn: &Connection,
+    course_id: &str,
+) -> Result<BTreeSet<String>, StorageError> {
+    let mut stmt = conn.prepare("SELECT uid FROM content_items WHERE course_id = ?1")?;
+    let rows = stmt.query_map([course_id], |row| row.get::<_, String>(0))?;
+    let mut uids = BTreeSet::new();
+    for row in rows {
+        uids.insert(row?);
+    }
+    Ok(uids)
 }
 
 /// Переводит активные строки `table`, которых нет в `ids`, в `retired`; возвращает их число.
@@ -447,6 +442,7 @@ mod tests {
 
     use super::*;
     use crate::Db;
+    use crate::vocab::{CourseEntryAdd, EntryMedia};
 
     const COURSE_ID: &str = "dev.rnd-center.sample-math";
     const INSTALL_PATH: &str = "/data/courses/dev.rnd-center.sample-math/0.1.0-abc123abc123";
@@ -584,21 +580,30 @@ mod tests {
         format!("{COURSE_ID}/{entry_id}")
     }
 
-    fn add_vocab(db: &Db, profile_id: &str, item_uid: &str, ts: i64) {
-        db.raw_conn()
-            .execute(
-                "INSERT INTO vocab (profile_id, item_uid, added_at) VALUES (?1, ?2, ?3)",
-                params![profile_id, item_uid, ts],
+    fn add_vocab(db: &Db, clock: &FixedClock, profile_id: &str, entry: &LexiconEntry) -> i64 {
+        let headword = entry.display_headword("ru", "ru");
+        db.vocab()
+            .add_from_course(
+                &CourseEntryAdd {
+                    profile_id,
+                    course_id: COURSE_ID,
+                    lesson_id: None,
+                    entry,
+                    headword: &headword,
+                    media: EntryMedia::default(),
+                },
+                clock,
             )
-            .expect("insert vocab");
+            .expect("add vocab")
+            .vocab_id
     }
 
-    fn add_card(db: &Db, profile_id: &str, item_uid: &str, template: &str, due: i64) -> i64 {
+    fn add_card(db: &Db, profile_id: &str, vocab_id: i64, template: &str, due: i64) -> i64 {
         db.raw_conn()
             .execute(
-                "INSERT INTO cards (profile_id, item_uid, template, due) \
+                "INSERT INTO cards (profile_id, vocab_id, template, due) \
                  VALUES (?1, ?2, ?3, ?4)",
-                params![profile_id, item_uid, template, due],
+                params![profile_id, vocab_id, template, due],
             )
             .expect("insert card");
         db.raw_conn().last_insert_rowid()
@@ -634,12 +639,12 @@ mod tests {
             .expect("read lesson status")
     }
 
-    fn card_suspended(db: &Db, profile_id: &str, item_uid: &str, template: &str) -> i64 {
+    fn card_suspended(db: &Db, profile_id: &str, vocab_id: i64, template: &str) -> i64 {
         db.raw_conn()
             .query_row(
                 "SELECT suspended FROM cards \
-                 WHERE profile_id = ?1 AND item_uid = ?2 AND template = ?3",
-                params![profile_id, item_uid, template],
+                 WHERE profile_id = ?1 AND vocab_id = ?2 AND template = ?3",
+                params![profile_id, vocab_id, template],
                 |row| row.get(0),
             )
             .expect("read card suspended")
@@ -826,7 +831,7 @@ mod tests {
     }
 
     #[test]
-    fn update_retires_missing_item_and_suspends_its_card() {
+    fn update_retires_missing_item_and_keeps_vocab_and_cards() {
         let db = open_db();
         let clock = FixedClock::new(1_000);
         let manifest_v1 = base_manifest();
@@ -834,8 +839,8 @@ mod tests {
         install(&db, &clock, &manifest_v1, &lexicon_v1);
 
         let profile = create_profile(&db, &clock, "Аня");
-        add_vocab(&db, &profile, &uid("whole"), 1_100);
-        let card_id = add_card(&db, &profile, &uid("whole"), "recognize", 1_200);
+        let vocab_id = add_vocab(&db, &clock, &profile, &term("whole", &[]));
+        let card_id = add_card(&db, &profile, vocab_id, "recognize", 1_200);
         add_review(&db, card_id, 1_300);
 
         clock.set(2_000);
@@ -848,13 +853,21 @@ mod tests {
         assert_eq!(report.aliased_items, 0);
         assert_eq!(item_status(&db, "whole"), "retired");
         assert_eq!(item_status(&db, "part"), "active");
-        assert_eq!(card_suspended(&db, &profile, &uid("whole"), "recognize"), 1);
-        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab", &[]), 1);
+        assert_eq!(card_suspended(&db, &profile, vocab_id, "recognize"), 0);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab_entries", &[]), 1);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM cards", &[]), 1);
         assert_eq!(count(&db, "SELECT COUNT(*) FROM review_log", &[]), 1);
+        let stored = db
+            .vocab()
+            .get(&profile, vocab_id)
+            .expect("vocab entry survives update");
+        assert_eq!(stored.headword, "whole");
+        assert_eq!(stored.sources.len(), 1);
+        assert_eq!(stored.sources[0].entry_id, "whole");
     }
 
     #[test]
-    fn alias_moves_vocab_cards_and_review_log() {
+    fn alias_only_records_redirects_and_keeps_progress() {
         let db = open_db();
         let clock = FixedClock::new(1_000);
         let manifest_v1 = base_manifest();
@@ -862,8 +875,8 @@ mod tests {
         install(&db, &clock, &manifest_v1, &lexicon_v1);
 
         let profile = create_profile(&db, &clock, "Аня");
-        add_vocab(&db, &profile, &uid("whole"), 1_100);
-        let card_id = add_card(&db, &profile, &uid("whole"), "recognize", 1_200);
+        let vocab_id = add_vocab(&db, &clock, &profile, &term("whole", &[]));
+        let card_id = add_card(&db, &profile, vocab_id, "recognize", 1_200);
         add_review(&db, card_id, 1_300);
 
         clock.set(2_000);
@@ -876,25 +889,22 @@ mod tests {
         assert_eq!(item_status(&db, "whole"), "retired");
         assert_eq!(item_status(&db, "part"), "active");
 
-        let vocab_uid: String = db
-            .raw_conn()
-            .query_row(
-                "SELECT item_uid FROM vocab WHERE profile_id = ?1",
-                [&profile],
-                |row| row.get(0),
-            )
-            .expect("vocab uid");
-        assert_eq!(vocab_uid, uid("part"));
+        let stored = db
+            .vocab()
+            .get(&profile, vocab_id)
+            .expect("vocab entry survives alias");
+        assert_eq!(stored.sources.len(), 1);
+        assert_eq!(stored.sources[0].entry_id, "whole");
 
-        let (card_uid, suspended): (String, i64) = db
+        let (card_vocab, suspended): (i64, i64) = db
             .raw_conn()
             .query_row(
-                "SELECT item_uid, suspended FROM cards WHERE id = ?1",
+                "SELECT vocab_id, suspended FROM cards WHERE id = ?1",
                 [card_id],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .expect("card row");
-        assert_eq!(card_uid, uid("part"));
+        assert_eq!(card_vocab, vocab_id);
         assert_eq!(suspended, 0);
         let review_card: i64 = db
             .raw_conn()
@@ -913,60 +923,31 @@ mod tests {
             )
             .expect("alias row");
         assert_eq!(alias_new, uid("part"));
-
-        let again = install(&db, &clock, &manifest_v2, &lexicon_v2);
-        assert_eq!(again.aliased_items, 0);
     }
 
     #[test]
-    fn alias_conflict_with_new_uid_is_ignored() {
+    fn alias_to_uid_that_was_never_installed_is_not_counted() {
         let db = open_db();
         let clock = FixedClock::new(1_000);
         let manifest_v1 = base_manifest();
-        let lexicon_v1 = base_lexicon();
+        let lexicon_v1 = lexicon(vec![term("part", &[])]);
         install(&db, &clock, &manifest_v1, &lexicon_v1);
-
-        let profile_1 = create_profile(&db, &clock, "Аня");
-        clock.advance(1);
-        let profile_2 = create_profile(&db, &clock, "Боря");
-        add_card(&db, &profile_1, &uid("whole"), "recognize", 1_200);
-        add_card(&db, &profile_1, &uid("part"), "recognize", 1_200);
-        add_card(&db, &profile_2, &uid("whole"), "recognize", 1_200);
 
         clock.set(2_000);
         let manifest_v2 = manifest(COURSE_ID, "0.2.0", &["fractions", "compare"], "sha256:v2");
-        let lexicon_v2 = lexicon(vec![term("part", &["whole"])]);
+        let lexicon_v2 = lexicon(vec![term("other", &["never-installed"])]);
         let report = install(&db, &clock, &manifest_v2, &lexicon_v2);
 
-        assert_eq!(report.aliased_items, 1);
-        assert_eq!(
-            count(
-                &db,
-                "SELECT COUNT(*) FROM cards WHERE item_uid = ?1",
-                &[&uid("whole")]
-            ),
-            1
-        );
-        assert_eq!(
-            count(
-                &db,
-                "SELECT COUNT(*) FROM cards WHERE item_uid = ?1",
-                &[&uid("part")]
-            ),
-            2
-        );
-        assert_eq!(
-            card_suspended(&db, &profile_1, &uid("whole"), "recognize"),
-            1
-        );
-        assert_eq!(
-            card_suspended(&db, &profile_1, &uid("part"), "recognize"),
-            0
-        );
-        assert_eq!(
-            card_suspended(&db, &profile_2, &uid("part"), "recognize"),
-            0
-        );
+        assert_eq!(report.aliased_items, 0);
+        let alias_new: String = db
+            .raw_conn()
+            .query_row(
+                "SELECT new_uid FROM item_aliases WHERE old_uid = ?1",
+                [uid("never-installed")],
+                |row| row.get(0),
+            )
+            .expect("alias row");
+        assert_eq!(alias_new, uid("other"));
     }
 
     #[test]
@@ -997,7 +978,7 @@ mod tests {
     }
 
     #[test]
-    fn remove_retires_items_lessons_and_suspends_cards() {
+    fn remove_retires_items_and_lessons_without_touching_progress() {
         let db = open_db();
         let clock = FixedClock::new(1_000);
         let manifest = base_manifest();
@@ -1005,8 +986,11 @@ mod tests {
         install(&db, &clock, &manifest, &lexicon);
 
         let profile = create_profile(&db, &clock, "Аня");
-        add_vocab(&db, &profile, &uid("whole"), 1_100);
-        add_card(&db, &profile, &uid("whole"), "recognize", 1_200);
+        let vocab_id = add_vocab(&db, &clock, &profile, &term("whole", &[]));
+        let card_id = add_card(&db, &profile, vocab_id, "recognize", 1_200);
+        db.raw_conn()
+            .execute("UPDATE cards SET suspended = 1 WHERE id = ?1", [card_id])
+            .expect("suspend card manually");
 
         clock.set(2_000);
         let removed = db
@@ -1029,13 +1013,16 @@ mod tests {
         assert_eq!(lesson_status(&db, "compare"), "retired");
         assert_eq!(item_status(&db, "whole"), "retired");
         assert_eq!(item_status(&db, "part"), "retired");
-        assert_eq!(card_suspended(&db, &profile, &uid("whole"), "recognize"), 1);
-        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab", &[]), 1);
+        assert_eq!(card_suspended(&db, &profile, vocab_id, "recognize"), 1);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab_entries", &[]), 1);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab_sources", &[]), 1);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM cards", &[]), 1);
+        assert_eq!(db.vocab().list(&profile).expect("vocab list").len(), 1);
         assert!(db.courses().list().expect("list").is_empty());
     }
 
     #[test]
-    fn reinstall_after_remove_reactivates_items_and_cards() {
+    fn reinstall_after_remove_keeps_vocab_and_card_suspension() {
         let db = open_db();
         let clock = FixedClock::new(1_000);
         let manifest = base_manifest();
@@ -1043,8 +1030,11 @@ mod tests {
         install(&db, &clock, &manifest, &lexicon);
 
         let profile = create_profile(&db, &clock, "Аня");
-        add_vocab(&db, &profile, &uid("whole"), 1_100);
-        add_card(&db, &profile, &uid("whole"), "recognize", 1_200);
+        let vocab_id = add_vocab(&db, &clock, &profile, &term("whole", &[]));
+        let card_id = add_card(&db, &profile, vocab_id, "recognize", 1_200);
+        db.raw_conn()
+            .execute("UPDATE cards SET suspended = 1 WHERE id = ?1", [card_id])
+            .expect("suspend card manually");
 
         clock.set(2_000);
         db.courses()
@@ -1066,8 +1056,10 @@ mod tests {
         assert_eq!(item_status(&db, "whole"), "active");
         assert_eq!(item_status(&db, "part"), "active");
         assert_eq!(lesson_status(&db, "fractions"), "active");
-        assert_eq!(card_suspended(&db, &profile, &uid("whole"), "recognize"), 0);
-        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab", &[]), 1);
+        assert_eq!(card_suspended(&db, &profile, vocab_id, "recognize"), 1);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab_entries", &[]), 1);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM vocab_sources", &[]), 1);
+        assert_eq!(count(&db, "SELECT COUNT(*) FROM cards", &[]), 1);
     }
 
     #[test]

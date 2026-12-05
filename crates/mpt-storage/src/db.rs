@@ -13,15 +13,16 @@ use crate::settings::Settings;
 use crate::vocab::Vocab;
 
 /// Встроенные миграции, только вперёд (ADR-09). Новая миграция — новый элемент в конце.
-/// `002_student_vocab.sql` (ADR-32) подключает T-400.2 вместе с `.foreign_key_check()` и
-/// `SCHEMA_VERSION = 2`; до этого `Courses` ещё пишет в старые `vocab`/`cards`.
-const MIGRATION_LIST: &[M<'static>] = &[M::up(include_str!("../migrations/001_init.sql"))];
+const MIGRATION_LIST: &[M<'static>] = &[
+    M::up(include_str!("../migrations/001_init.sql")),
+    M::up(include_str!("../migrations/002_student_vocab.sql")).foreign_key_check(),
+];
 
 /// Миграции в виде, который принимает `rusqlite_migration` (для `to_latest` и `validate`).
 pub(crate) const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
 
 /// Версия схемы, до которой эта сборка мигрирует БД (`PRAGMA user_version`).
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 /// `busy_timeout` соединения, мс.
 pub(crate) const BUSY_TIMEOUT_MS: u64 = 5000;
@@ -185,5 +186,201 @@ mod tests {
             .pragma_query_value(None, "journal_mode", |row| row.get(0))
             .expect("read journal_mode");
         assert_eq!(journal_mode, "memory");
+    }
+
+    #[test]
+    fn schema_version_is_two() {
+        let db = Db::open_in_memory().expect("open db");
+        assert_eq!(SCHEMA_VERSION, 2);
+        assert_eq!(db.schema_version().expect("schema version"), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn migration_002_moves_progress_and_drops_old_vocab_table() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("enable foreign keys");
+        Migrations::from_slice(&MIGRATION_LIST[..1])
+            .to_latest(&mut conn)
+            .expect("migrate to 001");
+
+        conn.execute(
+            "INSERT INTO profiles (id, display_name, avatar, ui_level, created_at) \
+             VALUES ('profile', 'Аня', 'fox', 'middle', 900)",
+            [],
+        )
+        .expect("insert profile");
+        conn.execute(
+            "INSERT INTO courses (id, version, format_version, title_json, subject, \
+             content_lang, content_hash, install_path, manifest_json, status, installed_at, \
+             updated_at) \
+             VALUES ('dev.test.course', '0.1.0', 1, '{}', 'en', 'en', 'sha256:v1', '/tmp/course', \
+             '{}', 'installed', 900, 900)",
+            [],
+        )
+        .expect("insert course");
+
+        let word_json = serde_json::json!({
+            "kind": "word",
+            "id": "knight",
+            "lang": "en",
+            "headword": "Knight",
+            "translations": { "ru": ["рыцарь"] },
+            "aliases": ["old-knight"],
+            "audio": "media/aaaaaaaaaaaaaaaa.m4a",
+            "image": "media/bbbbbbbbbbbbbbbb.png",
+        })
+        .to_string();
+        let term_json = serde_json::json!({
+            "kind": "term",
+            "id": "whole",
+            "headword": { "ru": "Целое" },
+            "definition": { "ru": "Определение" },
+        })
+        .to_string();
+        conn.execute(
+            "INSERT INTO content_items (uid, course_id, entry_id, kind, lang, headword, data_json, \
+             status) VALUES ('dev.test.course/knight', 'dev.test.course', 'knight', 'word', 'en', \
+             'Knight', ?1, 'active')",
+            [&word_json],
+        )
+        .expect("insert word item");
+        conn.execute(
+            "INSERT INTO content_items (uid, course_id, entry_id, kind, lang, headword, data_json, \
+             status) VALUES ('dev.test.course/whole', 'dev.test.course', 'whole', 'term', NULL, \
+             'Целое', ?1, 'active')",
+            [&term_json],
+        )
+        .expect("insert term item");
+
+        conn.execute(
+            "INSERT INTO vocab (profile_id, item_uid, added_at, source_lesson) \
+             VALUES ('profile', 'dev.test.course/knight', 1100, 'lesson-1')",
+            [],
+        )
+        .expect("insert old vocab");
+        conn.execute(
+            "INSERT INTO cards (id, profile_id, item_uid, template, due, last_review, suspended) \
+             VALUES (7, 'profile', 'dev.test.course/knight', 'recognize', 1200, 1400, 1)",
+            [],
+        )
+        .expect("insert word card");
+        conn.execute(
+            "INSERT INTO cards (id, profile_id, item_uid, template, due, suspended) \
+             VALUES (9, 'profile', 'dev.test.course/whole', 'recall', 1300, 1)",
+            [],
+        )
+        .expect("insert term card");
+        conn.execute(
+            "INSERT INTO review_log (id, card_id, ts, rating, elapsed_days, duration_ms, \
+             outcome_json) VALUES (3, 7, 1500, 3, 0.5, 100, '{}')",
+            [],
+        )
+        .expect("insert review log");
+
+        MIGRATIONS.to_latest(&mut conn).expect("migrate to latest");
+
+        let entries: Vec<(i64, String, String, String, String)> = conn
+            .prepare(
+                "SELECT id, kind, headword, headword_key, data_json FROM vocab_entries \
+                 ORDER BY added_at, id",
+            )
+            .expect("prepare entries")
+            .query_map([], |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            })
+            .expect("query entries")
+            .map(|row| row.expect("entry row"))
+            .collect();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].1, "word");
+        assert_eq!(entries[0].2, "Knight");
+        assert_eq!(entries[0].3, "knight");
+        let word_data: serde_json::Value =
+            serde_json::from_str(&entries[0].4).expect("word data json");
+        assert_eq!(word_data["kind"], "word");
+        assert!(word_data.get("aliases").is_none());
+        assert!(word_data.get("audio").is_none());
+        assert!(word_data.get("image").is_none());
+        assert_eq!(entries[1].1, "term");
+        // SQL `lower()` без ICU понижает только ASCII — это задокументированное приближение.
+        assert_eq!(entries[1].3, "Целое");
+
+        let sources: Vec<(String, String, Option<String>, i64)> = conn
+            .prepare(
+                "SELECT course_id, entry_id, lesson_id, vocab_id FROM vocab_sources \
+                 ORDER BY added_at, course_id, entry_id",
+            )
+            .expect("prepare sources")
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .expect("query sources")
+            .map(|row| row.expect("source row"))
+            .collect();
+        assert_eq!(sources.len(), 2);
+        assert_eq!(
+            sources[0],
+            (
+                "dev.test.course".to_owned(),
+                "knight".to_owned(),
+                Some("lesson-1".to_owned()),
+                1
+            )
+        );
+        assert_eq!(
+            sources[1],
+            ("dev.test.course".to_owned(), "whole".to_owned(), None, 2)
+        );
+
+        let cards: Vec<(i64, i64, String, i64)> = conn
+            .prepare("SELECT id, vocab_id, template, suspended FROM cards ORDER BY id")
+            .expect("prepare cards")
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .expect("query cards")
+            .map(|row| row.expect("card row"))
+            .collect();
+        assert_eq!(
+            cards,
+            vec![
+                (7, 1, "recognize".to_owned(), 0),
+                (9, 2, "recall".to_owned(), 0),
+            ]
+        );
+
+        let review_log: Vec<(i64, i64)> = conn
+            .prepare("SELECT id, card_id FROM review_log ORDER BY id")
+            .expect("prepare review_log")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query review_log")
+            .map(|row| row.expect("review row"))
+            .collect();
+        assert_eq!(review_log, vec![(3, 7)]);
+
+        let mut check = conn
+            .prepare("PRAGMA foreign_key_check")
+            .expect("prepare foreign_key_check");
+        let violations = check
+            .query_map([], |_| Ok(()))
+            .expect("run foreign_key_check")
+            .count();
+        assert_eq!(violations, 0);
+
+        let old_vocab: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'vocab'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("look for old vocab table");
+        assert_eq!(old_vocab, 0);
     }
 }

@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 //! Интеграционные тесты репозитория курсов: публичный API `Db::courses()`, статусы,
-//! отчёты об установке и удалении. Сырой SQL к `vocab`/`cards`/`lesson_progress` — в
+//! отчёты об установке и удалении. Сырой SQL к `vocab_entries`/`cards`/`lesson_progress` — в
 //! `#[cfg(test)] mod tests` внутри `courses.rs` (публичного API этих таблиц пока нет).
 
 use std::collections::BTreeMap;

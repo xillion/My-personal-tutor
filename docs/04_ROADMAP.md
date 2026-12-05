@@ -722,7 +722,7 @@ serde — тоже); то же для `pass_ratio` (0–1) и таймкодов
   `todo!()`,
   `StorageError::InvalidVocabEntry` → `app.invalid_argument`.
 
-#### [ ] T-400.2 Миграция 002 и репозиторий `Vocab` — `dsh` · M
+#### [x] T-400.2 Миграция 002 и репозиторий `Vocab` — `dsh` · M
 Зависит от: T-400.1
 - Подключить 002 (`.foreign_key_check()`, `SCHEMA_VERSION = 2`); `headword_key`,
   `is_valid_media_name`; `Vocab::{add_from_course, list, get, edit, remove,

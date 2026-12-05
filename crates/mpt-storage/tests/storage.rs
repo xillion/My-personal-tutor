@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use mpt_core::clock::FixedClock;
 use mpt_core::model::profile::{NewProfile, ProfilePatch, UiLevel};
 use mpt_storage::{
-    Db, SETTINGS_KEY_MAX_LEN, SETTINGS_VALUE_MAX_BYTES, SettingsScope, StorageError,
+    Db, SCHEMA_VERSION, SETTINGS_KEY_MAX_LEN, SETTINGS_VALUE_MAX_BYTES, SettingsScope, StorageError,
 };
 use rusqlite::Connection;
 use serde_json::json;
@@ -56,7 +56,7 @@ fn file_db_migrates_empty_database_to_latest() {
     let dir = TempDir::new();
     let db = Db::open(&dir.db_path()).expect("open file db");
 
-    assert_eq!(db.schema_version().expect("schema version"), 1);
+    assert_eq!(db.schema_version().expect("schema version"), SCHEMA_VERSION);
     assert!(db.profiles().list().expect("list profiles").is_empty());
     assert_eq!(
         db.settings()
@@ -76,7 +76,7 @@ fn reopening_file_db_is_idempotent_and_keeps_data() {
     drop(db);
 
     let db = Db::open(&dir.db_path()).expect("reopen file db");
-    assert_eq!(db.schema_version().expect("schema version"), 1);
+    assert_eq!(db.schema_version().expect("schema version"), SCHEMA_VERSION);
     let profiles = db.profiles().list().expect("list profiles");
     assert_eq!(profiles.len(), 1);
     assert_eq!(profiles[0].id, id);
@@ -87,8 +87,9 @@ fn newer_schema_is_rejected_without_modifying_file() {
     let dir = TempDir::new();
     let path = dir.db_path();
 
+    let newer = SCHEMA_VERSION + 1;
     let raw = Connection::open(&path).expect("open raw connection");
-    raw.execute_batch("PRAGMA user_version = 2")
+    raw.execute_batch(&format!("PRAGMA user_version = {newer}"))
         .expect("set user_version");
     drop(raw);
 
@@ -96,16 +97,16 @@ fn newer_schema_is_rejected_without_modifying_file() {
     assert!(matches!(
         err,
         StorageError::SchemaTooNew {
-            found: 2,
-            supported: 1
-        }
+            found,
+            supported: SCHEMA_VERSION
+        } if found == newer
     ));
 
     let raw = Connection::open(&path).expect("reopen raw connection");
     let version: i64 = raw
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .expect("read user_version");
-    assert_eq!(version, 2);
+    assert_eq!(version, newer);
     let migrated: i64 = raw
         .query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'profiles'",
@@ -632,14 +633,17 @@ fn newer_schema_file_is_byte_identical_after_rejected_open() {
     let dir = TempDir::new();
     let path = dir.db_path();
 
+    let newer = SCHEMA_VERSION + 1;
     let raw = Connection::open(&path).expect("open raw connection");
-    raw.execute_batch("CREATE TABLE future_table (x); PRAGMA user_version = 2")
-        .expect("prepare newer file");
+    raw.execute_batch(&format!(
+        "CREATE TABLE future_table (x); PRAGMA user_version = {newer}"
+    ))
+    .expect("prepare newer file");
     drop(raw);
     let before = std::fs::read(&path).expect("read file before");
 
     let err = Db::open(&path).expect_err("newer schema must be rejected");
-    assert!(matches!(err, StorageError::SchemaTooNew { found: 2, .. }));
+    assert!(matches!(err, StorageError::SchemaTooNew { found, .. } if found == newer));
 
     let after = std::fs::read(&path).expect("read file after");
     assert!(
