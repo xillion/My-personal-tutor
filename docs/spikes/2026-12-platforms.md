@@ -12,7 +12,7 @@
 | L1 | Fedora 44 (машина разработчика) | WebKitGTK 2.54.3 (`webkit2gtk4.1`) | 1.28.9, системные плагины: good, bad-free (`fdkaacdec`, `faad`), libav (`avdec_aac`) | `just build-e2e` (debug, CSP действует) под `xvfb-run` + tauri-driver | да, PipeWire | `raw/2026-12-04-fedora44-e2e-build.json` |
 | L2 | Fedora 44, контейнер **без единого системного плагина GStreamer** (удалены все `gstreamer1-plugin*`, `fdk-aac-free`, `libavcodec-free`) | WebKitGTK 2.54.3 из AppImage | 1.28.9 из AppImage (`bundleMediaFramework`, оверлей `tauri.dist.conf.json`) | release AppImage, `xvfb-run` + tauri-driver | нет (нет аудиосервера) | `raw/2026-12-04-fedora44-noaac-appimage.json` |
 | L3 | Ubuntu 24.04 | — | — | — | — | **не проверено**: AppImage, собранный на Fedora 44 (glibc 2.43), на Ubuntu 24.04 (glibc 2.39) не запустится; строку заполняет прогон alpha-сборки CI (`prerelease.yml`, ubuntu-24.04) |
-| W10 | Windows 10 | WebView2 / Edge 158; DPR 1.25 | — | release-сборка (CSP действует) | да | `raw/2026-12-05-win10-ink-on.json` (Ugee M808, Windows Ink вкл.); ранние прогоны в VM — `raw/2026-11-2*-win10-vm-*.json` |
+| W10 | Windows 10 в VM (KVM, USB-проброс планшета, драйверы virtio от Red Hat) | WebView2 / Edge 158; DPR 1.25 | — | release-сборка (CSP действует) | да, на слух подсветка не отстаёт и не опережает | `raw/2026-12-05-win10-ink-on.json` (Ugee M808, Windows Ink вкл.); ранние прогоны в VM — `raw/2026-11-2*-win10-vm-*.json` |
 | W11 | Windows 11 | — | — | — | — | не проверено (T-004.3, владелец) |
 | M | macOS | — | — | — | — | не проверено: нет устройства → T-408 |
 
@@ -27,16 +27,16 @@
 | (2) Джиттер, asset | провал: `canplay timeout, error code 4` | то же | ok: p50 0.53 / p95 1.57 / max 15.7 мс |
 | (3) Караоке, 68 слов (покрытие таймкодами 67/68), Blob | 68 смен подсветки, порядок верный; отставание подсветки p50 7.6 / p95 15.1 / max 16.1 мс | 68 смен, порядок верный; p50 8.6 / p95 15.2 / max 41.0 мс | 68 смен, порядок верный; p50 8.7 / p95 15.0 / max 15.8 мс |
 | (4) Указатель | мышь: `pointerType=mouse`, pressure 0–0.5, coalesced/predicted API есть; пера нет | то же | перо Ugee M808 (Ink вкл.): `pointerType=pen`, pressure 0–1, tiltX −6…13, tiltY 0…17, coalesced до 8 за событие |
-| (5) KaTeX | `\htmlData` кликабелен (`t1`), 6 запрещённых команд без утечек, шрифты локальные | то же | запрещённые команды без утечек, шрифты локальные; клик по формуле не выполнялся |
+| (5) KaTeX | `\htmlData` кликабелен (`t1`), 6 запрещённых команд без утечек, шрифты локальные | то же | запрещённые команды без утечек, шрифты локальные; `\htmlData` кликабелен (17 кликов, последний `t3`; повтор раздела владельцем) |
 | (6) CSP | inline-скрипт и `eval` заблокированы (3 нарушения) | то же | inline и `eval` заблокированы; лишнее нарушение `connect-src` к `/_app/version.json` (KI-026) |
 
 ## Перо (Ugee M808)
 
 | Строка | Драйвер / режим | `pointerType` | `pressure` | Наклон | Coalesced |
 |--------|-----------------|---------------|------------|--------|-----------|
-| W10 | Windows Ink вкл. | `pen` | 0…1 | `tiltX` −6…13, `tiltY` 0…17 | до 8 за событие (2006 на 909 move) |
+| W10 | драйвер Ugee, Windows Ink вкл. | `pen` | 0…1 | `tiltX` −6…13, `tiltY` 0…17 | до 8 за событие (2006 на 909 move) |
 | W10 (VM, 2026-11-29) | Windows Ink вкл. | `pen` | 0…0.77 | `tiltX` 0…31 | до 6 |
-| W10 | Windows Ink выкл. | не проверено: переключатель есть только в проприетарном драйвере Ugee | | | |
+| W10 | Windows Ink выкл. | не проверено: в настройках установленного драйвера Ugee переключателя Windows Ink не нашлось | | | |
 | Fedora 44 (Wayland, 2026-11-29) | без драйвера производителя | **`mouse`** | 0…0.5 (значение мыши) | нет | до 7 |
 
 На Windows с Windows Ink перо даёт нажим и наклон — достаточно для T-501. На Linux WebKitGTK
