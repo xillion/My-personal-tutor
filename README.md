@@ -1,44 +1,169 @@
-# My Personal Tutor — стартовый комплект для Claude Code
+# My Personal Tutor
 
-Этот комплект превращает пустой репозиторий в проект, который агенты Claude Code ведут по
-задачам: с ADR, спецификациями, роадмапом и набором субагентов.
+**An offline-first, privacy-respecting desktop learning app for children — covering languages, math, physics, and more.**
 
-## Содержимое
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Stack: Tauri 2 + Rust + Svelte 5](https://img.shields.io/badge/Stack-Tauri%202%20%7C%20Rust%20%7C%20Svelte%205-orange.svg)](#tech-stack)
+[![Status: Pre-MVP (v0.1)](https://img.shields.io/badge/Status-Active%20Development%20(v0.1%20MVP)-yellow.svg)](#project-status)
+
+[Features](#key-features) • [How Courses Work](#two-stage-course-format) • [Quick Start](#quick-start) • [Architecture](#architecture) • [Contributing](#contributing)
+
+</div>
+
+---
+
+## Why My Personal Tutor?
+
+Most modern learning apps require constant internet access, track user behavior, or lock content into a single subject. **My Personal Tutor** is built from the ground up to be:
+
+* **100% Offline-First & Private:** Zero telemetry, zero ads, and zero required accounts. All progress, profiles, and courses live locally in SQLite.
+* **Multi-Subject by Design:** Treats words, phrases, scientific terms, formulas, constants, and laws under a unified vocabulary model—so children can learn English, math, and physics in one place.
+* **Built for Children, Controlled by Parents:** Features multiple child profiles, age-tiered interfaces, accessibility fonts, and a **Parent Gate** protecting settings, course imports, and optional integrations.
+
+---
+
+## Key Features
+
+### Smart Reader & Karaoke Sync
+
+* Renders Markdown lessons alongside interactive **KaTeX** math formulas (with clickable terms via `\htmlData`).
+* **Word-by-Word Karaoke Highlighting:** Plays pre-synthesized **Piper TTS** audio baked into course packages, highlighting each word in sync without requiring heavy AI models on the child's device.
+
+### Student-Owned Vocabulary & FSRS Spaced Repetition
+
+* Children can save any word, term, or formula from a lesson into their personal vocabulary—progress and media persist even if a course is updated or removed.
+* Powered by the **FSRS** algorithm (`fsrs-rs`) with **automatic rating inference** from exercise performance, eliminating the need for kids to self-grade ("Hard / Good / Easy").
+
+### Quizzes & Exams
+
+* Supports multiple exercise types: `single_choice`, `multi_choice`, `type_answer`, `assemble`, `match_pairs`, `numeric` (with tolerance & units), and `listen_choose`.
+* **Secure Answer Checking:** All grading and normalization run strictly in Rust (`mpt-core`); correct answers are never exposed to the frontend.
+
+### Accessibility & Child Safety
+
+* **Age-Tiered UI:** `junior` (6–8), `middle` (9–12), and `senior` (13+) modes with ≥ 48 px touch targets.
+* **Reading-Friendly Typography:** Ships locally with **Andika** (default, supporting Latin, Cyrillic, and IPA) and optional **OpenDyslexic**, plus high-contrast and reduced-motion modes.
+* **Multilingual:** UI localized via Paraglide (`ru`, `en`, extensible to more locales); courses support any BCP-47 language pair.
+* **Parent Gate & Portable Progress:** Protects settings, course management, and Author Mode, with full profile export/import for switching devices.
+
+---
+
+## Two-Stage Course Format
+
+Courses are authored in human-readable Markdown and YAML, then compiled into self-contained, verified `.mpt` packages using the **`mptc`** Rust CLI:
+
+```text
+Author Sources (course.yaml, lesson.md, lexicon/*.yaml, quiz.yaml)
+ │
+ ▼ mptc build (validate → Piper TTS + alignment → ffmpeg → AST)
+Compiled Package (.mpt zip: manifest.json, JSON AST, .m4a audio, media)
+ │
+ ▼ Safe Import (zip-slip/bomb protection, SHA-256 verification)
+My Personal Tutor App (Instant offline rendering & playback)
+```
+
+| **Layer**                     | **Technology**                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| **Desktop Shell**             | [Tauri 2](https://v2.tauri.app/) (Windows, Linux, macOS; architecture ready for mobile) |
+| **Core & Backend**            | Rust Workspace (`mpt-core`, `mpt-storage`, `mpt-importer`, `mpt-services`, `mptc`)      |
+| **Frontend**                  | Svelte 5 (Runes), SvelteKit 3 (SPA), TypeScript (strict), Tailwind CSS v4, Bits UI      |
+| **Database & IPC**            | SQLite (`rusqlite`), type-safe IPC via `tauri-specta`                                   |
+| **Localization & Math**       | Paraglide i18n, KaTeX                                                                   |
+| **Course Audio (Build-time)** | Piper TTS + `ffmpeg` (author machine only; not bundled in the app)                      |
+
+## Quick Start
+
+> For detailed platform-specific instructions (Windows, Linux, macOS) and troubleshooting, see [`docs/BUILDING.md`](https://www.google.com/search?q=docs/BUILDING.md).
+
+### Prerequisites
+
+- **Rust** (stable) & `cargo-deny`
+
+- **Node.js 24 LTS** & **pnpm**
+
+- **[just](https://github.com/casey/just)** (`>= 1.59`; on Windows, PowerShell 7+ `pwsh` is also required)
+
+- **Tauri 2 system dependencies** for your OS
+
+- **ffmpeg** (only needed for compiling courses)
+
+### Run in Development Mode
+
+```Bash
+git clone [https://github.com/xillion/My-personal-tutor.git](https://github.com/xillion/My-personal-tutor.git)
+cd My-personal-tutor
+pnpm install --frozen-lockfile
+
+# Launch the Tauri desktop app
+just dev
+```
+
+### Common Commands
+
+```Bash
+just check          # Run Rust tests, clippy, cargo-deny, ESLint, svelte-check, Vitest, and schema checks
+just gen            # Regenerate TypeScript IPC bindings and JSON Schemas
+just build          # Build native installers (.msi/.exe, .deb/.AppImage, .dmg)
+just course-sample  # Compile reference courses (sample-en, sample-math)
+```
+
+### Testing Without Building (Pre-release & CI Builds)
+
+You can download ready-to-run installers from [GitHub Releases](https://www.google.com/search?q=https://github.com/xillion/My-personal-tutor/releases) or Windows debug builds from **GitHub Actions** artifacts.
+
+To help test audio, karaoke sync, stylus input, and KaTeX on your hardware:
+
+1. Open **Settings** (behind the Parent Gate) and enable **Author Mode**.
+
+2. Navigate to **For Authors → Platform Check** (`/author/platform`).
+
+3. Run the checks and click **Copy result as JSON** to share a redacted hardware report.
+
+## Architecture
+
+Plaintext
 
 ```
-CLAUDE.md                     # главные правила проекта (Claude Code читает автоматически)
-docs/00_DECISIONS.md          # ревью исходной концепции + ADR (обязательные решения)
-docs/01_ARCHITECTURE.md       # структура, слои, потоки данных, IPC
-docs/02_COURSE_FORMAT.md      # формат курса v1: исходники, компилятор mptc, пакет .mpt
-docs/03_DATA_MODEL.md         # схема SQLite
-docs/04_ROADMAP.md            # фазы и задачи T-xxx с приёмкой и зависимостями
-docs/05_TESTING.md            # тест-стратегия, E2E-сценарий MVP, Definition of Done
-.claude/agents/               # architect, rust-core, svelte-ui, content-pipeline,
-                              # content-author, qa-tester, code-reviewer
-.claude/commands/             # /task, /phase-plan, /review, /adr
+/
+├─ crates/
+│  ├─ mpt-core/       # Pure domain logic (no IO, no Tauri): parser, tokenizer, validator, aligner, quiz, FSRS
+│  ├─ mpt-storage/    # SQLite migrations & repositories
+│  ├─ mpt-importer/   # Safe .mpt extraction, verification, atomic install/upgrade
+│  ├─ mpt-services/   # Feature-gated providers (audio, future LLM/cloud TTS)
+│  └─ mptc/           # CLI course compiler (check, tts, media, build)
+├─ src-tauri/         # Thin Tauri 2 adapter: IPC commands, AppState, CSP/capabilities
+├─ src/               # Svelte 5 SPA: design system, IPC client, features, routes
+├─ courses/           # Reference courses (sample-en, sample-math)
+├─ messages/          # Paraglide i18n locale files (ru.json, en.json)
+├─ schemas/           # Generated JSON Schemas for the course format
+├─ tools/mptc-tts/    # Python helper for Piper TTS synthesis during course builds
+└─ docs/              # ADRs, architecture, course format spec, data model, roadmap
 ```
 
-## Как начать
+## Project Status
 
-Подробная инструкция по сборке и запуску на Windows, Linux и macOS — `docs/BUILDING.md`.
+My Personal Tutor is actively progressing toward its **v0.1 MVP** (end-to-end flow: import course → smart reader with karaoke & KaTeX → student vocabulary → lesson quiz → FSRS review → profile export/import).
 
-1. Скопируйте содержимое в корень нового репозитория, `git init`, первый коммит.
-2. Установите Rust (stable), Node 24 LTS (см. ADR-23), pnpm, `just`, `cargo-deny`, системные зависимости Tauri 2 для вашей ОС
-   (на Windows — ещё PowerShell 7+, `pwsh`: его использует `justfile`). `just` — версии 1.59 и
-   новее (рецепты используют атрибут `[env]`). Для сборки курсов нужен `ffmpeg`.
-3. Запустите `claude` в корне репозитория.
-4. Первый шаг: `/phase-plan Фаза 0` — архитектор сверит план с актуальными версиями библиотек.
-5. Затем по порядку: `/task T-000`, `/task T-001` (подзадачи T-001.1–T-001.4), потом параллельно
-   `T-002`, `T-003`, `T-005.1`; после T-002 — `T-004.1`, `T-006`, `T-007`, `T-101`
-   (каждую — в отдельной сессии и git worktree).
-6. После T-004 (аудио, караоке, перо) просмотрите сохранённый отчёт стенда «Проверка
-   платформы» сами: от него зависят решения по аудио и распознаванию.
+- **Completed:** Cargo workspace, Tauri 2 + Svelte 5 shell, SQLite storage, profiles & Parent Gate, Author Mode & Platform Check stand, `mptc` course compiler with Piper TTS alignment, reference courses, and course importer.
 
-## Ручные контрольные точки для человека
+- **In Progress:** Library UI, Smart Reader & Karaoke player, Quiz/FSRS engine & UI, and E2E MVP tests.
 
-| После | Что проверить |
-|-------|---------------|
-| T-004 | отчёт стенда: аудио, караоке, перо на ваших устройствах |
-| T-107 | качество эталонного контента (переводы, IPA, задачи) |
-| T-304 | плавность караоке на реальном устройстве |
-| T-407 | пройти сценарий MVP самому и с ребёнком |
+- **Planned Post-MVP:** Handwriting recognition (`$Q`), optional parent-configured LLM quiz generation (OpenAI-compatible / Ollama / Anthropic), sandboxed mini-games (`mptgame://`), StarDict external dictionaries, and mobile builds.
+
+## Contributing
+
+Contributions of all kinds are welcome—code, cross-platform QA, translations, documentation, and sample courses!
+
+Before opening a PR, please check:
+
+- [`docs/00_DECISIONS.md`](https://www.google.com/search?q=docs/00_DECISIONS.md) — Architectural Decision Records (ADRs)
+
+- [`docs/04_ROADMAP.md`](https://www.google.com/search?q=docs/04_ROADMAP.md) — Open tasks (`T-xxx`) and acceptance criteria
+
+- [`docs/06_PROJECT_STRUCTURE.md`](https://www.google.com/search?q=docs/06_PROJECT_STRUCTURE.md) — Detailed map of the codebase
+
+## License
+
+Code is licensed under the **[GNU General Public License v3.0 or later](https://www.google.com/search?q=LICENSE)** (`GPL-3.0-or-later`).
+
+Bundled fonts (**Andika** and **OpenDyslexic**) are licensed under **OFL-1.1**. Course content licenses are defined independently per course.
