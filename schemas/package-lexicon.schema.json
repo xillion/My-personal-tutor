@@ -25,7 +25,7 @@
   ],
   "$defs": {
     "CardTemplate": {
-      "description": "Шаблон карточки SRS (ADR-07). Набор по умолчанию зависит от `kind` (T-401).",
+      "description": "Шаблон карточки SRS (ADR-07). Набор по умолчанию и применимость к `kind` —\n`mpt_core::cards` (ADR-33 п. 5).",
       "oneOf": [
         {
           "description": "Узнать: видишь слово — выбери перевод.",
