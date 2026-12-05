@@ -8,8 +8,6 @@
 
 [Features](#key-features) • [How Courses Work](#two-stage-course-format) • [Quick Start](#quick-start) • [Architecture](#architecture) • [Contributing](#contributing)
 
-</div>
-
 ---
 
 ## Why My Personal Tutor?
@@ -32,7 +30,7 @@ Most modern learning apps require constant internet access, track user behavior,
 ### Student-Owned Vocabulary & FSRS Spaced Repetition
 
 * Children can save any word, term, or formula from a lesson into their personal vocabulary—progress and media persist even if a course is updated or removed.
-* Powered by the **FSRS** algorithm (`fsrs-rs`) with **automatic rating inference** from exercise performance, eliminating the need for kids to self-grade ("Hard / Good / Easy").
+* Powered by the **FSRS** algorithm (`fsrs` crate) with **automatic rating inference** from exercise performance, eliminating the need for kids to self-grade ("Hard / Good / Easy").
 
 ### Quizzes & Exams
 
@@ -62,18 +60,22 @@ Compiled Package (.mpt zip: manifest.json, JSON AST, .m4a audio, media)
 My Personal Tutor App (Instant offline rendering & playback)
 ```
 
+Course packages are untrusted data: the importer enforces size and compression limits, a path whitelist and per-file hashes, and installs atomically with rollback. The format is specified in [`docs/02_COURSE_FORMAT.md`](docs/02_COURSE_FORMAT.md).
+
+## Tech Stack
+
 | **Layer**                     | **Technology**                                                                          |
 | ----------------------------- | --------------------------------------------------------------------------------------- |
 | **Desktop Shell**             | [Tauri 2](https://v2.tauri.app/) (Windows, Linux, macOS; architecture ready for mobile) |
 | **Core & Backend**            | Rust Workspace (`mpt-core`, `mpt-storage`, `mpt-importer`, `mpt-services`, `mptc`)      |
-| **Frontend**                  | Svelte 5 (Runes), SvelteKit 3 (SPA), TypeScript (strict), Tailwind CSS v4, Bits UI      |
+| **Frontend**                  | Svelte 5 (Runes), SvelteKit (SPA), TypeScript (strict), Tailwind CSS v4, Bits UI      |
 | **Database & IPC**            | SQLite (`rusqlite`), type-safe IPC via `tauri-specta`                                   |
 | **Localization & Math**       | Paraglide i18n, KaTeX                                                                   |
 | **Course Audio (Build-time)** | Piper TTS + `ffmpeg` (author machine only; not bundled in the app)                      |
 
 ## Quick Start
 
-> For detailed platform-specific instructions (Windows, Linux, macOS) and troubleshooting, see [`docs/BUILDING.md`](https://www.google.com/search?q=docs/BUILDING.md).
+> For detailed platform-specific instructions (Windows, Linux, macOS) and troubleshooting, see [`docs/BUILDING.md`](docs/BUILDING.md).
 
 ### Prerequisites
 
@@ -89,8 +91,8 @@ My Personal Tutor App (Instant offline rendering & playback)
 
 ### Run in Development Mode
 
-```Bash
-git clone [https://github.com/xillion/My-personal-tutor.git](https://github.com/xillion/My-personal-tutor.git)
+```bash
+git clone https://github.com/xillion/My-personal-tutor.git
 cd My-personal-tutor
 pnpm install --frozen-lockfile
 
@@ -100,7 +102,7 @@ just dev
 
 ### Common Commands
 
-```Bash
+```bash
 just check          # Run Rust tests, clippy, cargo-deny, ESLint, svelte-check, Vitest, and schema checks
 just gen            # Regenerate TypeScript IPC bindings and JSON Schemas
 just build          # Build native installers (.msi/.exe, .deb/.AppImage, .dmg)
@@ -109,7 +111,7 @@ just course-sample  # Compile reference courses (sample-en, sample-math)
 
 ### Testing Without Building (Pre-release & CI Builds)
 
-You can download ready-to-run installers from [GitHub Releases](https://www.google.com/search?q=https://github.com/xillion/My-personal-tutor/releases) or Windows debug builds from **GitHub Actions** artifacts.
+Once pre-releases are published, you can download ready-to-run installers from [GitHub Releases](https://github.com/xillion/My-personal-tutor/releases) or Windows debug builds from **GitHub Actions** artifacts.
 
 To help test audio, karaoke sync, stylus input, and KaTeX on your hardware:
 
@@ -121,9 +123,7 @@ To help test audio, karaoke sync, stylus input, and KaTeX on your hardware:
 
 ## Architecture
 
-Plaintext
-
-```
+```text
 /
 ├─ crates/
 │  ├─ mpt-core/       # Pure domain logic (no IO, no Tauri): parser, tokenizer, validator, aligner, quiz, FSRS
@@ -144,9 +144,11 @@ Plaintext
 
 My Personal Tutor is actively progressing toward its **v0.1 MVP** (end-to-end flow: import course → smart reader with karaoke & KaTeX → student vocabulary → lesson quiz → FSRS review → profile export/import).
 
-- **Completed:** Cargo workspace, Tauri 2 + Svelte 5 shell, SQLite storage, profiles & Parent Gate, Author Mode & Platform Check stand, `mptc` course compiler with Piper TTS alignment, reference courses, and course importer.
+- **Completed:** Cargo workspace, Tauri 2 + Svelte 5 shell and design system, SQLite storage, profiles & Parent Gate, Author Mode & Platform Check stand, `mptc` course compiler with Piper TTS alignment, reference courses, course importer, and the student-owned vocabulary storage.
 
-- **In Progress:** Library UI, Smart Reader & Karaoke player, Quiz/FSRS engine & UI, and E2E MVP tests.
+- **Next up:** Library screen, Smart Reader & Karaoke player, answer checking, FSRS engine, Quiz & Review UI, and end-to-end MVP tests.
+
+- **Needs help:** test runs on Windows and macOS hardware (see the Platform Check stand above).
 
 - **Planned Post-MVP:** Handwriting recognition (`$Q`), optional parent-configured LLM quiz generation (OpenAI-compatible / Ollama / Anthropic), sandboxed mini-games (`mptgame://`), StarDict external dictionaries, and mobile builds.
 
@@ -154,16 +156,35 @@ My Personal Tutor is actively progressing toward its **v0.1 MVP** (end-to-end fl
 
 Contributions of all kinds are welcome—code, cross-platform QA, translations, documentation, and sample courses!
 
+Good places to start:
+
+- **Cross-platform QA:** run the Platform Check stand on your OS / pen tablet and share the JSON report in an issue.
+- **Translations:** UI strings live in `messages/*.json` (Paraglide); a new locale is mostly translation work plus one line in `project.inlang/settings.json`.
+- **Courses:** write a lesson or a small course in Markdown + YAML (`courses/sample-*` are working examples; `cargo run -p mptc -- check <dir>` validates it).
+- **Code:** pick an open `T-xxx` task from the roadmap and say in an issue that you are taking it.
+
+Ground rules for code PRs:
+
+- Business logic lives in Rust (`crates/mpt-core`, no IO); Svelte components only render DTOs and send events.
+- The frontend talks to Rust only through the generated IPC client (`src/lib/ipc/`); run `just gen` after changing commands.
+- Children are the users: touch targets ≥ 48 px, every string through i18n, no telemetry or network calls with personal data.
+- New dependencies are listed with a reason in the PR description.
+- `just check` must pass locally; commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(reader): …`).
+
 Before opening a PR, please check:
 
-- [`docs/00_DECISIONS.md`](https://www.google.com/search?q=docs/00_DECISIONS.md) — Architectural Decision Records (ADRs)
+- [`docs/00_DECISIONS.md`](docs/00_DECISIONS.md) — Architectural Decision Records (ADRs)
 
-- [`docs/04_ROADMAP.md`](https://www.google.com/search?q=docs/04_ROADMAP.md) — Open tasks (`T-xxx`) and acceptance criteria
+- [`docs/04_ROADMAP.md`](docs/04_ROADMAP.md) — Open tasks (`T-xxx`) and acceptance criteria
 
-- [`docs/06_PROJECT_STRUCTURE.md`](https://www.google.com/search?q=docs/06_PROJECT_STRUCTURE.md) — Detailed map of the codebase
+- [`docs/06_PROJECT_STRUCTURE.md`](docs/06_PROJECT_STRUCTURE.md) — Detailed map of the codebase
+- [`docs/05_TESTING.md`](docs/05_TESTING.md) — Test strategy and Definition of Done
+- [`docs/BUILDING.md`](docs/BUILDING.md) — Machine setup per OS
+
+Most project documentation is currently in Russian; questions and issues in English are welcome.
 
 ## License
 
-Code is licensed under the **[GNU General Public License v3.0 or later](https://www.google.com/search?q=LICENSE)** (`GPL-3.0-or-later`).
+Code is licensed under the **[GNU General Public License v3.0 or later](LICENSE)** (`GPL-3.0-or-later`).
 
 Bundled fonts (**Andika** and **OpenDyslexic**) are licensed under **OFL-1.1**. Course content licenses are defined independently per course.
