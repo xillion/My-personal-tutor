@@ -11,7 +11,7 @@
 |--------|----|------------------|-----------|--------|------|------|
 | L1 | Fedora 44 (машина разработчика) | WebKitGTK 2.54.3 (`webkit2gtk4.1`) | 1.28.9, системные плагины: good, bad-free (`fdkaacdec`, `faad`), libav (`avdec_aac`) | `just build-e2e` (debug, CSP действует) под `xvfb-run` + tauri-driver | да, PipeWire | `raw/2026-12-04-fedora44-e2e-build.json` |
 | L2 | Fedora 44, контейнер **без единого системного плагина GStreamer** (удалены все `gstreamer1-plugin*`, `fdk-aac-free`, `libavcodec-free`) | WebKitGTK 2.54.3 из AppImage | 1.28.9 из AppImage (`bundleMediaFramework`, оверлей `tauri.dist.conf.json`) | release AppImage, `xvfb-run` + tauri-driver | нет (нет аудиосервера) | `raw/2026-12-04-fedora44-noaac-appimage.json` |
-| L3 | Ubuntu 24.04 | — | — | — | — | **не проверено**: AppImage, собранный на Fedora 44 (glibc 2.43), на Ubuntu 24.04 (glibc 2.39) не запустится; строку заполняет прогон alpha-сборки CI (`prerelease.yml`, ubuntu-24.04) |
+| L3 | Ubuntu 24.04, контейнер без пакетов GStreamer-плагинов (в системе только `libgstcoreelements`, `libgstcoretracers` из `libgstreamer1.0-0`) | WebKitGTK 2.52.6 (из AppImage, сборка CI на ubuntu-24.04) | 1.24 из AppImage: 16 плагинов белого списка ADR-24 (T-004.6) | release AppImage 85 МБ из пробного Prerelease, `xvfb-run` + tauri-driver (`podman run --init`) | нет (нет аудиосервера) | `raw/2026-12-05-ubuntu2404-appimage-{1,2}.json` (два прогона) |
 | W10 | Windows 10 в VM (KVM, USB-проброс планшета, драйверы virtio от Red Hat) | WebView2 / Edge 158; DPR 1.25 | — | release-сборка (CSP действует) | да, на слух подсветка не отстаёт и не опережает | `raw/2026-12-05-win10-ink-on.json` (Ugee M808, Windows Ink вкл.); ранние прогоны в VM — `raw/2026-11-2*-win10-vm-*.json` |
 | W11 | Windows 11 | — | — | — | — | не проверено (T-004.3, владелец) |
 | M | macOS | — | — | — | — | не проверено: нет устройства → T-408 |
@@ -41,6 +41,21 @@
 
 На Windows с Windows Ink перо даёт нажим и наклон — достаточно для T-501. На Linux WebKitGTK
 отдаёт перо как мышь (KI-022): нажима нет, решение — T-004.4 (ADR-19).
+
+## L3: AppImage с белым списком плагинов (T-004.6)
+
+| Проверка | Прогон 1 | Прогон 2 |
+|----------|----------|----------|
+| (1) asset | провал: MediaError 4 (ожидаемо, WebKitGTK) | то же |
+| (1) Blob, AAC | ok: `canplay` 58 мс, seek 13.5 за 6 мс, `ended`, 0.75× | ok: `canplay` 46 мс, seek 5 мс, `ended`, 0.75× |
+| (2) Джиттер, Blob | p50 0.18 / p95 0.86 / max 0.97 мс; интервал p50 16 мс | p50 0.17 / p95 0.81 / max 1.03 мс |
+| (3) Караоке, Blob | 68 смен, порядок верный; p50 7.9 / **p95 18.5** / max 20 мс | p50 7.9 / **p95 21.0** / max 28 мс |
+| (6) CSP после blur/focus/visibilitychange | `version.json` не запрашивается (KI-026 закрыт); остались ожидаемые: `connect-src` к asset (проба), inline, `eval` | то же |
+
+Караоке выше порога приёмки (p95 ≤ 17 мс) на 1.5–4 мс: медиана как на L1/L2/W10, хвост толще.
+Окружение — контейнер под Xvfb без GPU и аудиоустройства, WebKitGTK 2.52 (L2 — 2.54). Отставание
+меньше 1.3 кадра, на слух не различимо (порог заметности рассинхрона звука и картинки — десятки
+мс). Повтор на Ubuntu с экраном и звуком — с первой alpha-сборкой (KI-039).
 
 ## Караоке
 

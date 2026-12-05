@@ -15,6 +15,7 @@ JSON со стенда `/dev/spikes` (с T-004.5 — `/author/platform`) («Ск
 | `2026-11-29-fedora44-dev-ugee.json` | Fedora 44 KDE, Wayland, WebKitGTK 2.54.3 | `just dev`, Ugee M808 | T-004.3: перо приходит как `mouse` (KI-022) |
 | `2026-11-29-win10-vm-ugee.json` | Windows 10 (VM), WebView2 | CI-артефакт стенда `/dev/spikes`, Ugee M808, Windows Ink вкл. | T-004.3, ранний прогон |
 | `2026-12-05-win10-ink-on.json` | Windows 10, WebView2 / Edge 158, DPR 1.25 | release-сборка, стенд `/author/platform` (T-004.5), Ugee M808, Windows Ink вкл. | T-004.3, строка W10 |
+| `2026-12-05-ubuntu2404-appimage-1.json`, `-2.json` | Ubuntu 24.04 в контейнере без плагинов GStreamer | AppImage 85 МБ из пробного Prerelease (белый список, T-004.6) | T-004.6, строка L3 |
 
 Предварительные выводы (решения — T-004.4):
 - `<audio src=asset://…>` (`convertFileSrc`) на WebKitGTK не играет ни AAC (`.m4a`), ни Opus (`.ogg`):
