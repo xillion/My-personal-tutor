@@ -96,8 +96,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Как в ci.yml, плюс GStreamer для `bundleMediaFramework`: linuxdeploy копирует в AppImage
-      # плагины машины сборки, AAC — `avdec_aac` из gstreamer1.0-libav, `qtdemux` из -good.
+      # Как в ci.yml, плюс GStreamer для `bundleMediaFramework`: из этих пакетов скрипт
+      # stage-gst-plugins.sh берёт белый список ADR-24 (AAC — `faad` из plugins-bad, без libav).
+      # Debian/Ubuntu держат ALSA-плагин в отдельном пакете gstreamer1.0-alsa.
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -115,7 +116,8 @@ jobs:
             xdg-utils \
             gstreamer1.0-plugins-base \
             gstreamer1.0-plugins-good \
-            gstreamer1.0-libav
+            gstreamer1.0-plugins-bad \
+            gstreamer1.0-alsa
 
       - name: Install Rust 1.100.0
         uses: dtolnay/rust-toolchain@d5e4d57b030548f435d0befec15ff413a2c60eff # 1.100.0
@@ -141,6 +143,13 @@ jobs:
 
       - name: Install npm dependencies
         run: pnpm install --frozen-lockfile
+
+      # Белый список ADR-24: linuxdeploy копирует в AppImage ровно эти плагины. Переменные —
+      # через $GITHUB_ENV, чтобы их увидел следующий шаг сборки.
+      - name: Stage GStreamer plugins
+        if: runner.os == 'Linux'
+        shell: bash
+        run: scripts/stage-gst-plugins.sh "$RUNNER_TEMP/gst" >> "$GITHUB_ENV"
 
       # alpha и beta собираются одинаково (ADR-30 п. 4): стенд «Проверка платформы» есть
       # во всех сборках и открывается ролью автора. `/dev` закрыт (VITE_MPT_E2E не задаётся).
@@ -202,8 +211,15 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          dpkg-deb --field dist/*.deb Depends
-          dpkg-deb --field dist/*.deb Depends | grep -q gstreamer1.0-libav
+          deb_depends=$(dpkg-deb --field dist/*.deb Depends)
+          echo "$deb_depends"
+          # .deb ставит кодеки системой (ADR-24): good + libav, как в tauri.dist.conf.json.
+          for dep in gstreamer1.0-plugins-good gstreamer1.0-libav; do
+            if ! grep -q "$dep" <<< "$deb_depends"; then
+              echo "::error::.deb does not depend on $dep"
+              exit 1
+            fi
+          done
           # В пакет — только бинарь приложения (gen_bindings за feature `gen-bindings`).
           dpkg-deb --contents dist/*.deb | grep 'usr/bin/'
           if dpkg-deb --contents dist/*.deb | grep -q gen_bindings; then
@@ -212,11 +228,26 @@ jobs:
           fi
           cd "$RUNNER_TEMP"
           appimage=("$GITHUB_WORKSPACE"/dist/*.AppImage)
+          size_mb=$(($(stat -c %s "${appimage[0]}") / 1024 / 1024))
+          echo "AppImage size: $size_mb MB"
+          if [ "$size_mb" -gt 120 ]; then
+            echo "::error::AppImage is $size_mb MB (> 120 MB)"
+            exit 1
+          fi
           "${appimage[0]}" --appimage-extract > /dev/null
-          for plugin in libgstlibav.so libgstisomp4.so libgstopus.so; do
-            found=$(find squashfs-root -name "$plugin" | head -n 1)
+          # Белый список ADR-24: faad (AAC), qtdemux (MP4), scaletempo (темп без смены высоты).
+          for plugin in libgstfaad.so libgstisomp4.so libgstaudiofx.so; do
+            found=$(find squashfs-root -name "$plugin" -print -quit)
             if [ -z "$found" ]; then echo "::error::$plugin is missing in the AppImage"; exit 1; fi
             echo "$found"
+          done
+          # Запрещённые кодеки: FFmpeg/libav (libavcodec, x264/x265) и Fraunhofer FDK.
+          for pattern in libgstlibav.so libgstfdkaac.so 'libavcodec*' 'libx264*' 'libx265*'; do
+            found=$(find squashfs-root -name "$pattern" -print -quit)
+            if [ -n "$found" ]; then
+              echo "::error::forbidden plugin ${found##*/}"
+              exit 1
+            fi
           done
           # Лицензии (ADR-26): какие пакеты Ubuntu дали библиотеки AppImage — имя, версия, исходник.
           mkdir -p "$GITHUB_WORKSPACE/licenses-out"

@@ -97,6 +97,24 @@ pnpm install --frozen-lockfile
 - macOS Gatekeeper: открыть через контекстное меню «Открыть» или
   `xattr -dr com.apple.quarantine "My Personal Tutor.app"`.
 
+### Сборка AppImage на Fedora (GStreamer, T-004.6)
+
+С `bundleMediaFramework` AppImage несёт внутри GStreamer, но хук `linuxdeploy-plugin-gstreamer`
+ищет плагины в раскладке Debian (`/usr/lib/gstreamer-1.0`). На Fedora подготовьте каталог-витрину
+из белого списка ADR-24 и передайте его сборке:
+
+```bash
+sudo dnf install gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free
+eval "$(scripts/stage-gst-plugins.sh /tmp/mpt-gst | sed 's/^/export /')"
+pnpm tauri build --bundles appimage --config src-tauri/tauri.dist.conf.json
+```
+
+Скрипт копирует в `/tmp/mpt-gst/plugins` только нужные плагины (AAC — `faad` из
+`gstreamer1-plugins-bad-free`, MP4 — `qtdemux` из `gstreamer1-plugins-good`), а
+`GSTREAMER_HELPERS_DIR` указывает на каталог `gst-plugin-scanner`. Пакеты
+`gstreamer1-plugins-base`, `-good` и `-bad-free` обязательны: по ним `gst-inspect-1.0` находит
+все элементы списка. `gstreamer1-plugin-libav` для AppImage не нужен — FFmpeg в неё не входит.
+
 ### Озвучка курсов (для авторов)
 
 ```bash

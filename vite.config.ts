@@ -85,6 +85,9 @@ export default defineConfig({
     // с fallback на index.html (ADR-01, https://svelte.dev/docs/kit/single-page-apps).
     sveltekit({
       adapter: adapter({ fallback: 'index.html' }),
+      // Опрос `/_app/version.json` офлайн-приложению не нужен (KI-026); проверки на фокусе
+      // окна остаются и разрешены в CSP через `connect-src 'self'`.
+      version: { pollInterval: 0 },
     }),
     // Только под Vitest: браузерная сборка Svelte и автоочистка DOM между тестами.
     svelteTesting(),

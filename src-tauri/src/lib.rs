@@ -149,7 +149,7 @@ mod tests {
         style-src 'self' 'unsafe-inline'; \
         img-src 'self' asset: http://asset.localhost data: blob:; \
         media-src 'self' asset: http://asset.localhost blob:; font-src 'self' data:; \
-        connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'";
+        connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'";
 
     #[test]
     fn identifier_matches_adr_24() {

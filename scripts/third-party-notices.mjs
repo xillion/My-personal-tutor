@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const RULE = '='.repeat(80);
+// Обязательная атрибуция faad2 (Debian copyright, ADR-24, T-004.6) — дословно.
+export const FAAD2_ATTRIBUTION = 'Code from FAAD2 is copyright (c) Nero AG, www.nero.com';
 const FONTS = [
   ['Andika', 'static/fonts/andika/OFL.txt'],
   ['OpenDyslexic', 'static/fonts/opendyslexic/OFL.txt'],
@@ -51,7 +53,7 @@ export function sourcesArchiveName(version) {
 export function packagesSection(packages, appVersion) {
   const lines = [
     'Пакеты Ubuntu 24.04 внутри AppImage (библиотеки WebKitGTK, GTK, GStreamer и плагины,',
-    'включая gst-libav/FFmpeg). Лицензии — в /usr/share/doc/<пакет>/copyright каждого пакета',
+    'AAC — faad/FAAD2, без FFmpeg). Лицензии — в /usr/share/doc/<пакет>/copyright каждого пакета',
     'и на странице исходника. Исходный код точных версий всех этих пакетов лежит рядом с',
     `установщиками в архиве ${sourcesArchiveName(appVersion)};`,
     'он же доступен в архиве Ubuntu по ссылке:',
@@ -60,6 +62,11 @@ export function packagesSection(packages, appVersion) {
   for (const p of packages) {
     lines.push(`  ${p.name} ${p.version} — ${launchpadUrl(p.source, p.sourceVersion)}`);
   }
+  lines.push(
+    '',
+    'Декодер AAC в AppImage — плагин faad (libgstfaad.so) из gstreamer1.0-plugins-bad на основе FAAD2.',
+    FAAD2_ATTRIBUTION,
+  );
   return lines.join('\n');
 }
 

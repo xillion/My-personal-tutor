@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  FAAD2_ATTRIBUTION,
   launchpadUrl,
   npmSection,
   packagesSection,
@@ -28,6 +29,9 @@ describe('packagesSection', () => {
     expect(text).toContain(
       'gstreamer1.0-libav 1.24.1-1build1 — https://launchpad.net/ubuntu/+source/gst-libav1.0/1.24.1-1build1',
     );
+    // ADR-24, T-004.6: обязательная атрибуция FAAD2 в уведомлениях AppImage.
+    expect(text).toContain('faad (libgstfaad.so)');
+    expect(text).toContain(FAAD2_ATTRIBUTION);
     expect(launchpadUrl('ffmpeg', '7:6.1.1-3ubuntu5')).toBe(
       'https://launchpad.net/ubuntu/+source/ffmpeg/7:6.1.1-3ubuntu5',
     );
@@ -46,6 +50,30 @@ describe('npmSection', () => {
     expect(text.indexOf('a 1.0.0')).toBeLessThan(text.indexOf('b 2.0.0'));
     expect(text).toContain('MIT text');
     expect(text).toContain('Текст лицензии в пакете не найден; лицензия: MIT.');
+  });
+});
+
+// AppImage с белым списком GStreamer (ADR-24, T-004.6): витрина перед сборкой и проверки состава.
+describe('prerelease.yml GStreamer', () => {
+  const workflow = readFileSync(
+    new URL('../.github/workflows/prerelease.yml', import.meta.url),
+    'utf8',
+  );
+
+  it('stages the whitelist into GITHUB_ENV before the Tauri build', () => {
+    expect(workflow).toContain('scripts/stage-gst-plugins.sh "$RUNNER_TEMP/gst" >> "$GITHUB_ENV"');
+    expect(workflow).toContain('gstreamer1.0-plugins-bad');
+    expect(workflow).toContain('gstreamer1.0-alsa');
+  });
+
+  it('checks required and forbidden plugins and the AppImage size', () => {
+    for (const plugin of ['libgstfaad.so', 'libgstisomp4.so', 'libgstaudiofx.so']) {
+      expect(workflow).toContain(plugin);
+    }
+    for (const pattern of ['libgstlibav.so', 'libgstfdkaac.so', 'libx264*', 'libx265*']) {
+      expect(workflow).toContain(pattern);
+    }
+    expect(workflow).toContain('::error::AppImage is $size_mb MB (> 120 MB)');
   });
 });
 

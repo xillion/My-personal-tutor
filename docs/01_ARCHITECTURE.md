@@ -283,7 +283,7 @@ impl AppState {
   `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
   img-src 'self' asset: http://asset.localhost data: blob:;
   media-src 'self' asset: http://asset.localhost blob:; font-src 'self' data:;
-  connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'`.
+  connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'`.
   `'unsafe-inline'` в `style-src` нужен KaTeX (inline-стили); `unsafe-eval` запрещён.
   Итог T-004.4 (реализует T-004.6): `connect-src 'self' ipc: http://ipc.localhost` — SvelteKit
   запрашивает свой `/_app/version.json` при фокусе окна даже с `version.pollInterval: 0`
