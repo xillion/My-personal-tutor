@@ -705,10 +705,12 @@ mod tests {
         path
     }
 
+    #[cfg(unix)]
     fn tools(ffmpeg: PathBuf, ffprobe: PathBuf) -> Tools {
         Tools { ffmpeg, ffprobe }
     }
 
+    #[cfg(unix)]
     fn log_lines(path: &Path) -> Vec<String> {
         fs::read_to_string(path)
             .map(|text| text.lines().map(str::to_owned).collect())
@@ -716,6 +718,7 @@ mod tests {
     }
 
     /// Первые 16 hex SHA-256 от байтов.
+    #[cfg(unix)]
     fn sha16(bytes: &[u8]) -> String {
         let mut hasher = Sha256::new();
         hasher.update(bytes);
