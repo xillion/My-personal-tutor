@@ -17,12 +17,12 @@
   import RemoveCourseDialog from '#lib/features/library/RemoveCourseDialog.svelte';
   import { pickText } from '#lib/features/library/localized.js';
 
-  const { courseId } = page.params;
+  const { courseId = '' } = page.params;
   const libraryState = hasLibraryContext() ? getLibraryContext() : new LibraryState();
   const sessionState = hasSessionContext() ? getSessionContext() : null;
   const profileId = $derived(sessionState?.active?.id ?? null);
 
-  const course = $derived(courseId === undefined ? undefined : libraryState.course(courseId));
+  const course = $derived(libraryState.course(courseId));
   const title = $derived(
     course === undefined ? '' : pickText(course.title, getLocale(), [course.uiLang]),
   );
