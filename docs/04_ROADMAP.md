@@ -824,7 +824,7 @@ Fedora, в AppImage и на Windows 10, на слух совпадает — ADR
 нет полей ответа» для всех семи типов; порядок плиток/правой колонки не совпадает с ответом для
 seed 0..200; одинаковый seed — одинаковый вид; `cargo test -p mpt-core`, clippy `-D warnings`.
 
-#### [ ] T-401.3 Генерация упражнений из карточек — `dsh` · M
+#### [x] T-401.3 Генерация упражнений из карточек — `dsh` · M
 Зависит от: T-401.2
 - `cards::{default_templates, is_applicable, templates_for, generate, card_view}` по ADR-33
   п. 5–6.
