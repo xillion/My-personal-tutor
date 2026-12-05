@@ -267,12 +267,14 @@ pub async fn library_import(
     on_progress: Channel<ImportProgressDto>,
 ) -> Result<ImportResultDto, AppError> {
     let src = package_path(&path)?;
+    let media = state.media().clone();
     let report = state
         .with_library(move |db, clock, layout| {
             library::import(
                 db,
                 clock,
                 layout,
+                &media,
                 &Limits::default(),
                 env!("CARGO_PKG_VERSION"),
                 &src,

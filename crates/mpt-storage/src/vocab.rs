@@ -388,14 +388,45 @@ impl<'c> Vocab<'c> {
     /// # Errors
     ///
     /// `Sqlite`.
-    #[allow(clippy::todo)] // реализация — T-400.4
     pub fn course_sync_targets(
         &self,
         course_id: &str,
         entries: &[CourseEntrySync<'_>],
     ) -> Result<Vec<CourseSyncTarget>, StorageError> {
-        let _ = (course_id, entries);
-        todo!()
+        if entries.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut stmt = self.conn.prepare(
+            "SELECT profile_id, origin_entry_id FROM vocab_entries \
+             WHERE origin_course_id = ?1 AND user_edited = 0",
+        )?;
+        let mut rows = stmt.query([course_id])?;
+        let mut targets = BTreeSet::new();
+        while let Some(row) = rows.next()? {
+            let profile_id: String = row.get(0)?;
+            let origin_entry_id: String = row.get(1)?;
+            for sync in entries {
+                let new_id = sync.entry.id();
+                if origin_entry_id == new_id
+                    || sync
+                        .entry
+                        .aliases()
+                        .iter()
+                        .any(|alias| alias == &origin_entry_id)
+                {
+                    targets.insert((profile_id.clone(), new_id.to_owned()));
+                }
+            }
+        }
+
+        Ok(targets
+            .into_iter()
+            .map(|(profile_id, entry_id)| CourseSyncTarget {
+                profile_id,
+                entry_id,
+            })
+            .collect())
     }
 
     /// Обновление курса (ADR-32 п. 4) одной транзакцией для всех профилей: переименование
@@ -405,16 +436,131 @@ impl<'c> Vocab<'c> {
     /// # Errors
     ///
     /// `InvalidVocabEntry` — плохое имя медиа; `Sqlite`.
-    #[allow(clippy::todo)] // реализация — T-400.4
     pub fn sync_from_course(
         &self,
         course_id: &str,
         entries: &[CourseEntrySync<'_>],
         clock: &dyn Clock,
     ) -> Result<VocabSyncReport, StorageError> {
-        let _ = (course_id, entries, clock);
-        todo!()
+        // Имена медиа проверяются до любых изменений (ADR-32 п. 6).
+        for sync in entries {
+            validate_media(sync.media)?;
+        }
+
+        let tx = self.conn.unchecked_transaction()?;
+        let now = clock.now_ms();
+        let mut report = VocabSyncReport::default();
+
+        // 1. Псевдонимы: источник и `origin` переименовываются в новый id. Если строка с новым
+        //    id уже есть, `UPDATE OR IGNORE` оставляет старую, а DELETE убирает конфликт.
+        for sync in entries {
+            let entry_id = sync.entry.id();
+            for alias in sync.entry.aliases() {
+                if alias == entry_id {
+                    continue;
+                }
+                let changed = tx.execute(
+                    "UPDATE OR IGNORE vocab_sources SET entry_id = ?1 \
+                     WHERE course_id = ?2 AND entry_id = ?3",
+                    params![entry_id, course_id, alias],
+                )?;
+                report.renamed_sources = report
+                    .renamed_sources
+                    .saturating_add(u32::try_from(changed).unwrap_or(u32::MAX));
+                tx.execute(
+                    "DELETE FROM vocab_sources WHERE course_id = ?1 AND entry_id = ?2",
+                    params![course_id, alias],
+                )?;
+                tx.execute(
+                    "UPDATE vocab_entries SET origin_entry_id = ?1 \
+                     WHERE origin_course_id = ?2 AND origin_entry_id = ?3",
+                    params![entry_id, course_id, alias],
+                )?;
+            }
+        }
+
+        // 2. Данные записей, источник — этот элемент курса.
+        for sync in entries {
+            let snapshot = snapshot_entry(sync.entry);
+            let data_json =
+                serde_json::to_string(&snapshot).map_err(|err| StorageError::Corrupt {
+                    table: "vocab_entries",
+                    detail: format!("serialize: {err}"),
+                })?;
+            let headword = sync.headword;
+            let lang = sync.entry.lang();
+            let key = headword_key(headword);
+
+            let current = {
+                let mut stmt = tx.prepare(
+                    "SELECT id, data_json, headword, lang, headword_key, audio, image, \
+                     user_edited FROM vocab_entries \
+                     WHERE origin_course_id = ?1 AND origin_entry_id = ?2 ORDER BY id",
+                )?;
+                let mut rows = stmt.query(params![course_id, sync.entry.id()])?;
+                let mut current = Vec::new();
+                while let Some(row) = rows.next()? {
+                    current.push(SyncRow {
+                        id: row.get("id")?,
+                        data_json: row.get("data_json")?,
+                        headword: row.get("headword")?,
+                        lang: row.get("lang")?,
+                        headword_key: row.get("headword_key")?,
+                        audio: row.get("audio")?,
+                        image: row.get("image")?,
+                        user_edited: row.get::<_, i64>("user_edited")? != 0,
+                    });
+                }
+                current
+            };
+
+            for row in current {
+                if row.user_edited {
+                    report.kept_edited = report.kept_edited.saturating_add(1);
+                    continue;
+                }
+                if row.data_json == data_json
+                    && row.headword == headword
+                    && row.lang.as_deref() == lang
+                    && row.headword_key == key
+                    && row.audio.as_deref() == sync.media.audio
+                    && row.image.as_deref() == sync.media.image
+                {
+                    continue;
+                }
+                tx.execute(
+                    "UPDATE vocab_entries SET data_json = ?1, headword = ?2, lang = ?3, \
+                     headword_key = ?4, audio = ?5, image = ?6, updated_at = ?7 WHERE id = ?8",
+                    params![
+                        data_json,
+                        headword,
+                        lang,
+                        key,
+                        sync.media.audio,
+                        sync.media.image,
+                        now,
+                        row.id,
+                    ],
+                )?;
+                report.updated = report.updated.saturating_add(1);
+            }
+        }
+
+        tx.commit()?;
+        Ok(report)
     }
+}
+
+/// Строка `vocab_entries`, которую может обновить [`Vocab::sync_from_course`].
+struct SyncRow {
+    id: i64,
+    data_json: String,
+    headword: String,
+    lang: Option<String>,
+    headword_key: String,
+    audio: Option<String>,
+    image: Option<String>,
+    user_edited: bool,
 }
 
 /// Проверяет имена медиа из [`CourseEntryAdd::media`] (ADR-32 п. 6).
@@ -1482,6 +1628,657 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    fn translated(mut entry: LexiconEntry, ru: &[&str]) -> LexiconEntry {
+        if let LexiconEntry::Word(word) = &mut entry {
+            word.translations = LocalizedList::from([(
+                "ru".to_owned(),
+                ru.iter().map(|value| (*value).to_owned()).collect(),
+            )]);
+        }
+        entry
+    }
+
+    fn aliased(mut entry: LexiconEntry, aliases: &[&str]) -> LexiconEntry {
+        let aliases: Vec<String> = aliases.iter().map(|alias| (*alias).to_owned()).collect();
+        match &mut entry {
+            LexiconEntry::Word(word) => word.aliases = aliases,
+            LexiconEntry::Phrase(phrase) => phrase.aliases = aliases,
+            LexiconEntry::Term(term) => term.aliases = aliases,
+            LexiconEntry::Formula(formula) => formula.aliases = aliases,
+            LexiconEntry::Constant(constant) => constant.aliases = aliases,
+            LexiconEntry::Law(law) => law.aliases = aliases,
+            LexiconEntry::Definition(definition) => definition.aliases = aliases,
+        }
+        entry
+    }
+
+    fn sync<'a>(
+        entry: &'a LexiconEntry,
+        headword: &'a str,
+        media: EntryMedia<'a>,
+    ) -> CourseEntrySync<'a> {
+        CourseEntrySync {
+            entry,
+            headword,
+            media,
+        }
+    }
+
+    #[test]
+    fn sync_updates_unedited_entry_data_headword_and_media() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let old_audio = media_name('a', "m4a");
+        let old_image = media_name('b', "png");
+        let added = add(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+            EntryMedia {
+                audio: Some(&old_audio),
+                image: Some(&old_image),
+            },
+        )
+        .expect("add");
+        assert_eq!(added.outcome, VocabAddOutcome::Created);
+
+        clock.set(2_000);
+        let new_audio = media_name('c', "m4a");
+        let new_image = media_name('d', "png");
+        let updated_entry =
+            translated(word("knight", "Knight!", "en", None), &["рыцарь", "конник"]);
+        let report = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[sync(
+                    &updated_entry,
+                    "Knight!",
+                    EntryMedia {
+                        audio: Some(&new_audio),
+                        image: Some(&new_image),
+                    },
+                )],
+                &clock,
+            )
+            .expect("sync");
+
+        assert_eq!(
+            report,
+            VocabSyncReport {
+                updated: 1,
+                kept_edited: 0,
+                renamed_sources: 0,
+            }
+        );
+        let stored = db.vocab().get(&profile, added.vocab_id).expect("get");
+        assert_eq!(stored.headword, "Knight!");
+        assert_eq!(stored.updated_at_ms, 2_000);
+        assert_eq!(stored.added_at_ms, 1_000);
+        assert_eq!(stored.audio.as_deref(), Some(new_audio.as_str()));
+        assert_eq!(stored.image.as_deref(), Some(new_image.as_str()));
+        assert!(!stored.user_edited);
+        assert_eq!(stored.origin, added_origin("dev.test.a"));
+        assert_eq!(stored.sources.len(), 1);
+        let LexiconEntry::Word(data) = &stored.data else {
+            panic!("word expected");
+        };
+        assert_eq!(data.headword, "Knight!");
+        assert_eq!(
+            data.translations.get("ru").expect("ru translations"),
+            &vec!["рыцарь".to_owned(), "конник".to_owned()]
+        );
+        let key: String = db
+            .raw_conn()
+            .query_row(
+                "SELECT headword_key FROM vocab_entries WHERE id = ?1",
+                [added.vocab_id],
+                |row| row.get(0),
+            )
+            .expect("headword_key");
+        assert_eq!(key, "knight!");
+    }
+
+    #[test]
+    fn sync_keeps_entry_edited_by_student() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let old_audio = media_name('a', "m4a");
+        let added = add(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+            EntryMedia {
+                audio: Some(&old_audio),
+                image: None,
+            },
+        )
+        .expect("add");
+
+        clock.set(2_000);
+        let edited = translated(word("knight", "Knight", "en", None), &["мой рыцарь"]);
+        db.vocab()
+            .edit(
+                &profile,
+                added.vocab_id,
+                &VocabEdit {
+                    data: &edited,
+                    headword: "Мой рыцарь",
+                },
+                &clock,
+            )
+            .expect("edit");
+
+        clock.set(3_000);
+        let new_audio = media_name('c', "m4a");
+        let updated_entry = translated(word("knight", "Knight", "en", None), &["конник"]);
+        let report = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[sync(
+                    &updated_entry,
+                    "Knight",
+                    EntryMedia {
+                        audio: Some(&new_audio),
+                        image: None,
+                    },
+                )],
+                &clock,
+            )
+            .expect("sync");
+
+        assert_eq!(
+            report,
+            VocabSyncReport {
+                updated: 0,
+                kept_edited: 1,
+                renamed_sources: 0,
+            }
+        );
+        let stored = db.vocab().get(&profile, added.vocab_id).expect("get");
+        assert_eq!(stored.headword, "Мой рыцарь");
+        assert_eq!(stored.updated_at_ms, 2_000, "student edit timestamp kept");
+        assert_eq!(stored.audio.as_deref(), Some(old_audio.as_str()));
+        assert!(stored.user_edited);
+        assert!(
+            db.vocab()
+                .course_sync_targets(
+                    "dev.test.a",
+                    &[sync(&updated_entry, "Knight", EntryMedia::default())]
+                )
+                .expect("targets")
+                .is_empty(),
+            "edited records are not sync targets"
+        );
+        let LexiconEntry::Word(data) = &stored.data else {
+            panic!("word expected");
+        };
+        assert_eq!(
+            data.translations.get("ru").expect("ru translations"),
+            &vec!["мой рыцарь".to_owned()]
+        );
+    }
+
+    #[test]
+    fn repeated_sync_with_same_data_does_not_touch_updated_at() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let added = add(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+            EntryMedia::default(),
+        )
+        .expect("add");
+
+        clock.set(2_000);
+        let new_audio = media_name('c', "m4a");
+        let updated_entry = translated(word("knight", "Knight", "en", None), &["конник"]);
+        let first = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[sync(
+                    &updated_entry,
+                    "Knight",
+                    EntryMedia {
+                        audio: Some(&new_audio),
+                        image: None,
+                    },
+                )],
+                &clock,
+            )
+            .expect("first sync");
+        assert_eq!(first.updated, 1);
+
+        clock.set(3_000);
+        let second = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[sync(
+                    &updated_entry,
+                    "Knight",
+                    EntryMedia {
+                        audio: Some(&new_audio),
+                        image: None,
+                    },
+                )],
+                &clock,
+            )
+            .expect("second sync");
+
+        assert_eq!(
+            second,
+            VocabSyncReport {
+                updated: 0,
+                kept_edited: 0,
+                renamed_sources: 0,
+            }
+        );
+        let stored = db.vocab().get(&profile, added.vocab_id).expect("get");
+        assert_eq!(stored.updated_at_ms, 2_000);
+        assert_eq!(stored.audio.as_deref(), Some(new_audio.as_str()));
+    }
+
+    #[test]
+    fn sync_alias_renames_source_and_origin() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let old_audio = media_name('a', "m4a");
+        let added = add(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+            EntryMedia {
+                audio: Some(&old_audio),
+                image: None,
+            },
+        )
+        .expect("add");
+
+        clock.set(2_000);
+        let new_audio = media_name('c', "m4a");
+        let renamed = aliased(
+            translated(word("knight-noun", "Knight", "en", None), &["конник"]),
+            &["knight"],
+        );
+        let report = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[sync(
+                    &renamed,
+                    "Knight",
+                    EntryMedia {
+                        audio: Some(&new_audio),
+                        image: None,
+                    },
+                )],
+                &clock,
+            )
+            .expect("sync");
+
+        assert_eq!(
+            report,
+            VocabSyncReport {
+                updated: 1,
+                kept_edited: 0,
+                renamed_sources: 1,
+            }
+        );
+        let stored = db.vocab().get(&profile, added.vocab_id).expect("get");
+        assert_eq!(
+            stored.origin,
+            Some(VocabOrigin {
+                course_id: "dev.test.a".to_owned(),
+                entry_id: "knight-noun".to_owned(),
+            })
+        );
+        assert_eq!(stored.sources.len(), 1);
+        assert_eq!(stored.sources[0].entry_id, "knight-noun");
+        assert_eq!(stored.sources[0].lesson_id.as_deref(), Some("lesson-1"));
+        assert_eq!(stored.sources[0].added_at_ms, 1_000);
+        assert_eq!(stored.audio.as_deref(), Some(new_audio.as_str()));
+        assert_eq!(
+            db.vocab()
+                .course_sync_targets(
+                    "dev.test.a",
+                    &[sync(&renamed, "Knight", EntryMedia::default())]
+                )
+                .expect("targets"),
+            vec![CourseSyncTarget {
+                profile_id: profile.clone(),
+                entry_id: "knight-noun".to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn sync_alias_conflict_deletes_old_source_and_keeps_new() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let old = add_ok(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+        );
+        clock.set(2_000);
+        let new_entry = aliased(word("knight-noun", "Knight", "en", None), &["knight"]);
+        let new = add_ok(&db, &clock, &profile, "dev.test.a", &new_entry, "Knight");
+
+        clock.set(3_000);
+        let report = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[sync(&new_entry, "Knight", EntryMedia::default())],
+                &clock,
+            )
+            .expect("sync");
+
+        assert_eq!(report.renamed_sources, 0, "conflicting old row is deleted");
+        let count: i64 = db
+            .raw_conn()
+            .query_row(
+                "SELECT COUNT(*) FROM vocab_sources \
+                 WHERE course_id = 'dev.test.a' AND entry_id = 'knight'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("count old sources");
+        assert_eq!(count, 0);
+        let old_stored = db.vocab().get(&profile, old.vocab_id).expect("old entry");
+        assert!(old_stored.sources.is_empty());
+        assert_eq!(
+            old_stored.origin,
+            Some(VocabOrigin {
+                course_id: "dev.test.a".to_owned(),
+                entry_id: "knight-noun".to_owned(),
+            })
+        );
+        let new_stored = db.vocab().get(&profile, new.vocab_id).expect("new entry");
+        assert_eq!(new_stored.sources.len(), 1);
+        assert_eq!(new_stored.sources[0].entry_id, "knight-noun");
+    }
+
+    #[test]
+    fn sync_leaves_missing_entries_and_other_courses_untouched() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let audio = media_name('a', "m4a");
+        let knight = add(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+            EntryMedia {
+                audio: Some(&audio),
+                image: None,
+            },
+        )
+        .expect("add knight");
+        clock.set(1_500);
+        let castle = add_ok(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("castle", "Castle", "en", None),
+            "Castle",
+        );
+        clock.set(1_600);
+        let other = add_ok(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.b",
+            &word("knight", "Knight B", "en", None),
+            "Knight B",
+        );
+
+        clock.set(2_000);
+        let castle_v2 = translated(word("castle", "Castle", "en", None), &["замок"]);
+        let report = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[sync(&castle_v2, "Castle", EntryMedia::default())],
+                &clock,
+            )
+            .expect("sync");
+
+        assert_eq!(report.updated, 1);
+        let knight_stored = db.vocab().get(&profile, knight.vocab_id).expect("knight");
+        assert_eq!(knight_stored.updated_at_ms, 1_000);
+        assert_eq!(knight_stored.audio.as_deref(), Some(audio.as_str()));
+        let other_stored = db.vocab().get(&profile, other.vocab_id).expect("other");
+        assert_eq!(other_stored.updated_at_ms, 1_600);
+        assert_eq!(
+            other_stored.origin,
+            Some(VocabOrigin {
+                course_id: "dev.test.b".to_owned(),
+                entry_id: "knight".to_owned(),
+            })
+        );
+        let castle_stored = db.vocab().get(&profile, castle.vocab_id).expect("castle");
+        assert_eq!(castle_stored.updated_at_ms, 2_000);
+    }
+
+    #[test]
+    fn sync_does_not_change_record_merged_from_another_course() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let first = add_ok(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+        );
+        clock.set(2_000);
+        let merged = add_ok(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.b",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+        );
+        assert_eq!(merged.outcome, VocabAddOutcome::Merged);
+        assert_eq!(merged.vocab_id, first.vocab_id);
+
+        clock.set(3_000);
+        let course_b_entry = translated(word("knight", "Knight", "en", None), &["рыцарь B"]);
+        let report = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.b",
+                &[sync(&course_b_entry, "Knight", EntryMedia::default())],
+                &clock,
+            )
+            .expect("sync");
+
+        assert_eq!(
+            report,
+            VocabSyncReport {
+                updated: 0,
+                kept_edited: 0,
+                renamed_sources: 0,
+            }
+        );
+        let stored = db.vocab().get(&profile, first.vocab_id).expect("get");
+        assert_eq!(stored.updated_at_ms, 1_000);
+        assert_eq!(stored.origin, added_origin("dev.test.a"));
+        let LexiconEntry::Word(data) = &stored.data else {
+            panic!("word expected");
+        };
+        assert_eq!(
+            data.translations.get("ru").expect("ru translations"),
+            &vec!["перевод".to_owned()]
+        );
+        assert_eq!(stored.sources.len(), 2);
+    }
+
+    #[test]
+    fn sync_rejects_invalid_media_before_changing_entries() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let profile = create_profile(&db, &clock, "Аня");
+        let knight = add_ok(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("knight", "Knight", "en", None),
+            "Knight",
+        );
+        clock.set(1_500);
+        let cat = add_ok(
+            &db,
+            &clock,
+            &profile,
+            "dev.test.a",
+            &word("cat", "Cat", "en", None),
+            "Cat",
+        );
+
+        clock.set(2_000);
+        let cat_v2 = translated(word("cat", "Cat", "en", None), &["котик"]);
+        let knight_v2 = translated(word("knight", "Knight", "en", None), &["конник"]);
+        let err = db
+            .vocab()
+            .sync_from_course(
+                "dev.test.a",
+                &[
+                    sync(&cat_v2, "Cat", EntryMedia::default()),
+                    sync(
+                        &knight_v2,
+                        "Knight",
+                        EntryMedia {
+                            audio: Some("bad.m4a"),
+                            image: None,
+                        },
+                    ),
+                ],
+                &clock,
+            )
+            .expect_err("invalid media must fail");
+
+        assert!(matches!(
+            err,
+            StorageError::InvalidVocabEntry {
+                reason: "media_name"
+            }
+        ));
+        for (vocab_id, expected_headword, expected_updated_at) in [
+            (cat.vocab_id, "Cat", 1_500),
+            (knight.vocab_id, "Knight", 1_000),
+        ] {
+            let stored = db.vocab().get(&profile, vocab_id).expect("get");
+            assert_eq!(stored.headword, expected_headword);
+            assert_eq!(stored.updated_at_ms, expected_updated_at);
+        }
+    }
+
+    #[test]
+    fn course_sync_targets_are_unedited_sorted_and_deduplicated() {
+        let db = Db::open_in_memory().expect("open db");
+        let clock = FixedClock::new(1_000);
+        let first = create_profile(&db, &clock, "Аня");
+        clock.advance(1);
+        let second = create_profile(&db, &clock, "Боря");
+        for profile in [&first, &second] {
+            add_ok(
+                &db,
+                &clock,
+                profile,
+                "dev.test.a",
+                &word("knight", "Knight", "en", None),
+                "Knight",
+            );
+        }
+        let edited = add_ok(
+            &db,
+            &clock,
+            &first,
+            "dev.test.a",
+            &word("castle", "Castle", "en", None),
+            "Castle",
+        );
+        db.vocab()
+            .edit(
+                &first,
+                edited.vocab_id,
+                &VocabEdit {
+                    data: &word("castle", "Castle", "en", None),
+                    headword: "Castle",
+                },
+                &clock,
+            )
+            .expect("edit");
+        add_ok(
+            &db,
+            &clock,
+            &first,
+            "dev.test.b",
+            &word("knight", "Knight B", "en", None),
+            "Knight B",
+        );
+
+        let renamed = aliased(word("knight-noun", "Knight", "en", None), &["knight"]);
+        let targets = db
+            .vocab()
+            .course_sync_targets(
+                "dev.test.a",
+                &[
+                    sync(&renamed, "Knight", EntryMedia::default()),
+                    sync(&renamed, "Knight", EntryMedia::default()),
+                ],
+            )
+            .expect("targets");
+
+        assert_eq!(
+            targets,
+            vec![
+                CourseSyncTarget {
+                    profile_id: first.clone(),
+                    entry_id: "knight-noun".to_owned(),
+                },
+                CourseSyncTarget {
+                    profile_id: second.clone(),
+                    entry_id: "knight-noun".to_owned(),
+                },
+            ]
+        );
     }
 
     fn added_origin(course_id: &str) -> Option<VocabOrigin> {

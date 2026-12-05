@@ -17,6 +17,7 @@ use mpt_importer::{
 use mpt_storage::{CourseInstall, Db};
 
 use crate::error::AppError;
+use crate::vocab_media::ProfileMedia;
 
 /// Итог импорта.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,16 +53,21 @@ pub struct LibraryEntry {
 }
 
 /// Импорт пакета `src` (ADR-31 п. 2): `stage_package` → `check_upgrade` → `activate` →
-/// `Courses::install` → `commit` (ошибка БД → `rollback`). Прогресс: этапы импортёра, затем
-/// `Installing`.
+/// `Courses::install` → синхронизация словаря → `commit` (ошибка БД → `rollback`). Прогресс:
+/// этапы импортёра, затем `Installing`. Ошибка [`crate::vocab::sync_course`] только пишется в
+/// лог.
 ///
 /// # Errors
 ///
 /// `import.*` из [`mpt_importer::ImportError`], `db.*`.
+// Передаём зависимости и параметры импорта явно: команда собирает их из `AppState`, тесты —
+// из временного каталога; группировать их в структуру ради лимита clippy не нужно.
+#[allow(clippy::too_many_arguments)]
 pub fn import(
     db: &Mutex<Db>,
     clock: &dyn Clock,
     layout: &CourseLayout,
+    media: &ProfileMedia,
     limits: &Limits,
     app_version: &str,
     src: &Path,
@@ -122,6 +128,18 @@ pub fn import(
             return Err(err.into());
         }
     };
+
+    // Словарь ученика синхронизируется после установки и до удаления прежней версии: ошибка
+    // синхронизации не отменяет импорт (ADR-32 п. 4), запись останется до следующего обновления.
+    if let Err(err) =
+        crate::vocab::sync_course(db, clock, media, active.path(), &manifest, &lexicon)
+    {
+        tracing::warn!(
+            course_id = %manifest.id,
+            error = %err,
+            "failed to sync vocabulary after course install"
+        );
+    }
 
     // Удаляем прежнюю версию только после успешной транзакции; у `Removed` каталога уже нет.
     let previous = report
@@ -268,6 +286,7 @@ mod tests {
         db: Mutex<Db>,
         clock: FixedClock,
         layout: CourseLayout,
+        media: ProfileMedia,
         dir: TempDir,
     }
 
@@ -281,6 +300,7 @@ mod tests {
                 db: Mutex::new(Db::open_in_memory().expect("open in-memory db")),
                 clock: FixedClock::new(1_700_000_000_000),
                 layout: CourseLayout::new(&data_dir),
+                media: ProfileMedia::new(&data_dir),
             }
         }
 
@@ -294,6 +314,7 @@ mod tests {
                 db: Mutex::new(Db::open(&db_path).expect("open file db")),
                 clock: FixedClock::new(1_700_000_000_000),
                 layout: CourseLayout::new(&data_dir),
+                media: ProfileMedia::new(&data_dir),
             }
         }
 
@@ -316,6 +337,7 @@ mod tests {
                 &self.db,
                 &self.clock,
                 &self.layout,
+                &self.media,
                 &Limits::default(),
                 env!("CARGO_PKG_VERSION"),
                 src,
@@ -697,6 +719,7 @@ mod tests {
             &ctx.db,
             &ctx.clock,
             &ctx.layout,
+            &ctx.media,
             &Limits::default(),
             env!("CARGO_PKG_VERSION"),
             &ctx.fixture("sample-math.mpt"),

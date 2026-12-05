@@ -4,12 +4,13 @@
 //! Медиа копируются до транзакции БД и не под замком БД; после `AlreadyPresent`/`Merged`
 //! профиль чистится по [`mpt_storage::Vocab::referenced_media`]. IPC-обёртки — T-402.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Mutex;
 
 use mpt_core::clock::Clock;
-use mpt_core::model::{LexiconEntry, VocabAddOutcome, VocabAdded};
-use mpt_storage::{CourseEntryAdd, Db, EntryMedia, StorageError};
+use mpt_core::model::{CompiledLexicon, LexiconEntry, Manifest, VocabAddOutcome, VocabAdded};
+use mpt_storage::{CourseEntryAdd, CourseEntrySync, Db, EntryMedia, StorageError, VocabSyncReport};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppErrorCode};
@@ -89,6 +90,116 @@ pub fn add_from_course(
     Ok(added)
 }
 
+/// Синхронизация словаря ученика с новой версией установленного курса (ADR-32 п. 4).
+///
+/// Медиа нужных элементов копируются в каждый профиль из
+/// [`mpt_storage::Vocab::course_sync_targets`] до транзакции БД; замок БД на копирование не
+/// удерживается. После синхронизации медиа профилей чистятся по `referenced_media`.
+///
+/// # Errors
+///
+/// `app.invalid_argument` — недопустимое имя медиа; `db.*`; `app.internal` — ошибка ФС.
+pub fn sync_course(
+    db: &Mutex<Db>,
+    clock: &dyn Clock,
+    media: &ProfileMedia,
+    install_path: &Path,
+    manifest: &Manifest,
+    lexicon: &CompiledLexicon,
+) -> Result<VocabSyncReport, AppError> {
+    let course_id = manifest.id.as_str();
+    let headwords: Vec<String> = lexicon
+        .entries
+        .iter()
+        .map(|entry| entry.display_headword(&manifest.content_lang, &manifest.ui_lang))
+        .collect();
+
+    // Какие записи (профиль, новый id элемента) обновятся. Медиа пока не известны, но выбор
+    // целей зависит только от `entry.id()`/`aliases()`.
+    let targets = {
+        let guard = lock_db(db);
+        let entries: Vec<CourseEntrySync<'_>> = lexicon
+            .entries
+            .iter()
+            .zip(&headwords)
+            .map(|(entry, headword)| CourseEntrySync {
+                entry,
+                headword,
+                media: EntryMedia::default(),
+            })
+            .collect();
+        guard.vocab().course_sync_targets(course_id, &entries)?
+    };
+
+    // Копирование медиа без замка БД. Имена контент-адресные, поэтому одинаковы для всех
+    // профилей; для каждого профиля достаточно скопировать только нужные ему элементы.
+    let by_id: BTreeMap<&str, &LexiconEntry> = lexicon
+        .entries
+        .iter()
+        .map(|entry| (entry.id(), entry))
+        .collect();
+    let mut media_names: BTreeMap<&str, (Option<String>, Option<String>)> = BTreeMap::new();
+    for target in &targets {
+        let Some(entry) = by_id.get(target.entry_id.as_str()) else {
+            continue;
+        };
+        let (audio_path, image_path) = entry_media_paths(entry);
+        let audio = audio_path
+            .map(|path| media.import(&target.profile_id, &install_path.join(path)))
+            .transpose()?;
+        let image = image_path
+            .map(|path| media.import(&target.profile_id, &install_path.join(path)))
+            .transpose()?;
+        media_names.entry(entry.id()).or_insert((audio, image));
+    }
+
+    let entries: Vec<CourseEntrySync<'_>> = lexicon
+        .entries
+        .iter()
+        .zip(&headwords)
+        .map(|(entry, headword)| {
+            let names = media_names.get(entry.id());
+            CourseEntrySync {
+                entry,
+                headword,
+                media: EntryMedia {
+                    audio: names.and_then(|(audio, _)| audio.as_deref()),
+                    image: names.and_then(|(_, image)| image.as_deref()),
+                },
+            }
+        })
+        .collect();
+
+    let report = {
+        let guard = lock_db(db);
+        guard.vocab().sync_from_course(course_id, &entries, clock)?
+    };
+
+    // Очистка медиа только тех профилей, чьи записи участвуют в синхронизации.
+    let profile_ids: BTreeSet<String> = targets
+        .iter()
+        .map(|target| target.profile_id.clone())
+        .collect();
+    let mut keep = Vec::with_capacity(profile_ids.len());
+    {
+        let guard = lock_db(db);
+        for profile_id in profile_ids {
+            keep.push((
+                profile_id.clone(),
+                guard.vocab().referenced_media(&profile_id)?,
+            ));
+        }
+    }
+    for (profile_id, keep) in keep {
+        let removed = media.gc(&profile_id, &keep);
+        if removed > 0 {
+            tracing::debug!(profile_id, removed, "profile media swept after course sync");
+        }
+    }
+
+    Ok(report)
+}
+
 /// Очистка медиа всех профилей при запуске. Ошибки чтения БД/ФС пишутся в лог, запуск не
 /// прерывается.
 pub fn sweep_media(db: &Db, media: &ProfileMedia) {
@@ -152,7 +263,7 @@ mod tests {
 
     use super::*;
     use crate::error::AppErrorCode;
-    use crate::library::{self, ImportReport};
+    use crate::library::{self, ImportOutcome, ImportReport};
 
     static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -215,6 +326,7 @@ mod tests {
                 &self.db,
                 &self.clock,
                 &self.layout,
+                &self.media,
                 &Limits::default(),
                 env!("CARGO_PKG_VERSION"),
                 &Self::fixture(name),
@@ -364,6 +476,158 @@ mod tests {
             err.details,
             Some(serde_json::json!({ "field": "profile_id" }))
         );
+    }
+
+    // `sample-en-v2.mpt` — тот же курс, что `sample-en.mpt`, но у `cat` изменён перевод и аудио
+    // (версия та же, `content_hash` другой — пересборка Т-107).
+    #[test]
+    fn import_update_syncs_vocab_media_and_keeps_it_after_course_removed() {
+        let ctx = Context::new("sync-import");
+        let first = ctx.import("sample-en.mpt");
+        let profile = ctx.profile();
+        let uid = "dev.rnd-center.sample-en/cat";
+        let (_, entry_v1) = ctx.active_entry(uid).expect("active cat v1");
+        let LexiconEntry::Word(word_v1) = &entry_v1 else {
+            panic!("cat must be a word");
+        };
+        let old_audio_rel = word_v1.audio.clone().expect("cat v1 audio");
+        let old_source = Path::new(&first.course.install_path).join(&old_audio_rel);
+        let old_bytes = fs::read(&old_source).expect("read old audio");
+        let old_name = sha_name(&old_bytes, "m4a");
+        let added = ctx
+            .add(&profile, uid, Some("pets"))
+            .expect("add from course");
+        let old_media_path = ctx.media.dir(&profile).join(&old_name);
+        assert!(old_media_path.is_file(), "v1 audio copied to profile");
+
+        let second = ctx.import("sample-en-v2.mpt");
+        assert_eq!(second.outcome, ImportOutcome::Updated);
+
+        let stored = ctx.vocab_entry(&profile, added.vocab_id);
+        assert_eq!(stored.headword, "cat");
+        let LexiconEntry::Word(data) = &stored.data else {
+            panic!("cat must be a word");
+        };
+        assert_eq!(
+            data.translations.get("ru"),
+            Some(&vec!["кошка".to_owned(), "котик".to_owned()])
+        );
+        let new_audio = stored.audio.clone().expect("cat v2 audio");
+        assert_ne!(new_audio, old_name, "audio is replaced by the new version");
+        assert!(!old_media_path.exists(), "old media is removed by gc");
+        let new_media_path = ctx.media.dir(&profile).join(&new_audio);
+        assert!(new_media_path.is_file(), "new audio is copied to profile");
+
+        let (_, entry_v2) = ctx.active_entry(uid).expect("active cat v2");
+        let LexiconEntry::Word(word_v2) = &entry_v2 else {
+            panic!("cat must be a word");
+        };
+        let new_source = Path::new(&second.course.install_path)
+            .join(word_v2.audio.as_deref().expect("cat v2 audio"));
+        assert_eq!(
+            fs::read(&new_media_path).expect("read new profile audio"),
+            fs::read(&new_source).expect("read new package audio")
+        );
+
+        library::remove(&ctx.db, &ctx.clock, &ctx.layout, "dev.rnd-center.sample-en")
+            .expect("remove course");
+        assert!(
+            new_media_path.is_file(),
+            "course removal must keep profile audio"
+        );
+        let stored = ctx.vocab_entry(&profile, added.vocab_id);
+        assert_eq!(stored.audio.as_deref(), Some(new_audio.as_str()));
+    }
+
+    #[test]
+    fn sync_course_renames_alias_and_copies_new_audio() {
+        let ctx = Context::new("sync-alias");
+        let installed = ctx.import("sample-en.mpt");
+        let profile = ctx.profile();
+        let uid = "dev.rnd-center.sample-en/cat";
+        let (course, entry) = ctx.active_entry(uid).expect("active cat");
+        let LexiconEntry::Word(word) = entry else {
+            panic!("cat must be a word");
+        };
+        let old_audio_rel = word.audio.clone().expect("cat audio");
+        let old_source = Path::new(&installed.course.install_path).join(&old_audio_rel);
+        let old_name = sha_name(&fs::read(&old_source).expect("read old audio"), "m4a");
+        let added = ctx
+            .add(&profile, uid, Some("pets"))
+            .expect("add from course");
+        let old_media_path = ctx.media.dir(&profile).join(&old_name);
+        assert!(old_media_path.is_file());
+
+        let mut renamed = word;
+        renamed.id = "cat-noun".to_owned();
+        renamed.aliases = vec!["cat".to_owned()];
+        renamed.audio = Some("media/18d3c95dea8672da.m4a".to_owned());
+        renamed.translations.insert(
+            "ru".to_owned(),
+            vec!["кошка".to_owned(), "котик".to_owned()],
+        );
+        let lexicon = CompiledLexicon {
+            entries: vec![LexiconEntry::Word(renamed)],
+            rules: Vec::new(),
+        };
+        let report = sync_course(
+            &ctx.db,
+            &ctx.clock,
+            &ctx.media,
+            Path::new(&installed.course.install_path),
+            &course.manifest,
+            &lexicon,
+        )
+        .expect("sync course");
+        assert_eq!(report.renamed_sources, 1);
+        assert_eq!(report.updated, 1);
+
+        let stored = ctx.vocab_entry(&profile, added.vocab_id);
+        assert_eq!(
+            stored.origin,
+            Some(mpt_core::model::VocabOrigin {
+                course_id: "dev.rnd-center.sample-en".to_owned(),
+                entry_id: "cat-noun".to_owned(),
+            })
+        );
+        assert_eq!(stored.sources[0].entry_id, "cat-noun");
+        let new_audio = stored.audio.expect("new audio name");
+        assert_ne!(new_audio, old_name);
+        assert!(
+            ctx.media.dir(&profile).join(&new_audio).is_file(),
+            "new audio is copied for the renamed entry"
+        );
+        assert!(!old_media_path.exists(), "old audio is removed by gc");
+    }
+
+    #[test]
+    fn import_succeeds_when_vocab_sync_fails() {
+        let ctx = Context::new("sync-fail");
+        ctx.import("sample-en.mpt");
+        let profile = ctx.profile();
+        let added = ctx
+            .add(&profile, "dev.rnd-center.sample-en/cat", Some("pets"))
+            .expect("add from course");
+        let before = ctx.vocab_entry(&profile, added.vocab_id);
+
+        // Импорт новой версии не сможет скопировать новое аудио: каталог медиа заменён файлом.
+        let media_dir = ctx.media.dir(&profile);
+        fs::remove_dir_all(&media_dir).expect("remove media dir");
+        fs::write(&media_dir, b"not a directory").expect("replace media dir with a file");
+
+        let report = ctx.import("sample-en-v2.mpt");
+        assert_eq!(
+            report.outcome,
+            ImportOutcome::Updated,
+            "vocabulary sync failure must not fail the course import"
+        );
+        let after = ctx.vocab_entry(&profile, added.vocab_id);
+        assert_eq!(
+            after.data, before.data,
+            "failed sync leaves the old entry data"
+        );
+        assert_eq!(after.audio, before.audio);
+        assert_eq!(after.updated_at_ms, before.updated_at_ms);
     }
 
     #[test]
