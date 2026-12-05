@@ -9,7 +9,7 @@ use mpt_core::model::{
     CompiledLexicon, CourseStatus, EntryKind, InstalledCourse, LessonProgressStatus, LexiconEntry,
     Manifest,
 };
-use rusqlite::{Connection, Row, params, params_from_iter};
+use rusqlite::{Connection, Row, ToSql, params, params_from_iter};
 
 use crate::error::StorageError;
 
@@ -328,7 +328,6 @@ impl<'c> Courses<'c> {
     /// # Errors
     ///
     /// `Sqlite`; `Corrupt` — `data_json` не разбирается.
-    #[allow(clippy::todo)] // реализация — T-402.3
     pub fn active_entries(
         &self,
         course_ids: &[&str],
@@ -336,8 +335,43 @@ impl<'c> Courses<'c> {
         lang: Option<&str>,
         limit: u32,
     ) -> Result<Vec<LexiconEntry>, StorageError> {
-        let _ = (course_ids, kind, lang, limit);
-        todo!()
+        if course_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let placeholders = vec!["?"; course_ids.len()].join(", ");
+        let sql = format!(
+            "SELECT ci.data_json FROM content_items AS ci \
+             JOIN courses AS c ON c.id = ci.course_id \
+             WHERE ci.course_id IN ({placeholders}) AND ci.kind = ? AND ci.lang IS ? \
+             AND ci.status = 'active' AND c.status = 'installed' \
+             ORDER BY ci.course_id, ci.entry_id LIMIT ?"
+        );
+        let kind = kind_str(kind);
+        let limit = i64::from(limit);
+        let bindings: Vec<&dyn ToSql> = course_ids
+            .iter()
+            .map(|course_id| course_id as &dyn ToSql)
+            .chain([
+                &kind as &dyn ToSql,
+                &lang as &dyn ToSql,
+                &limit as &dyn ToSql,
+            ])
+            .collect();
+
+        let mut stmt = self.conn.prepare(&sql)?;
+        let mut rows = stmt.query(params_from_iter(bindings))?;
+        let mut entries = Vec::new();
+        while let Some(row) = rows.next()? {
+            let data_json: String = row.get(0)?;
+            entries.push(serde_json::from_str(&data_json).map_err(|err| {
+                StorageError::Corrupt {
+                    table: "content_items",
+                    detail: format!("data_json: {err}"),
+                }
+            })?);
+        }
+        Ok(entries)
     }
 
     /// Статусы уроков курса у профиля: только уроки со строкой в `lesson_progress`
@@ -1278,5 +1312,139 @@ mod tests {
         assert_eq!(item_status(&db, "part"), "active");
         assert_eq!(count(&db, "SELECT COUNT(*) FROM lessons", &[]), 2);
         assert_eq!(count(&db, "SELECT COUNT(*) FROM content_items", &[]), 2);
+    }
+
+    fn entry_ids(entries: &[LexiconEntry]) -> Vec<&str> {
+        entries.iter().map(LexiconEntry::id).collect()
+    }
+
+    #[test]
+    fn active_entries_filters_kind_and_language() {
+        let db = open_db();
+        let clock = FixedClock::new(1_000);
+        let course_a = manifest("dev.test.a", "0.1.0", &["lesson"], "sha256:a");
+        let lexicon_a = lexicon(vec![word("knight"), term("whole", &[]), word("castle")]);
+        install(&db, &clock, &course_a, &lexicon_a);
+
+        clock.advance(1);
+        let course_b = manifest("dev.test.b", "0.1.0", &["lesson"], "sha256:b");
+        let lexicon_b = lexicon(vec![word("cat")]);
+        install(&db, &clock, &course_b, &lexicon_b);
+
+        let words = db
+            .courses()
+            .active_entries(
+                &["dev.test.b", "dev.test.a"],
+                EntryKind::Word,
+                Some("en"),
+                10,
+            )
+            .expect("words");
+        assert_eq!(entry_ids(&words), vec!["castle", "knight", "cat"]);
+
+        let terms = db
+            .courses()
+            .active_entries(&["dev.test.a", "dev.test.b"], EntryKind::Term, None, 10)
+            .expect("terms");
+        assert_eq!(entry_ids(&terms), vec!["whole"]);
+
+        assert!(
+            db.courses()
+                .active_entries(
+                    &["dev.test.a", "dev.test.b"],
+                    EntryKind::Word,
+                    Some("ru"),
+                    10,
+                )
+                .expect("wrong language")
+                .is_empty(),
+            "lang is compared with IS"
+        );
+    }
+
+    #[test]
+    fn active_entries_excludes_retired_items_and_removed_courses() {
+        let db = open_db();
+        let clock = FixedClock::new(1_000);
+        let course_a = manifest("dev.test.a", "0.1.0", &["lesson"], "sha256:a");
+        let lexicon_a = lexicon(vec![word("knight"), word("castle")]);
+        install(&db, &clock, &course_a, &lexicon_a);
+
+        clock.advance(1);
+        let course_b = manifest("dev.test.b", "0.1.0", &["lesson"], "sha256:b");
+        let lexicon_b = lexicon(vec![word("cat")]);
+        install(&db, &clock, &course_b, &lexicon_b);
+
+        db.raw_conn()
+            .execute(
+                "UPDATE content_items SET status = 'retired' WHERE uid = ?1",
+                ["dev.test.a/castle"],
+            )
+            .expect("retire item");
+        db.courses()
+            .remove("dev.test.b", &clock)
+            .expect("remove course b");
+
+        let entries = db
+            .courses()
+            .active_entries(
+                &["dev.test.a", "dev.test.b"],
+                EntryKind::Word,
+                Some("en"),
+                10,
+            )
+            .expect("active entries");
+        assert_eq!(entry_ids(&entries), vec!["knight"]);
+    }
+
+    #[test]
+    fn active_entries_respects_limit_and_empty_course_list() {
+        let db = open_db();
+        let clock = FixedClock::new(1_000);
+        let course = manifest("dev.test.a", "0.1.0", &["lesson"], "sha256:a");
+        let lexicon = lexicon(vec![word("a"), word("b"), word("c")]);
+        install(&db, &clock, &course, &lexicon);
+
+        let limited = db
+            .courses()
+            .active_entries(&["dev.test.a"], EntryKind::Word, Some("en"), 2)
+            .expect("limited");
+        assert_eq!(entry_ids(&limited), vec!["a", "b"]);
+        assert!(
+            db.courses()
+                .active_entries(&[], EntryKind::Word, Some("en"), 10)
+                .expect("empty courses")
+                .is_empty()
+        );
+        assert!(
+            db.courses()
+                .active_entries(&["dev.test.missing"], EntryKind::Word, Some("en"), 10)
+                .expect("missing course")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn active_entries_reports_corrupt_data_json() {
+        let db = open_db();
+        let clock = FixedClock::new(1_000);
+        let course = manifest("dev.test.a", "0.1.0", &["lesson"], "sha256:a");
+        let lexicon = lexicon(vec![word("knight")]);
+        install(&db, &clock, &course, &lexicon);
+        db.raw_conn()
+            .execute(
+                "UPDATE content_items SET data_json = 'not json' WHERE uid = ?1",
+                ["dev.test.a/knight"],
+            )
+            .expect("corrupt data_json");
+
+        assert!(matches!(
+            db.courses()
+                .active_entries(&["dev.test.a"], EntryKind::Word, Some("en"), 10),
+            Err(StorageError::Corrupt {
+                table: "content_items",
+                ..
+            })
+        ));
     }
 }

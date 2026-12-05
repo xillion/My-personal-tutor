@@ -886,7 +886,7 @@ seed 0..200; одинаковый seed — одинаковый вид; `cargo t
 лимит повторов, соседство записей, лимиты новых/повторений, детерминированность при seed;
 `day_start_ms` для ±840 и отрицательного времени; `cargo test -p mpt-core`, clippy `-D warnings`.
 
-#### [ ] T-402.3 Репозитории `cards`, `review_log` — `dsh` · M
+#### [x] T-402.3 Репозитории `cards`, `review_log` — `dsh` · M
 Зависит от: T-402.2
 - `Cards::{ensure_for_entry, get, due, new_cards, list, counts, record_review}`,
   `ReviewLog::{day_counts, recent_durations, for_card}`, `Courses::active_entries` по
